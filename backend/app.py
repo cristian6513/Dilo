@@ -1314,7 +1314,7 @@ def forgot_password():
 
     try:
         r = resend.Emails.send({
-            "from": "Dilo Soporte <soporte@solodilo.cloud>",
+            "from": "Dilo Soporte <contacto@solodilo.cloud>",
             "to": email,
             "subject": "Recuperar Contraseña - Dilo",
             "html": f"""

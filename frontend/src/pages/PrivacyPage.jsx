@@ -62,13 +62,13 @@ export default function PrivacyPage() {
                         </div>
                         <p className="text-sm text-slate-600">
                             Conforme a la ley, tienes derecho a conocer, actualizar y rectificar tus datos (ARCO).
-                            Para ejercerlos, escribe a <a href="mailto:legal@diloapp.com" className="text-blue-600 underline">legal@diloapp.com</a>.
+                            Para ejercerlos, escribe a <a href="mailto:contacto@solodilo.cloud" className="text-blue-600 underline">contacto@solodilo.cloud</a>.
                             Daremos respuesta a tu solicitud en un plazo máximo de 10 días hábiles.
                         </p>
                     </section>
 
                     <div className="text-center text-sm text-slate-500 mt-6">
-                        Para ejercer tus derechos de Habeas Data (conocer, actualizar o borrar), escribe a <a href="mailto:legal@diloapp.com" className="text-blue-600 underline">legal@diloapp.com</a>
+                        Para ejercer tus derechos de Habeas Data (conocer, actualizar o borrar), escribe a <a href="mailto:contacto@solodilo.cloud" className="text-blue-600 underline">contacto@solodilo.cloud</a>
                     </div>
                 </div>
             </main>

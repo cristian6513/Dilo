@@ -125,7 +125,7 @@ export default function TermsPage() {
                     </section>
 
                     <div className="text-center text-slate-500 text-sm mt-8">
-                        ¿Dudas legales? Contáctanos en <a href="mailto:legal@diloapp.com" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">legal@diloapp.com</a>
+                        ¿Dudas legales? Contáctanos en <a href="mailto:contacto@solodilo.cloud" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">contacto@solodilo.cloud</a>
                     </div>
                 </div>
             </main>

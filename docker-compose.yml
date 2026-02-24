@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  # Servicio de Base de Datos
+  db:
+    image: ankane/pgvector:latest  # PostgreSQL con Vector Search incluido
+    container_name: dilo_db
+    restart: always
+    environment:
+      POSTGRES_USER: dilo_user
+      POSTGRES_PASSWORD: dilo_password
+      POSTGRES_DB: dilo_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      #- ./schema.sql:/docker-entrypoint-initdb.d/init.sql
+
+  # Panel visual para ver la BD (Opcional pero útil)
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: dilo_admin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@dilo.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:

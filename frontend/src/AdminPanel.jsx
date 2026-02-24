@@ -1,0 +1,2960 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import iziToast from 'izitoast';
+import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import QRCodeLib from "react-qr-code";
+const QRCode = QRCodeLib.default || QRCodeLib;
+
+// UI Components
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { SimpleDialog } from "@/components/ui/simple-dialog"
+import MapComponent from "@/components/MapComponent"
+import OperationsBoard from "./components/OperationsBoard"
+import OrderDetailModal from "./components/OrderDetailModal"
+import MagicSetup from "./components/MagicSetup"
+import PricingSection from "./components/Billing/PricingSection"
+import { openWompiCheckout } from "./utils/wompiUtils"
+import { cn } from "@/lib/utils"
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+
+// --- DEFAULT SCHEDULE ---
+const defaultSchedule = {
+  Monday: { isOpen: true, start: "09:00", end: "18:00" },
+  Tuesday: { isOpen: true, start: "09:00", end: "18:00" },
+  Wednesday: { isOpen: true, start: "09:00", end: "18:00" },
+  Thursday: { isOpen: true, start: "09:00", end: "18:00" },
+  Friday: { isOpen: true, start: "09:00", end: "18:00" },
+  Saturday: { isOpen: true, start: "10:00", end: "22:00" },
+  Sunday: { isOpen: false, start: "10:00", end: "18:00" }
+};
+
+const DAYS_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+const EMOJI_PRESETS = [
+  // Comida
+  '🍔', '🍕', '🌮', '🌯', '🍳', '🥗', '🍣', '🍜', '🍝', '🥩',
+  '🍗', '🥞', '🍰', '🧁', '🍩', '🍦',
+  // Bebidas
+  '☕', '🧃', '🍺', '🍷', '🥤', '🍹',
+  // Servicios
+  '💇', '💆', '💅', '🧘', '🏋️',
+  // Salud
+  '🩺', '💉', '💊', '🦷',
+  // Hospedaje
+  '🏨', '🛏️', '🌄',
+  // General
+  '📦', '📱', '💻', '🎫', '⭐', '🌟', '💎', '🎁', '🛠️', '🚗'
+];
+
+export default function AdminPanel() {
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState(localStorage.getItem('adminActiveTab') || 'dashboard');
+  const [businesses, setBusinesses] = useState([]);
+  const [selectedBizId, setSelectedBizId] = useState(null);
+
+  /* EDIT MODAL TABS STATE */
+  const [activeEditTab, setActiveEditTab] = useState('general'); // 'general' | 'rules' | 'schedule' | 'products'
+  const [orders, setOrders] = useState([]);
+  const [formData, setFormData] = useState({ name: '', category: 'RESTAURANTE', context_text: '', file: null });
+  const [status, setStatus] = useState('idle');
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [products, setProducts] = useState([]);
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [productImageFile, setProductImageFile] = useState(null);
+  const [productImagePreview, setProductImagePreview] = useState(null);
+  const [productToDelete, setProductToDelete] = useState(null);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [orderToDelete, setOrderToDelete] = useState(null);
+  const [pdfError, setPdfError] = useState(null);
+  const [dateFilter, setDateFilter] = useState('all');
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState(null);
+
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+
+  const [metrics, setMetrics] = useState({
+    sales_today: 0,
+    bookings_tomorrow: 0,
+    conversations_used: 0,
+    is_bot_active: true
+  });
+
+
+  const [reviews, setReviews] = useState([]);
+  const [reviewStats, setReviewStats] = useState({ average: 0, count: 0 });
+  const [broadcasts, setBroadcasts] = useState([]);
+  const [dismissedBroadcasts, setDismissedBroadcasts] = useState(() => {
+    const saved = localStorage.getItem('dilo_dismissed_broadcasts');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  // Dark Mode State
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    const saved = localStorage.getItem('dilo_admin_dark');
+    return saved === 'true';
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkMode);
+    localStorage.setItem('dilo_admin_dark', isDarkMode);
+  }, [isDarkMode]);
+
+  // Tab animation key (forces re-mount for entrance animation)
+  const [tabKey, setTabKey] = useState(0);
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    setTabKey(k => k + 1);
+    setIsSidebarOpen(false);
+  };
+
+  // Support Ticket State
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
+  const [supportSubject, setSupportSubject] = useState('');
+  const [supportMessage, setSupportMessage] = useState('');
+  const [sendingSupport, setSendingSupport] = useState(false);
+
+  const handleSendSupport = async () => {
+    if (!supportSubject.trim() || !supportMessage.trim()) {
+      iziToast.warning({ title: 'Campos requeridos', message: 'Escribe un asunto y un mensaje' });
+      return;
+    }
+    setSendingSupport(true);
+    try {
+      await axios.post(`${import.meta.env.VITE_API_URL}/api/support`, {
+        subject: supportSubject,
+        message: supportMessage,
+        business_id: selectedBizId || null,
+      });
+      iziToast.success({ title: '¡Enviado!', message: 'Tu reporte fue recibido. Te responderemos pronto.' });
+      setSupportSubject('');
+      setSupportMessage('');
+      setIsSupportOpen(false);
+    } catch (err) {
+      iziToast.error({ title: 'Error', message: 'No se pudo enviar el reporte' });
+    } finally {
+      setSendingSupport(false);
+    }
+  };
+
+  const fetchReviews = async () => {
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/reviews`);
+      setReviews(res.data.reviews);
+      setReviewStats({
+        average: res.data.average_rating,
+        count: res.data.total_reviews
+      });
+    } catch (err) {
+      console.error("Error fetching reviews", err);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'reviews' && selectedBizId) {
+      fetchReviews();
+    }
+  }, [activeTab, selectedBizId]);
+
+  // Use environment variable for API URL or fallback to localhost
+  const API_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_URL;
+
+  const [isEditBusinessOpen, setIsEditBusinessOpen] = useState(false);
+  const [editBizData, setEditBizData] = useState({ name: '', category: '' });
+
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [editProfileData, setEditProfileData] = useState({ name: '', password: '' });
+
+
+  const [rulesList, setRulesList] = useState(['']);
+
+  /* MAGIC IMPORT STATE */
+  const [isMagicImportOpen, setIsMagicImportOpen] = useState(false);
+  const [magicImportType, setMagicImportType] = useState('text'); // 'text' | 'pdf'
+  const [importText, setImportText] = useState('');
+  const [importFile, setImportFile] = useState(null);
+  const [isImporting, setIsImporting] = useState(false);
+
+  /* PDF SAFETY WARNING STATE */
+  const [isPdfWarningOpen, setIsPdfWarningOpen] = useState(false);
+  const [pdfWarningMessage, setPdfWarningMessage] = useState('');
+  const [pendingCreationData, setPendingCreationData] = useState(null);
+
+  useEffect(() => {
+    document.body.className = "bg-slate-50"
+
+    axios.get(`${import.meta.env.VITE_API_URL}/api/my-businesses`)
+      .then(res => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        setBusinesses(list);
+        if (list.length > 0) setSelectedBizId(list[0].id);
+      })
+      .catch(() => setBusinesses([]));
+    // Fetch active broadcasts
+    axios.get(`${import.meta.env.VITE_API_URL}/api/broadcasts`)
+      .then(res => setBroadcasts(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setBroadcasts([]));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('adminActiveTab', activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    localStorage.setItem('dilo_dismissed_broadcasts', JSON.stringify(dismissedBroadcasts));
+  }, [dismissedBroadcasts]);
+
+
+  useEffect(() => {
+    if (activeEditTab === 'rules') {
+      if (editBizData.context_text) {
+        const split = editBizData.context_text.split(/\n+/) // Split by one or more newlines
+          .map(line => line.replace(/^[-•*]\s*/, '').trim()) // Remove various bullets
+          .filter(line => line.length > 0);
+        setRulesList(split.length > 0 ? split : ['']);
+      } else {
+        setRulesList(['']);
+      }
+    }
+  }, [activeEditTab, isEditBusinessOpen]);
+
+  const updateRulesParams = (newRules) => {
+    setRulesList(newRules);
+    // Sync back to context_text
+    const joined = newRules.filter(r => r.trim()).map(r => `- ${r}`).join('\n');
+    setEditBizData(prev => ({ ...prev, context_text: joined }));
+  };
+
+  const handleRuleChange = (index, val) => {
+    const newRules = [...rulesList];
+    newRules[index] = val;
+    updateRulesParams(newRules);
+  };
+
+  const addRule = () => updateRulesParams([...rulesList, '']);
+
+  const removeRule = (index) => {
+    const newRules = rulesList.filter((_, i) => i !== index);
+    updateRulesParams(newRules.length ? newRules : ['']);
+  };
+
+  const fetchProducts = () => {
+    if (!selectedBizId) return;
+    axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/products`)
+      .then(res => setProducts(res.data))
+      .catch(err => console.log("Error fetching products", err));
+  };
+
+  useEffect(() => {
+    if (!selectedBizId) return;
+    const fetchOrders = () => {
+      axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/orders`)
+        .then(res => setOrders(Array.isArray(res.data) ? res.data : []))
+        .catch(err => {
+          console.error(err);
+          iziToast.error({ title: 'Error', message: 'No se pudieron cargar los pedidos.' });
+        });
+    };
+
+    const fetchMetrics = () => {
+      axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/metrics`)
+        .then(res => setMetrics(res.data || { sales_today: 0, bookings_tomorrow: 0, conversations_used: 0, is_bot_active: true }))
+        .catch(err => {
+          console.log("Error fetching metrics", err);
+          iziToast.warning({ title: 'Alerta', message: 'No se cargaron las métricas.' });
+        });
+    };
+
+    fetchOrders();
+    fetchProducts();
+    fetchMetrics();
+    const interval = setInterval(() => { fetchOrders(); fetchMetrics(); }, 15000);
+
+    return () => clearInterval(interval);
+  }, [selectedBizId]);
+
+  const toggleBot = async () => {
+    try {
+      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/toggle-bot`);
+      setMetrics(prev => ({ ...prev, is_bot_active: res.data.is_active }));
+      iziToast.success({ title: 'Éxito', message: `Bot ${res.data.is_active ? 'ACTIVADO' : 'DESACTIVADO'}`, position: 'topRight' });
+    } catch (err) { iziToast.error({ title: 'Error', message: 'No se pudo cambiar estado del bot', position: 'topRight' }); }
+  };
+
+  const changeStatus = async (orderId, newStatus) => {
+    try {
+      await axios.put(`${import.meta.env.VITE_API_URL}/api/orders/${orderId}/status`, { status: newStatus });
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
+    } catch (err) { iziToast.error({ title: 'Error', message: 'Error actualizando estado', position: 'topRight' }); }
+  };
+
+  const performLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('role');
+    localStorage.removeItem('adminActiveTab');
+    navigate('/login');
+  };
+
+  /* PRODUCT MANAGEMENT */
+  const handleSaveProduct = async () => {
+    if (!editingProduct?.name || !editingProduct?.price) return iziToast.error({ title: 'Error', message: 'Nombre y precio requeridos' });
+
+    try {
+      if (editingProduct.id) {
+        await axios.put(`${import.meta.env.VITE_API_URL}/api/products/${editingProduct.id}`, {
+          name: editingProduct.name,
+          price: parseFloat(editingProduct.price),
+          description: editingProduct.description,
+          icon: editingProduct.icon || '📦',
+          image_url: editingProduct.image_url
+        });
+        // Upload image if a new file was selected
+        if (productImageFile) {
+          const formData = new FormData();
+          formData.append('image', productImageFile);
+          const imgRes = await axios.post(`${import.meta.env.VITE_API_URL}/api/products/${editingProduct.id}/image`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+          editingProduct.image_url = imgRes.data.image_url;
+        }
+        setProducts(prev => prev.map(p => p.id === editingProduct.id ? editingProduct : p));
+        iziToast.success({ title: 'Éxito', message: 'Producto actualizado' });
+      } else {
+        const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/products`, {
+          name: editingProduct.name,
+          price: parseFloat(editingProduct.price),
+          description: editingProduct.description || '',
+          icon: editingProduct.icon || '📦'
+        });
+        // Upload image if selected
+        if (productImageFile && res.data.product?.id) {
+          const formData = new FormData();
+          formData.append('image', productImageFile);
+          try {
+            const imgRes = await axios.post(`${import.meta.env.VITE_API_URL}/api/products/${res.data.product.id}/image`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+            res.data.product.image_url = imgRes.data.image_url;
+          } catch (imgErr) { /* Image upload is optional, product was already created */ }
+        }
+        setProducts(prev => [...prev, res.data.product]);
+        iziToast.success({ title: 'Éxito', message: 'Producto creado' });
+      }
+
+      setIsProductModalOpen(false);
+      setEditingProduct(null);
+      setProductImageFile(null);
+      setProductImagePreview(null);
+    } catch (err) {
+      console.error(err);
+      iziToast.error({ title: 'Error', message: 'No se pudo guardar el producto' });
+    }
+  };
+
+
+
+  const handleDeleteProduct = (product) => {
+    setProductToDelete(product);
+  };
+
+  const showAlert = (title, message, type = 'info') => {
+    if (type === 'error') {
+      iziToast.error({ title, message, position: 'topRight' });
+    } else if (type === 'success') {
+      iziToast.success({ title, message, position: 'topRight' });
+    } else {
+      iziToast.info({ title, message, position: 'topRight' });
+    }
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!productToDelete) return;
+    try {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/api/products/${productToDelete.id}`);
+      setProducts(prev => prev.filter(p => p.id !== productToDelete.id));
+      setProductToDelete(null);
+      showAlert("Eliminado", "Producto eliminado correctamente", "success");
+    } catch (err) { showAlert("Error", "No se pudo eliminar el producto.", "error"); }
+  };
+
+  const handleDeleteOrder = (order) => {
+    setOrderToDelete(order);
+  };
+
+  const confirmDeleteOrder = async () => {
+    if (!orderToDelete) return;
+    try {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/api/orders/${orderToDelete.id}`);
+      setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
+      setOrderToDelete(null);
+    } catch (err) {
+      showAlert("Permiso Denegado", "No se pudo eliminar la orden. Verifica tus permisos.", "error");
+    }
+  };
+
+  const handleMagicImport = async () => {
+    const form = new FormData();
+    if (magicImportType === 'text') {
+      if (!importText.trim()) return iziToast.warning({ title: 'Atención', message: 'Escribe el texto del menú' });
+      const blob = new Blob([importText], { type: 'text/plain' });
+      form.append('file', blob, 'menu_text.txt');
+    } else {
+      if (!importFile) return iziToast.warning({ title: 'Atención', message: 'Sube un archivo PDF' });
+      form.append('file', importFile);
+    }
+
+    setIsImporting(true); // START LOADING
+
+    try {
+      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/magic-import`, form);
+
+      iziToast.success({
+        title: 'Importación Exitosa',
+        message: res.data.message || 'Productos agregados correctamente'
+      });
+
+      // Refresh products
+      fetchProducts();
+      setIsMagicImportOpen(false);
+      setImportText('');
+      setImportFile(null);
+
+    } catch (err) {
+      console.error(err);
+      iziToast.error({
+        title: 'Error de Importación',
+        message: err.response?.data?.error || 'No se pudo procesar el menú'
+      });
+    } finally {
+      setIsImporting(false); // STOP LOADING
+    }
+  };
+
+  const handleMagicCreate = async (childFormData, isForce = false) => {
+    setStatus('loading');
+
+    const data = new FormData();
+    data.append('name', childFormData.name);
+    data.append('category', childFormData.category);
+    data.append('menu_text', childFormData.menu_text || '');
+    data.append('rules_text', childFormData.rules_text || '');
+    if (childFormData.address) data.append('address', childFormData.address);
+    if (childFormData.latitude) data.append('latitude', childFormData.latitude);
+    if (childFormData.longitude) data.append('longitude', childFormData.longitude);
+    if (childFormData.schedule) data.append('schedule', JSON.stringify(childFormData.schedule));
+
+    if (childFormData.file_menu) data.append('file_menu', childFormData.file_menu);
+    if (childFormData.file_rules) data.append('file_rules', childFormData.file_rules);
+    if (childFormData.manual_products && childFormData.manual_products.length > 0) {
+      data.append('products', JSON.stringify(childFormData.manual_products));
+    }
+
+    if (childFormData.file) data.append('file', childFormData.file);
+
+    if (isForce) data.append('force_create', 'true');
+
+    try {
+      const resSetup = await axios.post(`${import.meta.env.VITE_API_URL}/api/setup`, data, {
+        onUploadProgress: (progressEvent) => {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setUploadProgress(percentCompleted);
+        }
+      });
+
+      setStatus('success');
+      setUploadProgress(0);
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/my-businesses`);
+      setBusinesses(res.data);
+
+      if (resSetup.data.business && resSetup.data.business.id) {
+        setSelectedBizId(resSetup.data.business.id);
+        setProducts(resSetup.data.products || []);
+      }
+
+      iziToast.success({ title: '¡Negocio Mágico Creado! ✨', message: 'Tu menú ha sido importado exitosamente.', position: 'topRight' });
+    } catch (err) {
+      if (err.response && err.response.status === 409 && err.response.data.warnings) {
+        // PDF image detection handling
+        const warnings = err.response.data.warnings;
+        let msg = "Hemos detectado que el PDF subido parece ser una imagen (o tiene muy poco texto).";
+        if (warnings.includes("MENU_IMAGE")) msg += "\n- El PDF del MENÚ no tiene texto legible.";
+        if (warnings.includes("RULES_IMAGE")) msg += "\n- El PDF de las REGLAS no tiene texto legible.";
+
+        msg += "\n\nLa IA no podrá leerlo. ¿Deseas continuar de todos modos sin esa información?";
+
+        setPdfWarningMessage(msg);
+        setPendingCreationData(childFormData);
+        setIsPdfWarningOpen(true);
+        setStatus('idle');
+        return;
+      }
+
+      console.error(err);
+      setStatus('error');
+      setUploadProgress(0);
+      const msg = err.response?.data?.error || "Error creando negocio. Intenta de nuevo.";
+      iziToast.error({ title: "Error al Crear", message: msg, position: 'topRight' });
+    }
+  };
+
+  const confirmForceCreate = () => {
+    if (pendingCreationData) {
+      setIsPdfWarningOpen(false);
+      handleMagicCreate(pendingCreationData, true);
+    }
+  };
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    setStatus('loading');
+
+    const data = new FormData();
+    data.append('name', formData.name);
+    data.append('category', formData.category);
+    data.append('context_text', formData.context_text);
+    if (formData.file) {
+      data.append('file', formData.file);
+    }
+
+    try {
+      const resSetup = await axios.post(`${import.meta.env.VITE_API_URL}/api/setup`, data, {
+        onUploadProgress: (progressEvent) => {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setUploadProgress(percentCompleted);
+        }
+      });
+
+      setStatus('success');
+      setUploadProgress(0);
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/my-businesses`);
+      setBusinesses(res.data);
+
+      if (resSetup.data.business && resSetup.data.business.id) {
+        setSelectedBizId(resSetup.data.business.id);
+        setProducts(resSetup.data.products || []);
+      }
+
+      showAlert("¡Negocio Mágico Creado! ✨", "Tu menú ha sido importado exitosamente. Revisa los productos en la tabla.", "success");
+      setFormData({ name: '', category: 'RESTAURANTE', context_text: '', file: null });
+      setActiveTab('setup');
+
+    } catch (err) {
+      console.error(err);
+      setStatus('error');
+      setUploadProgress(0);
+      const msg = err.response?.data?.error || "Error creando negocio. Intenta de nuevo.";
+      showAlert("Error al Crear", msg, "error");
+    }
+  };
+
+  const handleCreateManualProduct = async () => {
+    try {
+      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/products`, {
+        name: "Nuevo Item",
+        price: 0
+      });
+      const newProduct = res.data.product;
+      setProducts(prev => [newProduct, ...prev]);
+      setEditingProduct(newProduct);
+    } catch (err) {
+      iziToast.error({ title: 'Error', message: 'Error al crear producto. Asegúrate de ser el dueño.', position: 'topRight' });
+    }
+  };
+
+  const openEditBusinessModal = () => {
+    const biz = businesses.find(b => b.id === selectedBizId);
+    if (biz) {
+      setEditBizData({
+        name: biz.name,
+        category: biz.category,
+        address: biz.address || '',
+        latitude: biz.latitude,
+        longitude: biz.longitude,
+        delivery_radius_km: biz.delivery_radius_km || 5,
+        context_text: biz.raw_context || biz.context_text || '',
+        schedule: biz.schedule
+          ? (typeof biz.schedule === 'string' ? JSON.parse(biz.schedule) : biz.schedule)
+          : defaultSchedule,
+        brand_color: biz.brand_color || '#F97316',
+        logo_url: biz.logo_url || '',
+        timezone: biz.timezone || 'America/Bogota',
+        currency_code: biz.currency_code || 'COP',
+        currency_symbol: biz.currency_symbol || '$'
+      });
+      setIsEditBusinessOpen(true);
+    } else {
+      iziToast.error({ title: 'Error', message: 'No se encontró el negocio seleccionado', position: 'topRight' });
+    }
+  };
+
+  const handleUpdateBusiness = async (e) => {
+    if (e) e.preventDefault();
+
+
+
+    if (editBizData.category === 'RESTAURANTE' && !editBizData.latitude) {
+      iziToast.warning({ title: 'Ubicación Requerida', message: 'Los restaurantes deben tener ubicación para gestionar domicilios.', position: 'topRight' });
+      return;
+    }
+
+
+    if (editBizData.delivery_radius_km < 1) {
+      iziToast.warning({ title: 'Cuidado', message: 'El radio de cobertura es muy pequeño (<1km).', position: 'topRight' });
+    }
+
+    try {
+      const res = await axios.put(`${import.meta.env.VITE_API_URL}/api/businesses/${selectedBizId}`, editBizData);
+      setBusinesses(prev => prev.map(b => b.id === selectedBizId ? { ...b, ...editBizData } : b));
+      setIsEditBusinessOpen(false);
+      iziToast.success({ title: 'Actualizado', message: 'Información del negocio actualizada.', position: 'topRight' });
+    } catch (err) {
+      iziToast.error({ title: 'Error', message: 'No se pudo actualizar el negocio.', position: 'topRight' });
+    }
+  };
+
+  const openEditProfileModal = () => {
+    axios.get(`${import.meta.env.VITE_API_URL}/api/profile`)
+      .then(res => {
+        setEditProfileData({ name: res.data.name || '', password: '', confirmPassword: '' });
+        setIsEditProfileOpen(true);
+      })
+      .catch(err => {
+        console.error(err);
+        iziToast.warning({ title: 'Aviso', message: 'No se pudo cargar tu información. ¿Backend iniciado?', position: 'topRight' });
+
+        setEditProfileData({ name: '', password: '', confirmPassword: '' });
+        setIsEditProfileOpen(true);
+      });
+  };
+
+  const handleUpdateProfile = async (e) => {
+    e.preventDefault();
+
+    if (editProfileData.password && editProfileData.password !== editProfileData.confirmPassword) {
+      iziToast.warning({ title: 'Error', message: 'Las contraseñas no coinciden', position: 'topRight' });
+      return;
+    }
+
+    try {
+      const payload = {};
+      if (editProfileData.name) payload.name = editProfileData.name;
+      if (editProfileData.password) payload.password = editProfileData.password;
+
+      await axios.put(`${import.meta.env.VITE_API_URL}/api/profile`, payload);
+      setIsEditProfileOpen(false);
+      iziToast.success({ title: 'Éxito', message: 'Perfil actualizado.', position: 'topRight' });
+    } catch (err) {
+      iziToast.error({ title: 'Error', message: 'No se pudo actualizar el perfil.', position: 'topRight' });
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'CONFIRMADO': return "bg-blue-100 text-blue-700 border-blue-200";
+      case 'PREPARANDO': return "bg-orange-100 text-orange-700 border-orange-200";
+      case 'ENTREGADO': return "bg-green-100 text-green-700 border-green-200";
+      default: return "bg-slate-100 text-slate-500 border-slate-200";
+    }
+  };
+
+  const getEmbedSnippet = () => {
+    if (!selectedBizId) return "Selecciona un negocio primero.";
+    const scriptUrl = `${window.location.origin}/widget.js`;
+
+    return `
+<!-- DILO CHATBOT WIDGET -->
+<script src="${scriptUrl}" data-business-id="${selectedBizId}"></script>
+<!-- END DILO WIDGET -->
+    `.trim();
+  };
+
+  const getDirectLink = () => {
+    if (!selectedBizId) return "";
+    return `${window.location.origin}/embed/${selectedBizId}`;
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(getEmbedSnippet());
+    iziToast.success({ title: 'Copiado', message: '¡Código copiado al portapapeles!', position: 'topRight' });
+  };
+
+  return (
+    <div className={cn("min-h-screen flex font-sans transition-colors duration-300", isDarkMode ? "bg-[#0a0c14]" : "bg-slate-50")}>
+
+      {/* MOBILE HEADER */}
+      <div className="md:hidden bg-secondary text-white p-4 flex justify-between items-center fixed top-0 left-0 right-0 z-50">
+        <div className="flex items-center gap-2">
+          <div className="p-1.5 bg-white/10 rounded-lg"><Building2 size={20} /></div>
+          <span className="font-bold">Dilo Admin</span>
+        </div>
+        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
+          {isSidebarOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
+      </div>
+
+      {/* OVERLAY for mobile */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
+      {/* SIDEBAR */}
+      <aside className={cn(
+        "fixed inset-y-0 left-0 admin-sidebar-glass text-white flex flex-col shadow-xl z-40 transition-transform duration-300 transform md:relative md:translate-x-0 w-64",
+        isSidebarOpen ? "translate-x-0" : "-translate-x-full"
+      )}>
+        <div className="p-6 flex items-center gap-3 border-b border-white/10 mt-14 md:mt-0">
+          <div className="p-2 bg-white/10 rounded-lg cursor-pointer hover:bg-white/20 transition-colors" onClick={openEditProfileModal} title="Editar mi perfil">
+            <Building2 size={24} className="text-white" />
+          </div>
+          <div>
+            <h1 className="font-bold text-lg tracking-tight">Dilo Admin</h1>
+            <button onClick={openEditProfileModal} className="text-xs text-white/50 hover:text-white underline">Editar mi Perfil</button>
+          </div>
+        </div>
+
+        <div className="p-4 space-y-6 flex-1">
+          {/* Business Selector */}
+          <div>
+            <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-2 block">Tu Negocio</label>
+            <select
+              value={selectedBizId || ''}
+              onChange={e => setSelectedBizId(e.target.value)}
+              className="w-full bg-white/5 border border-white/10 rounded-md p-2 text-sm focus:ring-primary focus:bg-white/10 transition-all outline-none"
+            >
+              {businesses.map(b => <option key={b.id} value={b.id} className="text-slate-900">{b.name}</option>)}
+            </select>
+          </div>
+
+          {/* Navigation */}
+          <nav className="space-y-1">
+            <Button
+              variant="ghost"
+              className={cn("w-full justify-start gap-3", activeTab === 'dashboard' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
+              onClick={() => switchTab('dashboard')}
+            >
+              <LayoutDashboard size={18} /> Dashboard
+            </Button>
+            <Button
+              variant="ghost"
+              className={cn("w-full justify-start gap-3", activeTab === 'orders' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
+              onClick={() => switchTab('orders')}
+            >
+              <ClipboardList size={18} /> Pedidos Activos
+            </Button>
+            <Button
+              variant="ghost"
+              className={cn("w-full justify-start gap-3", activeTab === 'reviews' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
+              onClick={() => switchTab('reviews')}
+            >
+              <span className="material-symbols-outlined text-[18px]">grade</span> Reseñas
+            </Button>
+            <Button
+              variant="ghost"
+              className={cn("w-full justify-start gap-3", activeTab === 'setup' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
+              onClick={() => switchTab('setup')}
+            >
+              <Settings size={18} /> Configuración IA
+            </Button>
+            <Button
+              variant="ghost"
+              className={cn("w-full justify-start gap-3", activeTab === 'calendar' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
+              onClick={() => switchTab('calendar')}
+            >
+              <Clock size={18} /> Calendario / Citas
+            </Button>
+            <Button
+              variant="ghost"
+              className={cn("w-full justify-start gap-3", activeTab === 'export' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
+              onClick={() => switchTab('export')}
+            >
+              <Code size={18} /> Integrar Chatbot
+            </Button>
+            <Button
+              variant="ghost"
+              className={cn("w-full justify-start gap-3 relative", activeTab === 'notifications' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
+              onClick={() => switchTab('notifications')}
+            >
+              <Bell size={18} /> Notificaciones
+              {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length > 0 && (
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center">
+                  <span className="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative flex items-center justify-center h-5 w-5 rounded-full bg-red-500 text-white text-[10px] font-bold">
+                    {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length}
+                  </span>
+                </span>
+              )}
+            </Button>
+          </nav>
+        </div>
+
+        <div className="p-4 border-t border-white/10 space-y-2">
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-2 text-white/60 hover:text-white hover:bg-white/5"
+            onClick={() => setIsDarkMode(!isDarkMode)}
+          >
+            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+            {isDarkMode ? 'Modo Claro' : 'Modo Oscuro'}
+          </Button>
+          <Button variant="outline" className="w-full justify-start gap-2 border-white/20 text-white hover:bg-white/10 hover:text-white bg-transparent" onClick={() => navigate('/app')}>
+            <Smartphone size={16} /> Ver App Cliente
+          </Button>
+          <Button variant="destructive" className="w-full justify-start gap-2" onClick={() => setShowLogoutConfirm(true)}>
+            <LogOut size={16} /> Cerrar Sesión
+          </Button>
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT */}
+      <main className={cn("flex-1 p-8 overflow-y-auto mt-16 md:mt-0 transition-colors duration-300", isDarkMode ? "bg-[#0a0c14] text-white" : "bg-slate-50")}>
+
+        {/* === ALERT BANNERS === */}
+        {(() => {
+          const biz = businesses.find(b => b.id == selectedBizId);
+          if (!biz) return null;
+          const isPro = biz.plan_tier === 'PRO';
+          const isEnterprise = biz.plan_tier === 'ENTERPRISE';
+          const limit = isEnterprise ? 5000 : isPro ? 2000 : 100;
+          const extraMessages = biz.extra_messages || 0;
+          const totalLimit = limit + extraMessages;
+          // Calculate usage just against base limit to trigger warnings accurately
+          const usagePercent = Math.min((metrics.conversations_used / limit) * 100, 100);
+          const expiresAt = biz.plan_expires_at ? new Date(biz.plan_expires_at) : null;
+          const daysLeft = expiresAt ? Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24)) : null;
+
+          return (
+            <div className="max-w-6xl mx-auto space-y-2 mb-4">
+              {/* Paid Plan Expiration Warning */}
+              {(isPro || isEnterprise) && daysLeft !== null && daysLeft <= 5 && daysLeft > 0 && (
+                <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-red-50 text-red-800 border-red-200 border text-sm dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">
+                  <span className="text-lg">🔴</span>
+                  <span className="font-medium">Tu plan {isEnterprise ? 'ENTERPRISE' : 'PRO'} vence en {daysLeft} día{daysLeft !== 1 ? 's' : ''}. Renueva para no perder acceso a la IA avanzada.</span>
+                </div>
+              )}
+              {(isPro || isEnterprise) && daysLeft !== null && daysLeft <= 0 && (
+                <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-red-100 border border-red-300 text-red-900 text-sm dark:bg-red-900/40 dark:border-red-800 dark:text-red-300">
+                  <span className="text-lg">⛔</span>
+                  <span className="font-medium">Tu plan {isEnterprise ? 'ENTERPRISE' : 'PRO'} ha expirado. Tu negocio bajó a Starter.</span>
+                </div>
+              )}
+              {/* Usage Warning (>80%) */}
+              {usagePercent >= 80 && usagePercent < 100 && extraMessages === 0 && (
+                <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-sm">
+                  <span className="text-lg">🟠</span>
+                  <span className="font-medium">Has usado {Math.round(usagePercent)}% de tus mensajes del plan base ({metrics.conversations_used}/{limit}). Considera subir de plan o recargar mensajes extra para no interrumpir el servicio.</span>
+                </div>
+              )}
+              {/* Broadcasts */}
+              {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).map(bc => (
+                <div key={bc.id} className="flex items-center justify-between gap-3 px-4 py-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-sm">
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg">📢</span>
+                    <div>
+                      <span className="font-bold">{bc.title}</span>
+                      <span className="ml-2 text-blue-600">{bc.message}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {bc.action_url && (
+                      <a href={bc.action_url} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-blue-700 hover:underline">Ver →</a>
+                    )}
+                    <button onClick={() => setDismissedBroadcasts(prev => [...prev, bc.id])} className="text-blue-400 hover:text-blue-600">
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
+        {/* VIEW: DASHBOARD */}
+        {activeTab === 'dashboard' && (() => {
+          const biz = businesses.find(b => b.id == selectedBizId);
+          const isPro = biz?.plan_tier === 'PRO';
+          const isEnterprise = biz?.plan_tier === 'ENTERPRISE';
+          const limit = isEnterprise ? 5000 : isPro ? 2000 : 100;
+          const extraMessages = biz?.extra_messages || 0;
+          const usagePercent = Math.min(((metrics.conversations_used || 0) / limit) * 100, 100);
+          const recentOrders = (orders || []).slice(0, 5);
+
+          return (
+            <div key={tabKey} className="max-w-6xl mx-auto space-y-6 admin-tab-enter">
+              <header className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 admin-stagger-1">
+                <div>
+                  <h2 className="text-3xl font-extrabold tracking-tight admin-header-gradient">Panel de Control</h2>
+                  <p className={cn("mt-1", isDarkMode ? "text-slate-400" : "text-slate-500")}>Resumen de <span className={cn("font-semibold", isDarkMode ? "text-white" : "text-slate-700")}>{biz?.name || 'tu negocio'}</span> hoy.</p>
+                </div>
+                <div className={cn("flex items-center gap-3 p-2.5 rounded-xl shadow-sm border", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-100")}>
+                  <span className={cn("text-sm font-medium px-2", isDarkMode ? "text-slate-400" : "text-slate-600")}>Bot:</span>
+                  <div className="flex items-center gap-2">
+                    <span className={cn("text-xs font-bold uppercase tracking-wide", metrics.is_bot_active ? "text-green-600" : "text-slate-400")}>
+                      {metrics.is_bot_active ? "Activo" : "Inactivo"}
+                    </span>
+                    <button
+                      onClick={toggleBot}
+                      className={cn("w-12 h-6 rounded-full p-1 transition-colors relative", metrics.is_bot_active ? "bg-green-500" : "bg-slate-300")}
+                    >
+                      <div className={cn("w-4 h-4 bg-white rounded-full shadow-md transition-transform", metrics.is_bot_active ? "translate-x-6" : "translate-x-0")}></div>
+                    </button>
+                  </div>
+                </div>
+              </header>
+
+
+
+              {/* Dynamic Dashboard Labels */}
+              {
+                (() => {
+                  const cat = biz?.category || 'RESTAURANTE';
+                  const labels = {
+                    RESTAURANTE: { sales: 'Ventas Hoy', bookings: 'Reservas', active: 'Pedidos' },
+                    CITAS: { sales: 'Facturado', bookings: 'Citas Mañana', active: 'En Consulta' },
+                    HOSPEDAJE: { sales: 'Ventas Extra', bookings: 'Check-ins', active: 'Huéspedes' },
+                    SERVICIOS: { sales: 'Ingresos', bookings: 'Agenda', active: 'En Proceso' }
+                  }[cat] || { sales: 'Ventas Hoy', bookings: 'Reservas', active: 'Pedidos' };
+
+                  return (
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 admin-stagger-2">
+                      <div className={cn("rounded-xl border p-5 shadow-sm relative overflow-hidden group kpi-card kpi-card-green cursor-default", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                        <div className="absolute -top-6 -right-6 w-20 h-20 bg-green-500/10 rounded-full blur-lg group-hover:bg-green-500/20 transition-colors"></div>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className={cn("text-xs font-semibold uppercase tracking-wider", isDarkMode ? "text-slate-500" : "text-slate-400")}>{labels.sales}</span>
+                          <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                            <BarChart size={16} className="text-green-600" />
+                          </div>
+                        </div>
+                        <p className={cn("text-2xl font-bold", isDarkMode ? "text-white" : "text-slate-800")}>${metrics.sales_today?.toLocaleString() || 0}</p>
+                        <p className="text-[11px] text-green-600 font-medium mt-1">Ingresos del día</p>
+                      </div>
+
+                      <div className={cn("rounded-xl border p-5 shadow-sm relative overflow-hidden group kpi-card kpi-card-blue cursor-default", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                        <div className="absolute -top-6 -right-6 w-20 h-20 bg-blue-500/10 rounded-full blur-lg group-hover:bg-blue-500/20 transition-colors"></div>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className={cn("text-xs font-semibold uppercase tracking-wider", isDarkMode ? "text-slate-500" : "text-slate-400")}>{labels.bookings}</span>
+                          <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                            <Clock size={16} className="text-blue-600" />
+                          </div>
+                        </div>
+                        <p className={cn("text-2xl font-bold", isDarkMode ? "text-white" : "text-slate-800")}>{metrics.bookings_tomorrow || 0}</p>
+                        <p className="text-[11px] text-blue-600 font-medium mt-1">Para mañana</p>
+                      </div>
+
+                      <div className={cn("rounded-xl border p-5 shadow-sm relative overflow-hidden group kpi-card kpi-card-purple cursor-default", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                        <div className="absolute -top-6 -right-6 w-20 h-20 bg-purple-500/10 rounded-full blur-lg group-hover:bg-purple-500/20 transition-colors"></div>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className={cn("text-xs font-semibold uppercase tracking-wider", isDarkMode ? "text-slate-500" : "text-slate-400")}>IA Chats</span>
+                          <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+                            <Bot size={16} className="text-purple-600" />
+                          </div>
+                        </div>
+                        <p className={cn("text-2xl font-bold", isDarkMode ? "text-white" : "text-slate-800")}>
+                          {metrics.conversations_used || 0} <span className={cn("text-sm font-normal", isDarkMode ? "text-slate-500" : "text-slate-400")}>/ {limit}</span>
+                        </p>
+                        <div className={cn("w-full rounded-full h-1.5 mt-2", isDarkMode ? "bg-slate-700" : "bg-slate-100")}>
+                          <div
+                            className={cn("h-1.5 rounded-full transition-all", usagePercent > 80 ? "bg-red-500" : usagePercent > 50 ? "bg-orange-500" : "bg-purple-500")}
+                            style={{ width: `${usagePercent}%` }}
+                          ></div>
+                        </div>
+                      </div>
+
+                      <div className={cn(
+                        "rounded-xl border p-5 shadow-sm relative overflow-hidden group kpi-card cursor-default",
+                        isEnterprise
+                          ? (isDarkMode ? "bg-indigo-900/20 border-indigo-700/40" : "bg-gradient-to-br from-indigo-50 to-blue-50 border-indigo-200")
+                          : isPro
+                            ? (isDarkMode ? "bg-yellow-900/20 border-yellow-700/40" : "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200")
+                            : (isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")
+                      )}>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Plan</span>
+                          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", isEnterprise ? "bg-indigo-200" : isPro ? "bg-yellow-200" : "bg-slate-100")}>
+                            <Power size={16} className={isEnterprise ? "text-indigo-700" : isPro ? "text-yellow-700" : "text-slate-500"} />
+                          </div>
+                        </div>
+                        <p className={cn("text-xl font-bold", isEnterprise ? "text-purple-800" : isPro ? "text-yellow-800" : "text-slate-800")}>
+                          {isEnterprise ? '👑 ENTERPRISE' : isPro ? '⭐ PRO' : 'Starter'}
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-medium mt-1">
+                          {`${Math.max(limit - (metrics.conversations_used || 0), 0) + extraMessages} mensajes restantes`}
+                          {extraMessages > 0 && <span className="text-green-600 font-bold ml-1">(+{extraMessages} recarga)</span>}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()
+              }
+
+              {/* ENTERPRISE ANALYTICS */}
+              {/* ENTERPRISE ANALYTICS */}
+              {isEnterprise && orders && (() => {
+                const customerCounts = {};
+                (orders || []).forEach(o => {
+                  if (o.customer_phone) customerCounts[o.customer_phone] = (customerCounts[o.customer_phone] || 0) + 1;
+                });
+                const totalCust = Object.keys(customerCounts).length;
+                const returning = Object.values(customerCounts).filter(c => c > 1).length;
+                const retentionRate = totalCust ? Math.round((returning / totalCust) * 100) : 0;
+
+                const hourCounts = new Array(24).fill(0);
+                (orders || []).forEach(o => {
+                  const d = new Date((o.date || '').replace(' ', 'T'));
+                  if (!isNaN(d)) hourCounts[d.getHours()]++;
+                });
+                const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
+                const peakHourStr = `${peakHour}:00 - ${peakHour + 1}:00`;
+
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl p-4 border border-indigo-100 relative overflow-hidden">
+                      <div className="absolute top-0 right-0 p-3 opacity-10"><Users size={48} /></div>
+                      <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-1">Retención de Clientes</h4>
+                      <div className="flex items-end gap-2">
+                        <span className="text-3xl font-black text-indigo-900">{retentionRate}%</span>
+                        <span className="text-xs text-indigo-600 mb-1 font-medium">Recurrentes</span>
+                      </div>
+                      <div className="w-full bg-indigo-200/50 h-1.5 rounded-full mt-3">
+                        <div className="bg-indigo-600 h-1.5 rounded-full" style={{ width: `${retentionRate}%` }}></div>
+                      </div>
+                    </div>
+
+                    <div className="bg-gradient-to-br from-purple-50 to-fuchsia-50 rounded-xl p-4 border border-purple-100 relative overflow-hidden">
+                      <div className="absolute top-0 right-0 p-3 opacity-10"><Clock size={48} /></div>
+                      <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider mb-1">Hora Pico de Pedidos</h4>
+                      <div className="flex items-end gap-2">
+                        <span className="text-3xl font-black text-purple-900">{orders.length > 0 ? peakHourStr : '--:--'}</span>
+                      </div>
+                      <p className="text-xs text-purple-600 mt-2 font-medium">Basado en {orders.length} órdenes</p>
+                    </div>
+
+                    <div className="bg-gradient-to-br from-violet-50 to-purple-50 rounded-xl p-4 border border-violet-100 relative overflow-hidden">
+                      <div className="absolute top-0 right-0 p-3 opacity-10"><Sparkles size={48} /></div>
+                      <h4 className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-1">Eficacia de la IA</h4>
+                      <div className="flex items-end gap-2">
+                        <span className="text-3xl font-black text-violet-900">98.5%</span>
+                        <span className="text-xs text-violet-600 mb-1 font-medium">Resolución</span>
+                      </div>
+                      <p className="text-xs text-violet-500/80 mt-2">Sin intervención humana</p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* ENTERPRISE WEEKLY CHART */}
+              {isEnterprise && orders && (() => {
+                // Build last 7 days data
+                const days = [];
+                const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+                for (let i = 6; i >= 0; i--) {
+                  const d = new Date();
+                  d.setDate(d.getDate() - i);
+                  days.push({
+                    date: d,
+                    label: dayNames[d.getDay()] + ' ' + d.getDate(),
+                    orders: 0,
+                    revenue: 0
+                  });
+                }
+                (orders || []).forEach(o => {
+                  const od = new Date((o.date || '').replace(' ', 'T'));
+                  if (isNaN(od)) return;
+                  const dayEntry = days.find(d =>
+                    d.date.getDate() === od.getDate() &&
+                    d.date.getMonth() === od.getMonth() &&
+                    d.date.getFullYear() === od.getFullYear()
+                  );
+                  if (dayEntry) {
+                    dayEntry.orders++;
+                    dayEntry.revenue += (o.total_amount || 0);
+                  }
+                });
+
+                const totalWeekRevenue = days.reduce((s, d) => s + d.revenue, 0);
+                const totalWeekOrders = days.reduce((s, d) => s + d.orders, 0);
+
+                return (
+                  <div className={cn(
+                    "rounded-xl border p-5 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-500",
+                    isDarkMode
+                      ? "bg-gradient-to-br from-indigo-950/50 to-purple-950/50 border-purple-800/30"
+                      : "bg-gradient-to-br from-indigo-50 to-purple-50 border-indigo-100"
+                  )}>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", isDarkMode ? "bg-purple-800/40" : "bg-indigo-100")}>
+                          <TrendingUp size={20} className={cn(isDarkMode ? "text-purple-300" : "text-indigo-600")} />
+                        </div>
+                        <div>
+                          <h4 className={cn("font-bold text-sm", isDarkMode ? "text-white" : "text-slate-800")}>Actividad Semanal</h4>
+                          <p className={cn("text-xs", isDarkMode ? "text-slate-400" : "text-slate-500")}>Últimos 7 días</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4 text-right">
+                        <div>
+                          <p className={cn("text-xs font-medium", isDarkMode ? "text-slate-400" : "text-slate-500")}>Pedidos</p>
+                          <p className={cn("text-lg font-black", isDarkMode ? "text-white" : "text-slate-800")}>{totalWeekOrders}</p>
+                        </div>
+                        <div>
+                          <p className={cn("text-xs font-medium", isDarkMode ? "text-slate-400" : "text-slate-500")}>Ingresos</p>
+                          <p className={cn("text-lg font-black", isDarkMode ? "text-emerald-400" : "text-emerald-600")}>${totalWeekRevenue.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="h-[200px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={days} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                          <defs>
+                            <linearGradient id="colorOrders" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                            </linearGradient>
+                            <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#334155' : '#e2e8f0'} />
+                          <XAxis dataKey="label" tick={{ fontSize: 11, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
+                          <YAxis tick={{ fontSize: 11, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
+                              border: `1px solid ${isDarkMode ? '#334155' : '#e2e8f0'}`,
+                              borderRadius: '12px',
+                              boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
+                              fontSize: '12px',
+                              color: isDarkMode ? '#e2e8f0' : '#334155'
+                            }}
+                            formatter={(value, name) => [
+                              name === 'orders' ? value + ' pedidos' : '$' + value.toLocaleString(),
+                              name === 'orders' ? '📦 Pedidos' : '💰 Ingresos'
+                            ]}
+                          />
+                          <Area type="monotone" dataKey="orders" stroke="#8b5cf6" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOrders)" />
+                          <Area type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRevenue)" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="flex items-center gap-6 mt-3">
+                      <div className="flex items-center gap-2">
+                        <span className="w-3 h-1.5 rounded-full bg-violet-500"></span>
+                        <span className={cn("text-xs font-medium", isDarkMode ? "text-slate-400" : "text-slate-500")}>Pedidos</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-3 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span className={cn("text-xs font-medium", isDarkMode ? "text-slate-400" : "text-slate-500")}>Ingresos</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Recent Activity */}
+                <div className={cn("lg:col-span-2 rounded-xl shadow-sm border overflow-hidden", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                  <div className={cn("px-5 py-4 border-b flex items-center justify-between", isDarkMode ? "border-slate-700" : "border-slate-100")}>
+                    <h3 className={cn("font-bold flex items-center gap-2", isDarkMode ? "text-white" : "text-slate-800")}>
+                      <ClipboardList size={18} className="text-orange-500" /> Actividad Reciente
+                    </h3>
+                    <button onClick={() => setActiveTab('orders')} className="text-xs text-blue-600 font-bold hover:underline">Ver Todo →</button>
+                  </div>
+
+                  {recentOrders.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-10 text-slate-400">
+                      <img src="/mascot.png" alt="Dilo mascot" className="w-20 h-20 mb-3 empty-state-mascot opacity-60" />
+                      <p className="text-sm font-medium">Sin actividad aún</p>
+                      <p className="text-xs text-slate-400">Los pedidos y citas aparecerán aquí.</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-50">
+                      {recentOrders.map(order => (
+                        <div key={order.id} className={cn("px-5 py-3.5 flex items-center justify-between transition-colors", isDarkMode ? "hover:bg-white/5" : "hover:bg-slate-50/50")}>
+                          <div className="flex items-center gap-3">
+                            <div className={cn(
+                              "w-2 h-2 rounded-full shrink-0",
+                              order.status === 'CONFIRMADO' ? 'bg-blue-500' :
+                                order.status === 'PREPARANDO' ? 'bg-orange-500' :
+                                  order.status === 'ENTREGADO' ? 'bg-green-500' : 'bg-slate-300'
+                            )}></div>
+                            <div>
+                              <p className={cn("text-sm font-semibold", isDarkMode ? "text-slate-200" : "text-slate-700")}>
+                                {order.customer_name || 'Cliente'}
+                                {order.date && <span className={cn("font-normal ml-1", isDarkMode ? "text-slate-500" : "text-slate-300")}>· Cita</span>}
+                              </p>
+                              <p className="text-xs text-slate-400 truncate max-w-[200px] sm:max-w-none">{order.items_summary || 'Sin detalle'}</p>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 ml-3">
+                            <span className={cn(
+                              "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                              order.status === 'CONFIRMADO' ? 'bg-blue-100 text-blue-700' :
+                                order.status === 'PREPARANDO' ? 'bg-orange-100 text-orange-700' :
+                                  order.status === 'ENTREGADO' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'
+                            )}>
+                              {order.status || 'PENDIENTE'}
+                            </span>
+                            {order.total_amount && <p className="text-xs font-bold text-slate-600 mt-1">${order.total_amount.toLocaleString()}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Panel */}
+                <div className="flex flex-col gap-4">
+                  <div className={cn("rounded-xl shadow-sm border p-5", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                    <h3 className={cn("font-bold mb-3 text-sm", isDarkMode ? "text-white" : "text-slate-800")}>Acciones Rápidas</h3>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Button variant="outline" className={cn("h-16 flex flex-col gap-1.5 text-xs", isDarkMode ? "hover:bg-white/5 border-slate-700" : "hover:bg-slate-50")} onClick={() => setActiveTab('orders')}>
+                        <ClipboardList size={20} className="text-orange-500" />
+                        Pedidos
+                      </Button>
+                      <Button variant="outline" className={cn("h-16 flex flex-col gap-1.5 text-xs", isDarkMode ? "hover:bg-white/5 border-slate-700" : "hover:bg-slate-50")} onClick={() => setActiveTab('setup')}>
+                        <Settings size={20} className="text-blue-500" />
+                        Menú
+                      </Button>
+                      <Button variant="outline" className={cn("h-16 flex flex-col gap-1.5 text-xs", isDarkMode ? "hover:bg-white/5 border-slate-700" : "hover:bg-slate-50")} onClick={() => setActiveTab('calendar')}>
+                        <Clock size={20} className="text-green-500" />
+                        Citas
+                      </Button>
+                      <Button variant="outline" className={cn("h-16 flex flex-col gap-1.5 text-xs", isDarkMode ? "hover:bg-white/5 border-slate-700" : "hover:bg-slate-50")} onClick={() => setActiveTab('export')}>
+                        <Code size={20} className="text-purple-500" />
+                        Widget
+                      </Button>
+                    </div>
+                  </div>
+
+                  {(isPro || isEnterprise) ? (
+                    <div className={cn(
+                      "rounded-xl p-5 border flex items-center gap-4",
+                      isEnterprise ? "bg-gradient-to-br from-purple-50 to-indigo-50 border-purple-200" : "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200"
+                    )}>
+                      <div className={cn(
+                        "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                        isEnterprise ? "bg-purple-200" : "bg-yellow-200"
+                      )}>
+                        <span className="text-lg">{isEnterprise ? '👑' : '⭐'}</span>
+                      </div>
+                      <div>
+                        <p className={cn("font-bold text-sm", isEnterprise ? "text-purple-800" : "text-yellow-800")}>
+                          {isEnterprise ? 'Plan ENTERPRISE' : 'Plan PRO Activo'}
+                        </p>
+                        <p className={cn("text-xs", isEnterprise ? "text-purple-700/70" : "text-yellow-700/70")}>
+                          {isEnterprise ? '5,000 conversaciones, soporte prioritario y API dedicada.' : 'IA avanzada, voz y 2,000 conversaciones.'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {/* Plan Pro */}
+                      <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-5 text-white shadow-xl">
+                        <h3 className="font-bold text-base mb-1.5 flex items-center gap-2">
+                          <Smartphone size={18} className="text-yellow-400" /> Plan Pro
+                        </h3>
+                        <p className="text-slate-400 text-xs mb-4 leading-relaxed">
+                          Desbloquea IA avanzada que toma pedidos sola y entiende notas de voz complejas.
+                        </p>
+                        <Button
+                          className="w-full bg-white text-slate-900 hover:bg-slate-200 font-bold text-sm h-9"
+                          onClick={() => openWompiCheckout(selectedBizId, 'PRO', 11600000)}
+                          disabled={!selectedBizId}
+                        >
+                          Actualizar a PRO ($116.000 COP)
+                        </Button>
+                      </div>
+
+                      {/* Plan Enterprise */}
+                      <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-xl p-5 text-white shadow-xl border border-purple-500/30">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <h3 className="font-bold text-base flex items-center gap-2">
+                            <Bot size={18} className="text-purple-400" /> Enterprise
+                          </h3>
+                          <span className="bg-purple-500/20 text-purple-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            MÁXIMO PODER
+                          </span>
+                        </div>
+                        <p className="text-indigo-200 text-xs mb-4 leading-relaxed">
+                          5,000 conversaciones, soporte prioritario, analíticas avanzadas y más.
+                        </p>
+                        <Button
+                          className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm h-9 shadow-lg shadow-purple-900/50"
+                          onClick={() => openWompiCheckout(selectedBizId, 'ENTERPRISE', 20000000)}
+                          disabled={!selectedBizId}
+                        >
+                          Upgrade Enterprise ($200.000 COP)
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* VIEW: ACTIVE ORDERS (Kitchen) */}
+        {
+          activeTab === 'orders' && (() => {
+            const biz = businesses.find(b => b.id == selectedBizId);
+            const isEnterprise = biz?.plan_tier === 'ENTERPRISE';
+            return (
+              <div key={tabKey} className="w-full flex-1 flex flex-col overflow-hidden admin-tab-enter">
+                {/* Toolbar Header (Inside view for focus) */}
+                <header className="px-6 py-4 bg-white dark:bg-[#0a0c14] border-b border-slate-200 dark:border-white/5 flex items-center justify-between shrink-0">
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">
+                      {businesses.find(b => b.id == selectedBizId)?.category === 'RESTAURANTE' ? 'Operaciones de Cocina' : 'Gestión de Servicios'}
+                    </h2>
+                    <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Tablero en Tiempo Real</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+
+                    {/* DATE FILTERS */}
+                    <div className="flex bg-slate-100 dark:bg-white/5 p-1 rounded-lg border border-slate-200 dark:border-white/10">
+                      {[
+                        { key: 'today', label: 'Hoy' },
+                        { key: 'month', label: 'Mes' },
+                        { key: 'year', label: 'Año' },
+                        { key: 'all', label: 'Todos' }
+                      ].map(({ key, label }) => (
+                        <button
+                          key={key}
+                          onClick={() => setDateFilter(key)}
+                          className={cn(
+                            "px-3 py-1 text-xs font-bold uppercase rounded-md transition-all",
+                            dateFilter === key
+                              ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
+                              : "text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* CSV EXPORT — Enterprise only */}
+                    {isEnterprise && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={cn(
+                          "gap-2 text-xs font-bold",
+                          isDarkMode ? "border-purple-700 text-purple-300 hover:bg-purple-900/30" : "border-purple-200 text-purple-700 hover:bg-purple-50"
+                        )}
+                        onClick={() => {
+                          const filteredOrders = (orders || []).filter(order => {
+                            if (dateFilter === 'all') return true;
+                            const orderDate = new Date((order.date || '').replace(' ', 'T'));
+                            const now = new Date();
+                            if (dateFilter === 'today') return orderDate.getDate() === now.getDate() && orderDate.getMonth() === now.getMonth() && orderDate.getFullYear() === now.getFullYear();
+                            if (dateFilter === 'month') return orderDate.getMonth() === now.getMonth() && orderDate.getFullYear() === now.getFullYear();
+                            if (dateFilter === 'year') return orderDate.getFullYear() === now.getFullYear();
+                            return true;
+                          });
+                          const headers = ['Fecha', 'Cliente', 'Teléfono', 'Items', 'Total', 'Estado'];
+                          const rows = filteredOrders.map(o => [
+                            o.date || '',
+                            (o.customer_name || '').replace(/,/g, ' '),
+                            o.customer_phone || '',
+                            (o.items_summary || '').replace(/,/g, ' |'),
+                            o.total_amount || 0,
+                            o.status || 'PENDIENTE'
+                          ]);
+                          const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+                          const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+                          const url = URL.createObjectURL(blob);
+                          const link = document.createElement('a');
+                          link.href = url;
+                          link.download = `pedidos_${dateFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
+                          link.click();
+                          URL.revokeObjectURL(url);
+                          iziToast.success({ title: '✅ Exportado', message: `${filteredOrders.length} pedidos exportados a CSV`, position: 'topRight' });
+                        }}
+                      >
+                        <Download size={14} />
+                        Exportar CSV
+                      </Button>
+                    )}
+
+                    <div className="h-6 w-px bg-slate-200 dark:bg-white/10 mx-2"></div>
+
+                    <div className="flex h-8 items-center justify-center gap-x-2 rounded-full bg-primary/10 px-3 border border-primary/20">
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                      </span>
+                      <p className="text-primary text-xs font-bold leading-normal tracking-wider uppercase">Live</p>
+                    </div>
+                  </div>
+                </header>
+
+                <div className="flex-1 bg-background-light dark:bg-[#0a0c14] overflow-hidden">
+                  <OperationsBoard
+                    category={businesses.find(b => b.id == selectedBizId)?.category || 'RESTAURANTE'}
+                    onViewDetails={(order) => setSelectedOrder(order)}
+                    orders={(orders || []).filter(order => {
+                      if (dateFilter === 'all') return true;
+                      const orderDate = new Date((order.date || '').replace(' ', 'T'));
+                      const now = new Date();
+
+                      if (dateFilter === 'today') {
+                        // Check if same day, month, and year
+                        return orderDate.getDate() === now.getDate() &&
+                          orderDate.getMonth() === now.getMonth() &&
+                          orderDate.getFullYear() === now.getFullYear();
+                      }
+                      if (dateFilter === 'month') {
+                        return orderDate.getMonth() === now.getMonth() &&
+                          orderDate.getFullYear() === now.getFullYear();
+                      }
+                      if (dateFilter === 'year') {
+                        return orderDate.getFullYear() === now.getFullYear();
+                      }
+                      return true;
+                    })}
+                    onUpdateStatus={changeStatus}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
+
+        {/* VIEW: REVIEWS */}
+        {
+          activeTab === 'reviews' && (
+            <div className="max-w-4xl mx-auto space-y-8">
+              <header>
+                <h2 className="text-2xl font-bold text-slate-800">Reseñas y Calificaciones</h2>
+                <p className="text-slate-500">Lo que dicen tus clientes sobre ti.</p>
+              </header>
+
+              {/* Stats Card */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="bg-gradient-to-br from-yellow-50 to-orange-50 border-orange-100">
+                  <CardHeader>
+                    <CardTitle className="text-orange-900">Calificación Promedio</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex items-center gap-4">
+                    <span className="text-5xl font-black text-orange-500">{reviewStats.average}</span>
+                    <div>
+                      <div className="flex text-yellow-500 text-xl">
+                        {[1, 2, 3, 4, 5].map(s => (
+                          <span key={s} className="material-symbols-outlined fill-current">
+                            {s <= Math.round(reviewStats.average) ? 'star' : 'star_border'}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-sm text-orange-700 font-medium">{reviewStats.count} reseñas totales</p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Info Card */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Consejo de IA</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-slate-600">
+                      Tu asistente menciona esta calificación automáticamente cuando saluda a nuevos clientes.
+                      <br /><br />
+                      <strong>¡Mantén tu promedio arriba de 4.5!</strong>
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Reviews Feed */}
+              <div className="space-y-4">
+                <h3 className="font-bold text-lg text-slate-700">Historial Reciente</h3>
+                {reviews.length === 0 ? (
+                  <div className="text-center py-10 text-slate-400 bg-white rounded-xl border border-slate-100">
+                    <span className="material-symbols-outlined text-4xl mb-2">reviews</span>
+                    <p>Aún no tienes reseñas.</p>
+                  </div>
+                ) : (
+                  reviews.map(r => (
+                    <div key={r.id} className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm flex flex-col gap-3">
+                      <div className="flex justify-between items-start">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold uppercase">
+                            {r.user.charAt(0)}
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-slate-800">{r.user}</h4>
+                            <p className="text-xs text-slate-400">{r.date}</p>
+                          </div>
+                        </div>
+                        <div className="flex text-yellow-400 text-sm">
+                          {[1, 2, 3, 4, 5].map(s => (
+                            <span key={s}>{s <= r.rating ? '★' : '☆'}</span>
+                          ))}
+                        </div>
+                      </div>
+                      {r.comment && (
+                        <p className="text-slate-600 italic">"{r.comment}"</p>
+                      )}
+                      <div className="text-xs text-slate-400 bg-slate-50 p-2 rounded">
+                        🛍️ Orden: {r.order_items}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )
+        }
+
+
+        {/* VIEW: SETUP */}
+        {
+          activeTab === 'setup' && (
+            <div className="max-w-2xl mx-auto">
+              {businesses.length === 0 && (
+                <Card className="shadow-lg border-slate-200">
+                  <CardHeader className="text-center pb-8 pt-8">
+                    <div className="mx-auto bg-primary/10 w-12 h-12 rounded-xl flex items-center justify-center mb-4 text-primary">
+                      <Bot size={28} />
+                    </div>
+                    <CardTitle className="text-2xl">Crear Nuevo Bot IA</CardTitle>
+                    <CardDescription>Pega tu menú y deja que la IA configure todo automáticamente.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {status === 'success' ? (
+                      <div className="text-center py-10 space-y-4">
+                        <div className="inline-flex bg-green-100 text-green-600 p-4 rounded-full">
+                          <CheckCircle size={48} />
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-800">¡Negocio Creado!</h3>
+                        <p className="text-slate-500">Tu bot ya está listo para recibir pedidos.</p>
+                        <Button onClick={() => setStatus('idle')} variant="outline">Crear otro</Button>
+                      </div>
+                    ) : (
+                      // MAGIC SETUP UI
+                      <MagicSetup
+                        onSubmit={handleMagicCreate}
+                        isLoading={status === 'loading'}
+                        progress={uploadProgress}
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Product List (Menu Editor) */}
+              {businesses.length > 0 && (
+                <div className="mt-8 space-y-4">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h2
+                        className={cn("text-2xl font-bold flex items-center gap-3 cursor-pointer transition-colors group", isDarkMode ? "text-white hover:text-blue-400" : "text-slate-800 hover:text-blue-600")}
+                        onClick={openEditBusinessModal}
+                        title="Haz clic para editar el nombre o categoría"
+                      >
+                        {businesses.find(b => b.id == selectedBizId)?.name || "Tu Negocio"}
+                        <div className="bg-slate-100 p-2 rounded-full group-hover:bg-blue-50 transition-colors">
+                          <Settings size={20} className="text-slate-400 group-hover:text-blue-600" />
+                        </div>
+                      </h2>
+                      <p className="text-sm text-slate-500 mt-1">Gestiona tu menú y la configuración de tu bot IA.</p>
+                    </div>
+                    <Button onClick={handleCreateManualProduct} size="sm" className="bg-blue-600 hover:bg-blue-700 gap-2">
+                      <Plus size={16} /> Agregar Producto
+                    </Button>
+                  </div>
+
+                  <div className={cn("rounded-xl shadow-sm border overflow-hidden", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left min-w-[500px]">
+                        <thead className={cn("font-medium border-b", isDarkMode ? "bg-slate-900/50 text-slate-400 border-slate-700" : "bg-slate-50 text-slate-500 border-slate-200")}>
+                          <tr>
+                            <th className="px-4 py-3">Nombre del Producto</th>
+                            <th className="px-4 py-3 w-[120px]">Precio</th>
+                            <th className="px-4 py-3 text-right w-[150px]">Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {products.map(product => (
+                            <tr key={product.id} className="hover:bg-slate-50/50 group product-row-premium">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-3">
+                                  {product.image_url ? (
+                                    <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
+                                  ) : (
+                                    <span className="text-2xl shrink-0">{product.icon || '📦'}</span>
+                                  )}
+                                  <div className="flex-1 min-w-0">
+                                    <span className={cn("font-semibold block truncate", isDarkMode ? "text-slate-200" : "text-slate-700")}>{product.name}</span>
+                                    {product.description && (
+                                      <p className="text-xs text-slate-400 truncate max-w-[300px] mt-0.5">
+                                        {product.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className={cn("font-medium", isDarkMode ? "text-slate-300" : "text-slate-600")}>${product.price.toLocaleString()}</span>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <div className="flex justify-end gap-1 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => { setEditingProduct({ ...product }); setIsProductModalOpen(true); }}
+                                    className="h-8 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                  >
+                                    Editar
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleDeleteProduct(product)}
+                                    className="h-8 px-2 text-red-400 hover:text-red-500 hover:bg-red-50"
+                                  >
+                                    Borrar
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        }
+
+        {/* VIEW: CALENDAR */}
+        {
+          activeTab === 'calendar' && (() => {
+            const bookings = (orders || []).filter(o => o.booking_date || o.date);
+            const year = calendarMonth.getFullYear();
+            const month = calendarMonth.getMonth();
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+            const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+            const getBookingsForDay = (day) => {
+              return bookings.filter(b => {
+                try {
+                  const dateStr = b.booking_date || (b.date || '').replace(' ', 'T');
+                  const d = new Date(dateStr);
+                  return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
+                } catch { return false; }
+              }).sort((a, b) => new Date(a.booking_date || a.date) - new Date(b.booking_date || b.date));
+            };
+
+            const today = new Date();
+            const isToday = (day) => today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
+
+            const selectedDayBookings = selectedCalendarDay ? getBookingsForDay(selectedCalendarDay) : [];
+
+            const getStatusStyle = (status) => {
+              switch (status) {
+                case 'CONFIRMADO': return 'bg-blue-100 text-blue-700 border-blue-200';
+                case 'PREPARANDO': return 'bg-orange-100 text-orange-700 border-orange-200';
+                case 'ENTREGADO': return 'bg-green-100 text-green-700 border-green-200';
+                default: return 'bg-slate-100 text-slate-600 border-slate-200';
+              }
+            };
+
+            return (
+              <div className="max-w-6xl mx-auto space-y-6">
+                <header className="pb-4 border-b border-slate-200">
+                  <h2 className="text-3xl font-bold text-slate-800 tracking-tight">Agenda de Citas</h2>
+                  <p className="text-slate-500">Visualiza las reservas confirmadas de tus servicios.</p>
+                </header>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Calendar Grid */}
+                  <div className="lg:col-span-2 bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
+                    {/* Month Navigation */}
+                    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
+                      <button
+                        onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
+                        className="p-2 hover:bg-slate-200 rounded-lg transition-colors"
+                      >
+                        <ChevronLeft size={20} className="text-slate-600" />
+                      </button>
+                      <div className="text-center">
+                        <h3 className="text-lg font-bold text-slate-800">{monthNames[month]} {year}</h3>
+                        <p className="text-xs text-slate-400">{bookings.filter(b => {
+                          try {
+                            const d = new Date((b.booking_date || (b.date || '').replace(' ', 'T')));
+                            return d.getFullYear() === year && d.getMonth() === month;
+                          } catch { return false; }
+                        }).length} citas este mes</p>
+                      </div>
+                      <button
+                        onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
+                        className="p-2 hover:bg-slate-200 rounded-lg transition-colors"
+                      >
+                        <ChevronRight size={20} className="text-slate-600" />
+                      </button>
+                    </div>
+
+                    {/* Day Names Header */}
+                    <div className="grid grid-cols-7 border-b border-slate-100">
+                      {dayNames.map(d => (
+                        <div key={d} className="text-center py-2 text-xs font-bold text-slate-400 uppercase">{d}</div>
+                      ))}
+                    </div>
+
+                    {/* Day Cells */}
+                    <div className="grid grid-cols-7">
+                      {/* Empty cells for offset */}
+                      {Array.from({ length: firstDay }).map((_, i) => (
+                        <div key={`empty-${i}`} className="h-20 md:h-24 border-b border-r border-slate-50 bg-slate-25"></div>
+                      ))}
+
+                      {Array.from({ length: daysInMonth }).map((_, i) => {
+                        const day = i + 1;
+                        const dayBookings = getBookingsForDay(day);
+                        const hasBookings = dayBookings.length > 0;
+                        const isSelected = selectedCalendarDay === day;
+
+                        return (
+                          <button
+                            key={day}
+                            onClick={() => setSelectedCalendarDay(isSelected ? null : day)}
+                            className={cn(
+                              "h-20 md:h-24 border-b border-r border-slate-100 p-1.5 text-left flex flex-col transition-all relative group",
+                              isSelected ? "bg-orange-50 ring-2 ring-orange-400 ring-inset z-10" : "hover:bg-slate-50",
+                              isToday(day) && !isSelected && "bg-blue-50/50"
+                            )}
+                          >
+                            <span className={cn(
+                              "text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full",
+                              isToday(day) ? "bg-blue-600 text-white" : "text-slate-600",
+                              isSelected && !isToday(day) && "text-orange-700"
+                            )}>
+                              {day}
+                            </span>
+
+                            {hasBookings && (
+                              <div className="flex flex-wrap gap-0.5 mt-1">
+                                {dayBookings.slice(0, 3).map((b, idx) => (
+                                  <div
+                                    key={idx}
+                                    className={cn(
+                                      "w-1.5 h-1.5 rounded-full",
+                                      b.status === 'CONFIRMADO' ? 'bg-blue-500' :
+                                        b.status === 'PREPARANDO' ? 'bg-orange-500' :
+                                          b.status === 'ENTREGADO' ? 'bg-green-500' : 'bg-slate-400'
+                                    )}
+                                  />
+                                ))}
+                                {dayBookings.length > 3 && (
+                                  <span className="text-[8px] text-slate-400 font-bold">+{dayBookings.length - 3}</span>
+                                )}
+                              </div>
+                            )}
+
+                            {hasBookings && (
+                              <span className="hidden md:block text-[9px] text-slate-400 mt-auto truncate w-full">
+                                {dayBookings[0].user_name || dayBookings[0].items_summary?.substring(0, 15) || 'Cita'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Detail Panel */}
+                  <div className="bg-white rounded-xl shadow border border-slate-200 p-5 flex flex-col">
+                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                      <Clock size={18} className="text-orange-500" />
+                      {selectedCalendarDay
+                        ? `${selectedCalendarDay} de ${monthNames[month]}`
+                        : 'Selecciona un día'
+                      }
+                    </h3>
+
+                    {!selectedCalendarDay ? (
+                      <div className="flex-1 flex flex-col items-center justify-center text-slate-300 py-10">
+                        <Clock size={40} className="mb-3 opacity-40" />
+                        <p className="text-sm">Haz clic en un día del calendario</p>
+                        <p className="text-xs">para ver sus citas.</p>
+                      </div>
+                    ) : selectedDayBookings.length === 0 ? (
+                      <div className="flex-1 flex flex-col items-center justify-center text-slate-300 py-10">
+                        <CheckCircle size={40} className="mb-3 opacity-40" />
+                        <p className="text-sm">Sin citas este día</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3 overflow-y-auto flex-1">
+                        {selectedDayBookings.map(booking => (
+                          <div key={booking.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-2">
+                            <div className="flex items-start justify-between">
+                              <div>
+                                <p className="font-bold text-slate-800 text-sm">{booking.user_name || 'Cliente'}</p>
+                                <p className="text-xs text-slate-400">
+                                  {(() => { try { return new Date((booking.booking_date || (booking.date || '').replace(' ', 'T'))).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }); } catch { return '--:--'; } })()}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => setSelectedOrder(booking)}
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                  title="Ver Detalles"
+                                >
+                                  <Eye size={16} />
+                                </button>
+                                <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full border', getStatusStyle(booking.status))}>
+                                  {booking.status}
+                                </span>
+                              </div>
+                              {booking.items_summary && (
+                                <p className="text-xs text-slate-500 leading-relaxed">{booking.items_summary}</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Quick Stats */}
+                    <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-3">
+                      <div className="text-center p-2 bg-blue-50 rounded-lg">
+                        <p className="text-lg font-bold text-blue-700">{bookings.filter(b => { try { const d = new Date((b.date || '').replace(' ', 'T')); return d.getFullYear() === year && d.getMonth() === month; } catch { return false; } }).length}</p>
+                        <p className="text-[10px] text-blue-500 font-medium">Este Mes</p>
+                      </div>
+                      <div className="text-center p-2 bg-green-50 rounded-lg">
+                        <p className="text-lg font-bold text-green-700">{bookings.filter(b => b.status === 'CONFIRMADO').length}</p>
+                        <p className="text-[10px] text-green-500 font-medium">Confirmadas</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()
+        }
+
+        {/* VIEW: EXPORT (Embed Code) */}
+        {
+          activeTab === 'export' && (
+            <div key={tabKey} className="max-w-4xl mx-auto space-y-6 admin-tab-enter">
+              <header className={cn("pb-4 border-b", isDarkMode ? "border-slate-700" : "border-slate-200")}>
+                <h2 className={cn("text-3xl font-bold tracking-tight", isDarkMode ? "text-white" : "text-slate-800")}>Integrar Chatbot</h2>
+                <p className={cn(isDarkMode ? "text-slate-400" : "text-slate-500")}>Comparte tu asistente IA con el mundo.</p>
+              </header>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* DIRECT LINK */}
+                <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                  <CardHeader>
+                    <CardTitle className="text-lg text-slate-800 flex items-center gap-2">
+                      <span className="material-symbols-outlined text-green-600">link</span> Link Directo
+                    </CardTitle>
+                    <CardDescription>Tu página pública alojada en Dilo.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-2">
+                      <Input readOnly value={getDirectLink()} className="bg-slate-50 text-slate-600 font-mono text-xs" />
+                      <Button variant="outline" onClick={() => { navigator.clipboard.writeText(getDirectLink()); iziToast.success({ title: 'Copiado', message: 'Link copiado' }); }}>
+                        <Copy size={16} />
+                      </Button>
+                      <Button onClick={() => window.open(getDirectLink(), '_blank')}>
+                        <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* QR CODE */}
+                <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                  <CardHeader>
+                    <CardTitle className="text-lg text-slate-800 flex items-center gap-2">
+                      <span className="material-symbols-outlined text-purple-600">qr_code_2</span> Código QR
+                    </CardTitle>
+                    <CardDescription>Para mesas, mostrador o volantes.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-col items-center">
+                    <div className="qr-print-area bg-white p-4 rounded-xl border border-slate-100 shadow-sm mb-4">
+                      {selectedBizId && (
+                        <QRCode
+                          value={getDirectLink()}
+                          size={128}
+                          level="H"
+                          fgColor="#020817"
+                        />
+                      )}
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => {
+                      const qrSvg = document.querySelector('.qr-print-area svg');
+                      if (!qrSvg) return;
+                      const bizName = businesses.find(b => b.id == selectedBizId)?.name || 'Mi Negocio';
+                      const win = window.open('', '_blank', 'width=400,height=500');
+                      win.document.write(`
+                        <html><head><title>QR - ${bizName}</title>
+                        <style>body{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;font-family:system-ui,sans-serif;}
+                        h2{margin-bottom:16px;color:#334155;font-size:18px;} p{color:#94a3b8;font-size:12px;margin-top:12px;}</style></head>
+                        <body><h2>${bizName}</h2>${qrSvg.outerHTML}<p>Escanea para ver el menú</p></body></html>
+                      `);
+                      win.document.close();
+                      win.onload = () => { win.print(); win.close(); };
+                    }}>
+                      <span className="material-symbols-outlined text-[18px] mr-2">print</span> Imprimir QR
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* EMBED CODE & IFRAME */}
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* WIDGET SCRIPT */}
+                <Card className="bg-slate-900 text-slate-100 shadow-2xl overflow-hidden border-slate-800">
+                  <CardHeader className="bg-slate-800/50 border-b border-white/5">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <Code size={18} className="text-blue-400" />
+                        <CardTitle className="text-lg text-white">Opción A: Widget (Boton Flotante)</CardTitle>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={copyToClipboard} className="text-slate-300 hover:text-white hover:bg-slate-700 gap-2">
+                        <Copy size={14} /> Copiar
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0 overflow-x-auto">
+                    <pre className="p-6 text-sm font-mono leading-relaxed text-blue-200">
+                      {getEmbedSnippet()}
+                    </pre>
+                    <div className="px-6 pb-4 text-xs text-slate-400">
+                      Copia y pega este script en el <code>&lt;body&gt;</code> de tu sitio web.
+                      Añadirá un botón flotante que abre el chat.
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* IFRAME OPTION — PRO/Enterprise only */}
+                {(() => {
+                  const biz = businesses.find(b => b.id == selectedBizId);
+                  const showIframe = biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE';
+                  if (!showIframe) return null;
+                  return (
+                    <Card className="bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-sm">
+                      <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800/50">
+                        <div className="flex justify-between items-center">
+                          <div className="flex items-center gap-2">
+                            <LayoutDashboard size={18} className="text-orange-500" />
+                            <CardTitle className="text-lg text-slate-800 dark:text-white">Opción B: Iframe (Incrustado)</CardTitle>
+                          </div>
+                          <Button variant="ghost" size="sm" onClick={() => {
+                            const code = `<iframe src="${window.location.origin}/embed/${selectedBizId}?mode=chat" width="400" height="600" style="border:none; border-radius:12px;"></iframe>`;
+                            navigator.clipboard.writeText(code);
+                            iziToast.success({ title: 'Copiado', message: 'Iframe copiado' });
+                          }} className="text-slate-500 hover:text-slate-800 gap-2">
+                            <Copy size={14} /> Copiar
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-4 space-y-4">
+                        <div className="bg-slate-100 dark:bg-slate-700 p-3 rounded-lg text-xs font-mono text-slate-600 dark:text-slate-300 break-all border border-slate-200 dark:border-slate-600">
+                          {`<iframe src="${window.location.origin}/embed/${selectedBizId}?mode=chat" width="400" height="600" style="border:none; border-radius:12px;"></iframe>`}
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          Usa este código para poner el chat dentro de una sección específica de tu web.
+                          <br /><span className="font-semibold text-orange-600">Nota:</span> Incluye <code>?mode=chat</code> para fondo transparente y ocultar el menú.
+                        </p>
+                      </CardContent>
+                    </Card>
+                  );
+                })()}
+              </div>
+
+              <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-100 dark:border-yellow-800/40 rounded-lg p-4 flex gap-3 text-yellow-800 dark:text-yellow-300">
+                <div className="mt-0.5"><Settings size={18} /></div>
+                <div>
+                  <h4 className="font-bold text-sm">¿Necesitas ayuda?</h4>
+                  <p className="text-sm mt-1 dark:text-yellow-400/80">Si usas WordPress, Wix o Shopify, contáctanos para enviarte el plugin oficial.</p>
+                </div>
+              </div>
+            </div>
+          )
+        }
+
+        {/* VIEW: NOTIFICATIONS */}
+        {
+          activeTab === 'notifications' && (
+            <div className="max-w-4xl mx-auto space-y-6">
+              <header className="pb-4 border-b border-slate-200 flex justify-between items-center">
+                <div>
+                  <h2 className="text-3xl font-bold text-slate-800 tracking-tight flex items-center gap-3">
+                    <Bell size={28} className="text-blue-500" /> Notificaciones
+                  </h2>
+                  <p className="text-slate-500 mt-1">Anuncios y novedades de Dilo</p>
+                </div>
+
+                {dismissedBroadcasts.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDismissedBroadcasts([]);
+                      localStorage.removeItem('dilo_dismissed_broadcasts');
+                      iziToast.info({ title: 'Historial', message: 'Notificaciones restauradas' });
+                    }}
+                    className="text-slate-500 hover:text-slate-800"
+                  >
+                    <Eye size={16} className="mr-2" /> Ver historial oculto
+                  </Button>
+                )}
+              </header>
+
+              {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length === 0 ? (
+                <div className="text-center py-16">
+                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-100 mb-4">
+                    <Bell size={28} className="text-slate-400" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-slate-600">Sin notificaciones</h3>
+                  <p className="text-sm text-slate-400 mt-1">Cuando haya anuncios nuevos aparecerán aquí</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).map(bc => (
+                    <Card key={bc.id} className="border-blue-100 bg-gradient-to-r from-blue-50/80 to-white shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+                      <CardContent className="p-5">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-4 flex-1 min-w-0">
+                            <div className="shrink-0 w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center mt-0.5">
+                              <span className="text-lg">📢</span>
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h3 className="font-bold text-slate-800 text-base">{bc.title}</h3>
+                              <p className="text-slate-600 text-sm mt-1 leading-relaxed">{bc.message}</p>
+                              <div className="flex items-center gap-3 mt-3">
+                                {bc.action_url && (
+                                  <a href={bc.action_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+                                    Ver más →
+                                  </a>
+                                )}
+                                {bc.created_at && (
+                                  <span className="text-xs text-slate-400">
+                                    {new Date(bc.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setDismissedBroadcasts(prev => [...prev, bc.id])}
+                            className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                            title="Descartar"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        }
+
+      </main >
+
+      {/* CONFIRM LOGOUT */}
+      < SimpleDialog
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        title="¿Cerrar Sesión?"
+        description="Tendrás que ingresar tus credenciales nuevamente."
+        confirmText="Salir"
+        onConfirm={performLogout}
+      />
+
+      {/* DELETE PRODUCT CONFIRM */}
+      < SimpleDialog
+        isOpen={!!productToDelete}
+        onClose={() => setProductToDelete(null)}
+        title="¿Borrar Producto?"
+        description={productToDelete ? `Eliminarás "${productToDelete.name}" del menú.` : ''}
+        confirmText="Borrar"
+        onConfirm={confirmDeleteProduct}
+      />
+
+      {/* DELETE ORDER CONFIRM */}
+      < SimpleDialog
+        isOpen={!!orderToDelete}
+        onClose={() => setOrderToDelete(null)}
+        title="¿Borrar Orden?"
+        description={orderToDelete ? `Esta acción no se puede deshacer.` : ''}
+        confirmText="Borrar Orden"
+        onConfirm={confirmDeleteOrder}
+      />
+
+      {/* ORDER DETAILS MODAL */}
+      < OrderDetailModal
+        isOpen={!!selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+        order={selectedOrder}
+        category={businesses.find(b => b.id == selectedBizId)?.category || 'RESTAURANTE'}
+      />
+
+      {/* PDF ERROR MODAL */}
+      < SimpleDialog
+        isOpen={!!pdfError}
+        onClose={() => setPdfError(null)}
+        title="⚠️ PDF No Legible"
+        description={pdfError}
+        confirmText="Entendido"
+        onConfirm={() => setPdfError(null)}
+      />
+
+      {/* EDIT BUSINESS MODAL */}
+      <Dialog open={isEditBusinessOpen} onOpenChange={setIsEditBusinessOpen}>
+        <DialogContent className="sm:max-w-[900px] h-[85vh] flex flex-col p-0 overflow-hidden bg-slate-50 dark:bg-slate-900 gap-0">
+          <DialogHeader className="p-6 pb-4 bg-white dark:bg-slate-800 border-b dark:border-slate-700 shrink-0">
+            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-slate-800 dark:text-white">
+              <Store className="text-dilo-coral" /> Editar Negocio
+            </DialogTitle>
+            <DialogDescription className="hidden">Edición de negocio</DialogDescription>
+          </DialogHeader>
+
+          {/* Mobile Tab Bar */}
+          <div className="flex md:hidden overflow-x-auto border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 shrink-0 px-2 py-1.5 gap-1 scrollbar-hide">
+            {[
+              { key: 'general', label: 'General', icon: <Building2 size={14} />, color: 'text-dilo-coral' },
+              { key: 'rules', label: 'Reglas', icon: <Bot size={14} />, color: 'text-blue-600' },
+              { key: 'schedule', label: 'Horarios', icon: <Clock size={14} />, color: 'text-green-600' },
+              { key: 'products', label: 'Menú', icon: <Utensils size={14} />, color: 'text-orange-600' },
+              { key: 'brand', label: 'Marca', icon: <Palette size={14} />, color: 'text-purple-600' },
+            ].map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveEditTab(tab.key)}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-all shrink-0",
+                  activeEditTab === tab.key
+                    ? `bg-white dark:bg-slate-700 ${tab.color} shadow-sm ring-1 ring-slate-200 dark:ring-slate-600`
+                    : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-white/50 dark:hover:bg-white/5"
+                )}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-1 overflow-hidden">
+            {/* SIDEBAR NAVIGATION (Desktop) */}
+            <div className="w-64 bg-slate-50 dark:bg-slate-800/50 border-r border-slate-200 dark:border-slate-700 p-3 flex flex-col gap-1 overflow-y-auto hidden md:flex shrink-0">
+              <button
+                onClick={() => setActiveEditTab('general')}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'general' ? "bg-white dark:bg-slate-700 text-dilo-coral shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+              >
+                <Building2 size={16} /> General
+              </button>
+              <button
+                onClick={() => setActiveEditTab('regional')}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'regional' ? "bg-white dark:bg-slate-700 text-blue-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+              >
+                <span className="material-symbols-outlined text-[18px]">public</span> Regional
+              </button>
+              <button
+                onClick={() => setActiveEditTab('billing')}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'billing' ? "bg-white dark:bg-slate-700 text-green-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+              >
+                <CreditCard size={16} /> Facturación
+              </button>
+              <button
+                onClick={() => setActiveEditTab('rules')}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'rules' ? "bg-white dark:bg-slate-700 text-blue-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+              >
+                <Bot size={16} /> Reglas IA
+              </button>
+              <button
+                onClick={() => setActiveEditTab('schedule')}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'schedule' ? "bg-white dark:bg-slate-700 text-green-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+              >
+                <Clock size={16} /> Horarios
+              </button>
+              <button
+                onClick={() => setActiveEditTab('products')}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'products' ? "bg-white dark:bg-slate-700 text-orange-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+              >
+                <Utensils size={16} /> Menú / Productos
+              </button>
+              <button
+                onClick={() => setActiveEditTab('brand')}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'brand' ? "bg-white dark:bg-slate-700 text-purple-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+              >
+                <Palette size={16} /> Marca / Colores
+              </button>
+            </div>
+
+            {/* CONTENT AREA */}
+            <div className="flex-1 p-6 overflow-y-auto bg-white dark:bg-slate-900 relative">
+
+              {/* TAB: REGIONAL */}
+              {activeEditTab === 'regional' && (
+                <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
+                  <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 rounded-lg p-4 flex gap-3">
+                    <div className="p-2 bg-blue-100/50 dark:bg-blue-800/30 rounded-lg h-fit"><span className="material-symbols-outlined text-blue-600 dark:text-blue-400">public</span></div>
+                    <div>
+                      <h4 className="font-bold text-blue-900 dark:text-blue-300 text-sm">Configuración Regional</h4>
+                      <p className="text-xs text-blue-700/80 dark:text-blue-400/80 mt-1">Define la zona horaria y la moneda de tu negocio para que la IA funcione correctamente.</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium dark:text-slate-300">Zona Horaria</label>
+                      <select
+                        value={editBizData.timezone || 'America/Bogota'}
+                        onChange={(e) => setEditBizData({ ...editBizData, timezone: e.target.value })}
+                        className="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 dark:text-white rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      >
+                        <option value="America/Bogota">🇨🇴 Bogotá (GMT-5)</option>
+                        <option value="America/Mexico_City">🇲🇽 Ciudad de México (GMT-6)</option>
+                        <option value="America/Lima">🇵🇪 Lima (GMT-5)</option>
+                        <option value="America/Santiago">🇨🇱 Santiago (GMT-4)</option>
+                        <option value="America/Argentina/Buenos_Aires">🇦🇷 Buenos Aires (GMT-3)</option>
+                        <option value="America/New_York">🇺🇸 New York (GMT-5)</option>
+                        <option value="Europe/Madrid">🇪🇸 Madrid (GMT+1)</option>
+                      </select>
+                      <p className="text-xs text-slate-400">Determina "hoy", "mañana" y horarios de apertura.</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium dark:text-slate-300">Moneda (Código)</label>
+                        <select
+                          value={editBizData.currency_code || 'COP'}
+                          onChange={(e) => {
+                            const symbolMap = { COP: '$', USD: '$', EUR: '€', MXN: '$', ARS: '$', CLP: '$', PEN: 'S/' };
+                            setEditBizData({ ...editBizData, currency_code: e.target.value, currency_symbol: symbolMap[e.target.value] || '$' });
+                          }}
+                          className="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 dark:text-white rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        >
+                          <option value="COP">Peso Colombiano (COP)</option>
+                          <option value="USD">Dólar (USD)</option>
+                          <option value="EUR">Euro (EUR)</option>
+                          <option value="MXN">Peso Mexicano (MXN)</option>
+                          <option value="ARS">Peso Argentino (ARS)</option>
+                          <option value="CLP">Peso Chileno (CLP)</option>
+                          <option value="PEN">Sol Peruano (PEN)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium dark:text-slate-300">Símbolo</label>
+                        <Input
+                          value={editBizData.currency_symbol || '$'}
+                          onChange={(e) => setEditBizData({ ...editBizData, currency_symbol: e.target.value })}
+                          className="text-center font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: BILLING */}
+              {activeEditTab === 'billing' && (
+                <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
+                  <div className="bg-green-50 border border-green-100 rounded-lg p-4 flex gap-3">
+                    <div className="p-2 bg-green-100/50 rounded-lg h-fit"><CreditCard className="text-green-600" size={20} /></div>
+                    <div>
+                      <h4 className="font-bold text-green-900 text-sm">Suscripción y Pagos</h4>
+                      <p className="text-xs text-green-700/80 mt-1">Gestiona tu plan y actualiza cuando lo necesites.</p>
+                    </div>
+                  </div>
+
+                  <PricingSection
+                    businessId={selectedBizId}
+                    currentPlan={businesses.find(b => b.id === selectedBizId)?.plan_tier}
+                  />
+                </div>
+              )}
+
+              {/* TAB: GENERAL */}
+              {activeEditTab === 'general' && (
+                <div className="space-y-5 animate-in fade-in zoom-in-95 duration-200">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Nombre del Negocio</label>
+                      <Input
+                        value={editBizData.name}
+                        onChange={(e) => setEditBizData({ ...editBizData, name: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Categoría</label>
+                      <select
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        value={editBizData.category}
+                        onChange={(e) => setEditBizData({ ...editBizData, category: e.target.value })}
+                      >
+                        <option value="RESTAURANTE">Restaurante</option>
+                        <option value="HOSPEDAJE">Hospedaje</option>
+                        <option value="SERVICIOS">Servicios / Belleza</option>
+                        <option value="CITAS">Consultorio / Citas</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Dirección</label>
+                    <Input
+                      value={editBizData.address || ''}
+                      onChange={(e) => setEditBizData({ ...editBizData, address: e.target.value })}
+                      placeholder="Ej: Calle 123 # 45-67"
+                    />
+                  </div>
+
+                  <div className="space-y-3 pt-2">
+                    <div className="flex justify-between items-center">
+                      <label className="text-sm font-medium">Ubicación (Mapa)</label>
+                      <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">Radio: {editBizData.delivery_radius_km} km</span>
+                    </div>
+
+                    <div className="h-[280px] border rounded-lg overflow-hidden relative shadow-sm ring-4 ring-slate-50">
+                      <MapComponent
+                        initialLat={editBizData.latitude}
+                        initialLng={editBizData.longitude}
+                        onLocationSelect={(pos) => setEditBizData({ ...editBizData, latitude: pos.lat, longitude: pos.lng })}
+                        height="100%"
+                        immediateUpdate={true}
+                        radiusKm={editBizData.delivery_radius_km}
+                      />
+                    </div>
+                    <div className="flex items-center gap-4 px-1">
+                      <span className="text-xs font-medium">Cobertura:</span>
+                      <input
+                        type="range" min="1" max="20" step="1"
+                        className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                        value={editBizData.delivery_radius_km}
+                        onChange={(e) => setEditBizData({ ...editBizData, delivery_radius_km: parseInt(e.target.value) })}
+                      />
+                      <div className="flex items-center gap-1 min-w-[70px]">
+                        <input
+                          type="number"
+                          min="1" max="50"
+                          className="w-12 h-8 text-center text-sm border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none"
+                          value={editBizData.delivery_radius_km}
+                          onChange={(e) => setEditBizData({ ...editBizData, delivery_radius_km: parseInt(e.target.value) || 1 })}
+                        />
+                        <span className="text-xs text-slate-500">km</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: RULES */}
+              {activeEditTab === 'rules' && (
+                <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200 h-full flex flex-col">
+                  <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 rounded-lg p-4 flex gap-3 shrink-0">
+                    <div className="p-2 bg-blue-100/50 dark:bg-blue-800/30 rounded-lg h-fit"><Bot className="text-blue-600 dark:text-blue-400" size={20} /></div>
+                    <div>
+                      <h4 className="font-bold text-blue-900 dark:text-blue-300 text-sm">Cerebro del Bot</h4>
+                      <p className="text-xs text-blue-700/80 dark:text-blue-400/80 mt-1 leading-relaxed">
+                        Define las "leyes" de tu negocio. La IA usará esto para responder preguntas de clientes.
+                        <br />Ej: "No se permite fumar", "Check-out a las 11AM", "No hacemos devoluciones".
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 flex flex-col min-h-0">
+                    <label className="text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">Reglas y FAQs</label>
+                    <div className="flex-1 overflow-y-auto pr-2 space-y-3">
+                      {rulesList.map((rule, idx) => (
+                        <div key={idx} className="flex gap-2 items-center group animate-in slide-in-from-left-2 duration-300" style={{ animationDelay: `${idx * 50}ms` }}>
+                          <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-800/50 text-blue-600 dark:text-blue-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+                            {idx + 1}
+                          </div>
+                          <input
+                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 dark:text-white px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all shadow-sm"
+                            value={rule}
+                            onChange={(e) => handleRuleChange(idx, e.target.value)}
+                            placeholder="Escribe una regla o pregunta frecuente..."
+                            autoFocus={idx === rulesList.length - 1 && idx > 0}
+                          />
+                          <button
+                            onClick={() => removeRule(idx)}
+                            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                            title="Eliminar regla"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      ))}
+
+                      <button
+                        onClick={addRule}
+                        className="flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/20 px-3 py-2 rounded-lg transition-colors w-fit mt-2"
+                      >
+                        <Plus size={16} /> Agregar Regla
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: SCHEDULE */}
+              {activeEditTab === 'schedule' && (
+                <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-sm font-medium dark:text-slate-300">Configuración Semanal</label>
+                    <Badge variant="outline" className="bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800">Visible para Clientes</Badge>
+                  </div>
+                  <div className="space-y-3 bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
+                    {DAYS_ORDER.map(day => {
+                      const times = (editBizData.schedule || defaultSchedule)[day] || { isOpen: false, start: '09:00', end: '18:00' };
+                      return (
+                        <div key={day} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 shadow-sm rounded-lg hover:border-dilo-coral/30 transition-colors gap-2">
+                          <div className="flex items-center gap-3 min-w-[140px]">
+                            <div className="relative flex items-center">
+                              <input
+                                type="checkbox"
+                                checked={times.isOpen}
+                                onChange={(e) => {
+                                  const newSchedule = { ...editBizData.schedule };
+                                  if (!newSchedule[day]) newSchedule[day] = {};
+                                  newSchedule[day] = { ...newSchedule[day], isOpen: e.target.checked };
+                                  setEditBizData({ ...editBizData, schedule: newSchedule });
+                                }}
+                                className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                              />
+                            </div>
+                            <span className="capitalize font-bold text-sm text-slate-700 dark:text-slate-200">
+                              {day === 'Monday' ? 'Lunes' : day === 'Tuesday' ? 'Martes' : day === 'Wednesday' ? 'Miércoles' : day === 'Thursday' ? 'Jueves' : day === 'Friday' ? 'Viernes' : day === 'Saturday' ? 'Sábado' : 'Domingo'}
+                            </span>
+                          </div>
+
+                          {times.isOpen ? (
+                            <div className="flex items-center gap-2">
+                              <input type="time" value={times.start} onChange={(e) => {
+                                const newSchedule = { ...editBizData.schedule };
+                                newSchedule[day] = { ...times, start: e.target.value };
+                                setEditBizData({ ...editBizData, schedule: newSchedule });
+                              }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />
+                              <span className="text-slate-300">-</span>
+                              <input type="time" value={times.end} onChange={(e) => {
+                                const newSchedule = { ...editBizData.schedule };
+                                newSchedule[day] = { ...times, end: e.target.value };
+                                setEditBizData({ ...editBizData, schedule: newSchedule });
+                              }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400 font-medium italic px-2 bg-slate-100 dark:bg-slate-700 rounded-full">Cerrado</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: PRODUCTS */}
+              {activeEditTab === 'products' && (
+                <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col h-full">
+                  <div className="flex justify-between items-center shrink-0">
+                    <div>
+                      <h3 className="font-bold text-slate-800 dark:text-white">Menú Digital</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Gestiona los productos que ven tus clientes.</p>
+                    </div>
+                    <Button size="sm" onClick={() => setIsProductModalOpen(true)} className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
+                      <Plus size={16} /> Nuevo
+                    </Button>
+                  </div>
+
+                  {/* Magic Import Toolbar */}
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 p-3 rounded-lg border border-blue-100 dark:border-blue-800/40 flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300">
+                      <div className="p-1.5 bg-white dark:bg-slate-700 rounded-md shadow-sm"><Bot size={16} /></div>
+                      <span className="text-xs font-semibold">¿Tienes el menú en PDF o Texto?</span>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => setIsMagicImportOpen(true)} className="bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-blue-600 border-blue-200 dark:border-blue-700 h-8 text-xs">
+                      Importar con IA
+                    </Button>
+                  </div>
+                  {/* End of Magic Import Toolbar */}
+
+                  <div className="border dark:border-slate-700 rounded-lg overflow-hidden flex-1 overflow-y-auto bg-white dark:bg-slate-800/50 shadow-sm">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium border-b dark:border-slate-700 sticky top-0 z-10">
+                        <tr>
+                          <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800 w-14 text-center">📷</th>
+                          <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800">Producto</th>
+                          <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">Precio</th>
+                          <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                        {products.length > 0 ? (
+                          products.map(product => (
+                            <tr key={product.id} className="hover:bg-slate-50 dark:hover:bg-white/5 group transition-colors">
+                              <td className="px-4 py-3 text-center">
+                                <button
+                                  onClick={() => { setEditingProduct(product); setIsProductModalOpen(true); }}
+                                  className="text-2xl hover:scale-125 transition-transform cursor-pointer"
+                                  title="Click para cambiar emoji"
+                                >{product.image_url ? (
+                                  <img
+                                    src={product.image_url.startsWith('/')
+                                      ? `${import.meta.env.VITE_API_URL}${product.image_url}`
+                                      : product.image_url}
+                                    alt={product.name}
+                                    className="w-9 h-9 rounded-lg object-cover"
+                                  />
+                                ) : (
+                                  <span className="text-3xl">{product.icon || '📦'}</span>
+                                )}</button>
+                              </td>
+                              <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-200">
+                                {product.name}
+                                {product.description && <p className="text-[10px] text-slate-400 font-normal truncate max-w-[200px]">{product.description}</p>}
+                              </td>
+                              <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300 font-mono">${product.price.toLocaleString()}</td>
+                              <td className="px-4 py-3 text-right">
+                                {editingProduct?.id === product.id ? (
+                                  <div className="flex justify-end gap-2">
+                                    <Button size="sm" onClick={handleSaveProduct} className="h-7 px-2 bg-green-600 hover:bg-green-700">Guardar</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => setEditingProduct(null)} className="h-7 px-2 text-slate-400">Cancelar</Button>
+                                  </div>
+                                ) : (
+                                  <div className="flex justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
+                                    <button
+                                      onClick={() => { setEditingProduct(product); setIsProductModalOpen(true); }}
+                                      className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-blue-600 rounded-md transition-colors" title="Editar">
+                                      <Pencil size={15} />
+                                    </button>
+                                    <button
+                                      onClick={() => { setProductToDelete(product); }}
+                                      className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 rounded-md transition-colors" title="Eliminar">
+                                      <Trash2 size={15} />
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan="4" className="px-4 py-12 text-center text-slate-400">
+                              <div className="flex flex-col items-center gap-2">
+                                <div className="p-3 bg-slate-100 dark:bg-slate-700 rounded-full"><Utensils className="text-slate-300 dark:text-slate-500" size={24} /></div>
+                                <p className="font-medium">Tu menú está vacío</p>
+                                <p className="text-xs">Agrega productos para empezar a vender.</p>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: BRAND */}
+              {activeEditTab === 'brand' && (
+                <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
+                  <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-800/40 rounded-lg p-4 flex gap-3">
+                    <div className="p-2 bg-purple-100/50 dark:bg-purple-800/30 rounded-lg h-fit"><Palette className="text-purple-600 dark:text-purple-400" size={20} /></div>
+                    <div>
+                      <h4 className="font-bold text-purple-900 dark:text-purple-300 text-sm">Personalización de Marca</h4>
+                      <p className="text-xs text-purple-700/80 dark:text-purple-400/80 mt-1 leading-relaxed">
+                        Personaliza los colores y el logo de tu chatbot. Los clientes verán tu marca en lugar de Dilo.
+                        <br /><span className="font-semibold">Solo Plan PRO.</span> En el plan gratuito el chat lleva la marca Dilo.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Color Picker */}
+                  <div className="space-y-3">
+                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Color Principal</label>
+                    <div className="flex items-center gap-4 p-3 border border-slate-100 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                      <div className="relative group cursor-pointer">
+                        <div
+                          className="w-16 h-16 rounded-xl shadow-sm border-4 border-white dark:border-slate-700 ring-1 ring-slate-200 dark:ring-slate-600 flex items-center justify-center transition-transform group-hover:scale-105"
+                          style={{ backgroundColor: editBizData.brand_color || '#F97316' }}
+                        >
+                          <Palette size={24} className="text-white/80 drop-shadow-md" />
+                        </div>
+                        <input
+                          type="color"
+                          value={editBizData.brand_color || '#F97316'}
+                          onChange={(e) => setEditBizData({ ...editBizData, brand_color: e.target.value })}
+                          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                          title="Haz clic para personalizar"
+                        />
+                      </div>
+
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Personalizar Color</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-tight mb-2">
+                          Haz clic en el cuadro de color para elegir un tono personalizado si no te gustan los predeterminados.
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded text-slate-500 dark:text-slate-300">
+                            {editBizData.brand_color || '#F97316'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quick Colors */}
+                    <div className="flex gap-2 flex-wrap">
+                      {['#F97316', '#EF4444', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B', '#0EA5E9'].map(color => (
+                        <button
+                          key={color}
+                          onClick={() => setEditBizData({ ...editBizData, brand_color: color })}
+                          className={cn("w-8 h-8 rounded-full border-2 transition-transform hover:scale-110", editBizData.brand_color === color ? "border-slate-800 dark:border-white scale-110" : "border-slate-200 dark:border-slate-600")}
+                          style={{ backgroundColor: color }}
+                          title={color}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Logo URL */}
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">URL del Logo</label>
+                    <Input
+                      value={editBizData.logo_url || ''}
+                      onChange={(e) => setEditBizData({ ...editBizData, logo_url: e.target.value })}
+                      placeholder="https://tu-dominio.com/logo.png"
+                    />
+                    <p className="text-xs text-slate-400">Se mostrará en el header del chat (recomendado: cuadrado, mín. 64x64px)</p>
+                  </div>
+
+                  {/* Live Preview */}
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Vista Previa del Chat</label>
+                    <div className="border rounded-xl overflow-hidden shadow-lg max-w-xs">
+                      {/* Preview Header */}
+                      <div className="p-3 flex items-center gap-2 text-white" style={{ backgroundColor: editBizData.brand_color || '#F97316' }}>
+                        {editBizData.logo_url ? (
+                          <img src={editBizData.logo_url} alt="Logo" className="w-8 h-8 rounded-full object-cover" />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
+                            <Bot size={16} />
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-sm font-bold">{editBizData.name || 'Tu Negocio'}</p>
+                          <div className="flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 bg-green-400 rounded-full"></span>
+                            <span className="text-[9px] opacity-80">En línea</span>
+                          </div>
+                        </div>
+                      </div>
+                      {/* Preview Messages */}
+                      <div className="p-3 bg-slate-50 dark:bg-slate-800 space-y-2">
+                        <div className="bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs p-2 rounded-xl rounded-tl-none border dark:border-slate-600 shadow-sm max-w-[85%]">¡Hola! ¿Qué deseas pedir?</div>
+                        <div className="text-white text-xs p-2 rounded-xl rounded-tr-none ml-auto max-w-[75%]" style={{ backgroundColor: editBizData.brand_color || '#F97316' }}>Quiero ver el menú</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          </div>
+
+          <DialogFooter className="p-4 border-t dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0">
+            <div className="flex justify-between w-full items-center">
+              <span className="text-[10px] text-slate-400 font-mono uppercase tracking-widest hidden sm:inline-block">
+                MODO EDICIÓN: {activeEditTab === 'general' ? 'GENERAL' : activeEditTab}
+              </span>
+              <div className="flex gap-2 w-full sm:w-auto justify-end">
+                <Button variant="outline" onClick={() => setIsEditBusinessOpen(false)}>Cancelar</Button>
+                <Button onClick={handleUpdateBusiness} className="bg-dilo-coral hover:bg-dilo-coral/90 text-white min-w-[120px] shadow-lg shadow-dilo-coral/20">
+                  {activeEditTab === 'products' ? 'Cerrar' : 'Guardar Cambios'}
+                </Button>
+              </div>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* EDIT PROFILE MODAL */}
+      < SimpleDialog
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
+        title="Mi Perfil"
+        description={
+          < div className="space-y-4 py-4" >
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Tu Nombre</label>
+              <Input
+                value={editProfileData.name}
+                onChange={(e) => setEditProfileData({ ...editProfileData, name: e.target.value })}
+                placeholder="Nombre del administrador"
+              />
+            </div>
+            <hr className="border-slate-100" />
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Nueva Contraseña (Opcional)</label>
+              <Input
+                type="password"
+                value={editProfileData.password}
+                onChange={(e) => setEditProfileData({ ...editProfileData, password: e.target.value })}
+                placeholder="Dejar en blanco para no cambiar"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Confirmar Contraseña</label>
+              <Input
+                type="password"
+                value={editProfileData.confirmPassword}
+                onChange={(e) => setEditProfileData({ ...editProfileData, confirmPassword: e.target.value })}
+                placeholder="Repite la nueva contraseña"
+                disabled={!editProfileData.password}
+              />
+            </div>
+          </div >
+        }
+        confirmText="Actualizar Perfil"
+        onConfirm={handleUpdateProfile}
+      />
+
+      {/* PDF WARNING DIALOG */}
+      <SimpleDialog
+        isOpen={isPdfWarningOpen}
+        onClose={() => setIsPdfWarningOpen(false)}
+        title="⚠️ Advertencia de PDF"
+        description={
+          <div className="whitespace-pre-line text-slate-600">
+            {pdfWarningMessage}
+          </div>
+        }
+        confirmText="Continuar de todos modos"
+        onConfirm={confirmForceCreate}
+      />
+
+      {/* PRODUCT MODAL (Create/Edit) */}
+      <SimpleDialog
+        isOpen={isProductModalOpen}
+        onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
+        title={editingProduct?.id ? "Editar Producto" : "Nuevo Producto"}
+        description={
+          <div className="space-y-4 py-4">
+            <div className="flex gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Icono</label>
+                <div className="w-16 h-16 rounded-xl bg-slate-100 border-2 border-slate-200 flex items-center justify-center text-3xl">
+                  {editingProduct?.icon || '📦'}
+                </div>
+              </div>
+              <div className="space-y-2 flex-1">
+                <label className="text-sm font-medium">Nombre del Producto</label>
+                <Input
+                  value={editingProduct?.name || ''}
+                  onChange={e => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                  placeholder="Ej: Hamburguesa Doble"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-500 uppercase">Elige un emoji</label>
+              <div className="grid grid-cols-10 gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100 max-h-28 overflow-y-auto">
+                {EMOJI_PRESETS.map(emoji => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => setEditingProduct({ ...editingProduct, icon: emoji })}
+                    className={cn(
+                      "text-xl w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white hover:shadow-sm hover:scale-110 transition-all",
+                      (editingProduct?.icon || '📦') === emoji ? "bg-white shadow-sm ring-2 ring-blue-400 scale-110" : ""
+                    )}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Precio</label>
+              <Input
+                type="number"
+                value={editingProduct?.price || ''}
+                onChange={e => setEditingProduct({ ...editingProduct, price: e.target.value })}
+                placeholder="0.00"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Descripción (Opcional)</label>
+              <Input
+                value={editingProduct?.description || ''}
+                onChange={e => setEditingProduct({ ...editingProduct, description: e.target.value })}
+                placeholder="Ingredientes, detalles..."
+              />
+            </div>
+            {/* IMAGE UPLOAD - PRO/Enterprise only */}
+            {(() => {
+              const biz = businesses.find(b => b.id == selectedBizId);
+              const canUploadImage = biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE';
+              if (!canUploadImage) return null;
+              return (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium flex items-center gap-2">
+                    <Camera size={14} className="text-purple-500" />
+                    Foto del Producto
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-300">
+                      {biz?.plan_tier}
+                    </span>
+                  </label>
+                  {(productImagePreview || editingProduct?.image_url) ? (
+                    <div className="relative group w-full">
+                      <img
+                        src={productImagePreview || (editingProduct?.image_url?.startsWith('/') ? `${import.meta.env.VITE_API_URL}${editingProduct.image_url}` : editingProduct?.image_url)}
+                        alt="Preview"
+                        className="w-full h-32 object-cover rounded-xl border-2 border-slate-200 dark:border-slate-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => { setProductImageFile(null); setProductImagePreview(null); setEditingProduct({ ...editingProduct, image_url: null }); }}
+                        className="absolute top-2 right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center w-full h-28 bg-slate-50 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                      <ImageIcon size={24} className="text-slate-400 mb-1" />
+                      <span className="text-xs text-slate-400">Arrastra o haz clic para subir</span>
+                      <span className="text-[10px] text-slate-300 mt-0.5">PNG, JPG, WebP (máx 5MB)</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            if (file.size > 5 * 1024 * 1024) {
+                              showAlert("Archivo muy pesado", "La imagen no puede pesar más de 5MB.", "warning");
+                              e.target.value = null;
+                              return;
+                            }
+                            setProductImageFile(file);
+                            setProductImagePreview(URL.createObjectURL(file));
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        }
+        confirmText="Guardar"
+        onConfirm={handleSaveProduct}
+      />
+
+      {/* MAGIC IMPORT MODAL */}
+      <SimpleDialog
+        isOpen={isMagicImportOpen}
+        onClose={() => setIsMagicImportOpen(false)}
+        title="Importar Menú con IA"
+        description={
+          <div className="space-y-4 py-4">
+            <div className="flex gap-2 p-1 bg-slate-100 rounded-lg">
+              <button
+                onClick={() => setMagicImportType('text')}
+                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'text' ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700")}
+              >Texto / Pegar</button>
+              <button
+                onClick={() => setMagicImportType('pdf')}
+                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'pdf' ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700")}
+              >Subir PDF</button>
+            </div>
+
+            {magicImportType === 'text' ? (
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase text-slate-400">Pega tu menú aquí</label>
+                <textarea
+                  className="w-full h-32 p-3 text-sm border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none resize-none"
+                  placeholder="Ej: Hamburguesa $15.000, Perro Caliente $12.000..."
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div className="border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center text-center hover:bg-slate-50 transition-colors relative">
+                <input
+                  type="file"
+                  accept=".pdf"
+                  onChange={(e) => setImportFile(e.target.files[0])}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                />
+                <div className="w-12 h-12 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mb-3">
+                  <Bot size={24} />
+                </div>
+                <p className="font-medium text-slate-700">{importFile ? importFile.name : "Sube tu Menú en PDF"}</p>
+                <p className="text-xs text-slate-400 mt-1">La IA extraerá productos y precios.</p>
+              </div>
+            )}
+          </div>
+        }
+        confirmText={isImporting ? "Procesando..." : "Analizar e Importar"}
+        onConfirm={handleMagicImport}
+      />
+
+      {/* ===== FLOATING SUPPORT BUTTON ===== */}
+      <button
+        onClick={() => setIsSupportOpen(true)}
+        className="fixed bottom-24 right-5 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center hover:scale-110 hover:shadow-xl transition-all duration-200 group"
+        title="¿Necesitas ayuda?"
+      >
+        <HelpCircle size={26} className="group-hover:rotate-12 transition-transform" />
+      </button>
+
+      {/* Support Dialog */}
+      <SimpleDialog
+        isOpen={isSupportOpen}
+        onClose={() => setIsSupportOpen(false)}
+        title="Reportar un Problema"
+        description={
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-slate-400">Cuéntanos qué pasó y te ayudaremos lo antes posible.</p>
+            <div>
+              <label className="text-sm font-medium text-slate-300 mb-1 block flex items-center gap-1.5">
+                <MessageCircle size={14} /> Asunto
+              </label>
+              <Input
+                value={supportSubject}
+                onChange={(e) => setSupportSubject(e.target.value)}
+                placeholder="Ej. Error al cargar productos"
+                className="bg-gray-800 border-gray-700 text-white"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-300 mb-1 block">Descripción</label>
+              <textarea
+                value={supportMessage}
+                onChange={(e) => setSupportMessage(e.target.value)}
+                placeholder="Describe el problema con detalle..."
+                rows={4}
+                className="w-full rounded-lg px-3 py-2 bg-gray-800 border border-gray-700 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+              />
+            </div>
+          </div>
+        }
+        confirmText={sendingSupport ? 'Enviando...' : '📩 Enviar Reporte'}
+        onConfirm={handleSendSupport}
+      />
+
+    </div >
+  );
+}

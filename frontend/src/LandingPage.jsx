@@ -1,0 +1,718 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  ArrowRight, Mic, Zap, BarChart3, ShieldCheck,
+  Play, Menu, X, Sparkles, Cpu, MessageSquare, Clock, Star
+} from 'lucide-react';
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import DiloMascot from './components/DiloMascot';
+import WorkflowAnimation from './components/WorkflowAnimation';
+import ScrollReveal from './components/ScrollReveal';
+import SubtleParticles from './components/SubtleParticles';
+
+import ProblemSectionFinal from './components/ProblemSectionFinal';
+import ComparisonSection from './components/ComparisonSection';
+import UseCasesSection from './components/UseCasesSection';
+import LiveDemoSection from './components/LiveDemoSection';
+import PricingSection from './components/Billing/PricingSection';
+import DiloJourneySection from './components/DiloJourneySection';
+
+// Lazy GSAP import for performance
+let gsapModule = null;
+let ScrollTriggerModule = null;
+const loadGSAP = async () => {
+  if (!gsapModule) {
+    const [g, st] = await Promise.all([
+      import('gsap'),
+      import('gsap/ScrollTrigger'),
+    ]);
+    gsapModule = g.default || g.gsap;
+    ScrollTriggerModule = st.ScrollTrigger;
+    gsapModule.registerPlugin(ScrollTriggerModule);
+  }
+  return { gsap: gsapModule, ScrollTrigger: ScrollTriggerModule };
+};
+
+// --- Kinetic Reveal Hook (IntersectionObserver — no GSAP dependency) ---
+function useKineticReveal() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Check reduced motion preference
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.classList.add('revealed');
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          el.classList.add('revealed');
+          observer.unobserve(el);
+        }
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
+
+// --- Magnetic Hook ---
+function useMagnetic() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const onMove = (e) => {
+      const rect = el.getBoundingClientRect();
+      const x = (e.clientX - rect.left - rect.width / 2) / 10;
+      const y = (e.clientY - rect.top - rect.height / 2) / 10;
+      el.style.transform = `translate(${x}px, ${y}px)`;
+    };
+    const onLeave = () => {
+      el.style.transform = 'translate(0, 0)';
+    };
+
+    el.addEventListener('mousemove', onMove);
+    el.addEventListener('mouseleave', onLeave);
+    return () => {
+      el.removeEventListener('mousemove', onMove);
+      el.removeEventListener('mouseleave', onLeave);
+    };
+  }, []);
+  return ref;
+}
+
+// Reusable wrapper
+function KineticReveal({ children, direction = 'from-below', delay = '', className = '' }) {
+  const ref = useKineticReveal();
+  return (
+    <div ref={ref} className={`kinetic-reveal ${direction} ${delay} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+// --- Animated Counter ---
+function AnimatedCounter({ target, suffix = '', prefix = '', decimals = 0 }) {
+  const [count, setCount] = useState(0);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        const duration = 1500;
+        const startTime = performance.now();
+        const animate = (now) => {
+          const elapsed = now - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          // Ease out cubic
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const val = eased * target;
+          setCount(decimals > 0 ? val.toFixed(decimals) : Math.round(val));
+          if (progress < 1) requestAnimationFrame(animate);
+        };
+        requestAnimationFrame(animate);
+        observer.unobserve(el);
+      }
+    }, { threshold: 0.5 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [target, decimals]);
+
+  return <span ref={ref}>{prefix}{count}{suffix}</span>;
+}
+
+
+const MASCOT_IMAGES = [
+  '/mascot.png',
+  '/dilo_comidas.png',
+  '/Dilo_carrito_compras.png',
+  '/dilo_citas.png',
+  '/Dilo_empresarial.png'
+];
+const GLITCH_IMAGE = '/Dilo-sinseñal.png';
+
+export default function LandingPage() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const heroRef = useRef(null);
+  const [mascotIndex, setMascotIndex] = useState(0);
+  const [isGlitching, setIsGlitching] = useState(false);
+
+  // Cinematic Preloader Logic
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Mascot Glitch Logic
+  useEffect(() => {
+    if (loading) return;
+    const interval = setInterval(() => {
+      setIsGlitching(true);
+      setTimeout(() => {
+        setMascotIndex((prev) => (prev + 1) % MASCOT_IMAGES.length);
+        setIsGlitching(false);
+      }, 150); // Glitch duration
+    }, 3500); // Change every 3.5s
+    return () => clearInterval(interval);
+  }, [loading]);
+
+  // GSAP hero entrance animation (lazy loaded)
+  useEffect(() => {
+    let ctx;
+    (async () => {
+      const { gsap } = await loadGSAP();
+      ctx = gsap.context(() => {
+        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+        tl.fromTo('.hero-badge', { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.6 });
+        // GSAP Hero animations removed in favor of Framer Motion
+        // .fromTo('.hero-title', ... )
+      }, heroRef);
+    })();
+    return () => ctx?.revert();
+  }, []);
+
+  // Scroll listener
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 50);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Smooth scroll handler
+  const handleSmoothScroll = (e, targetId) => {
+    e.preventDefault();
+    const element = document.getElementById(targetId);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+      setIsMenuOpen(false); // Close mobile menu if open
+    }
+  };
+
+  return (
+    <div ref={heroRef} className="min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-indigo-500/30 overflow-x-hidden">
+      {/* Cinematic Preloader */}
+      <AnimatePresence>
+        {loading && (
+          <motion.div
+            key="preloader"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5 }}
+            className="fixed inset-0 z-[100] bg-[#03040B] flex items-center justify-center"
+          >
+            <div className="flex flex-col items-center gap-4">
+              <div className="w-48 h-48 md:w-64 md:h-64 relative flex items-center justify-center animate-pulse">
+                <div className="absolute inset-0 bg-orange-500/20 rounded-full blur-xl" />
+                <motion.img
+                  src="/mascot.png"
+                  alt="Dilo Mascot"
+                  className="w-full h-full object-contain relative z-10"
+                  animate={{ scale: [1, 1.05, 1] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                />
+              </div>
+              <motion.span
+                initial={{ opacity: 1, scale: 1 }}
+                exit={{ scale: 1.5, opacity: 0 }}
+                transition={{ duration: 0.5 }}
+                className="text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-orange-500 to-amber-500 tracking-tighter"
+              >
+                DILO
+              </motion.span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Skip to content */}
+      <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-indigo-600 focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:outline-none">Saltar al contenido</a>
+
+      {/* ═══════════════ NAVBAR — Floating Pill ═══════════════ */}
+      <nav className={`fixed top-6 left-1/2 -translate-x-1/2 w-[95%] max-w-5xl z-50 transition-all duration-500 rounded-full border border-white/10 ${scrolled ? 'bg-[#03040B]/80 backdrop-blur-md shadow-2xl shadow-indigo-500/10' : 'bg-[#03040B]/60 backdrop-blur-sm'}`}>
+        <div className="px-6 h-14 md:h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 font-bold text-xl tracking-tighter cursor-pointer group" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <div className="w-8 h-8 bg-gradient-to-tr from-indigo-500 to-violet-600 rounded-full flex items-center justify-center shadow-lg shadow-indigo-500/20 group-hover:shadow-indigo-500/40 transition-shadow">
+              <Mic size={16} className="text-white" />
+            </div>
+            <span className="bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Dilo.</span>
+          </div>
+
+          {/* Desktop Menu */}
+          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400" role="navigation" aria-label="Navegación principal">
+            <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="hover:text-white transition-colors duration-300">Cómo funciona</a>
+            <a href="#use-cases" onClick={(e) => handleSmoothScroll(e, 'use-cases')} className="hover:text-white transition-colors duration-300">Casos de uso</a>
+            <a href="#demo" onClick={(e) => handleSmoothScroll(e, 'demo')} className="hover:text-white transition-colors duration-300">Demo</a>
+            <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white transition-colors duration-300">Precios</a>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {/* Mobile Menu */}
+            <div className="md:hidden">
+              <button
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
+                className="text-slate-200 p-2 hover:bg-white/5 rounded-full transition-colors"
+                aria-expanded={isMenuOpen}
+                aria-label="Menú principal"
+              >
+                {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+              </button>
+              {isMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" onClick={() => setIsMenuOpen(false)} />
+                  <div className="absolute top-16 right-0 w-64 bg-[#0c1222] border border-white/10 rounded-2xl p-4 shadow-2xl flex flex-col gap-2 z-50" role="menu" aria-label="Menú de navegación">
+                    <a href="#how-it-works" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Cómo funciona</a>
+                    <a href="#use-cases" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'use-cases')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Casos de uso</a>
+                    <a href="#demo" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'demo')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Demo</a>
+                    <a href="#pricing" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Precios</a>
+                    <div className="h-px bg-white/10 my-2" />
+                    <button role="menuitem" onClick={() => navigate('/login')} className="text-center text-white bg-indigo-600 p-3 rounded-xl font-bold w-full">Ingresar</button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button onClick={() => navigate('/login')} className="hidden md:block text-sm font-medium text-slate-400 hover:text-white transition-colors duration-300">
+              Ingresar
+            </button>
+            <Button
+              onClick={() => navigate('/login')}
+              className="bg-white text-black hover:bg-slate-200 rounded-full px-6 font-bold shadow-lg shadow-white/10 transition-all duration-300"
+            >
+              Comenzar
+            </Button>
+          </div>
+        </div>
+      </nav>
+
+      {/* ═══════════════ HERO — KINETIC ENTERPRISE REDESIGN ═══════════════ */}
+      <section className="relative pt-32 pb-20 md:pt-48 md:pb-32 overflow-hidden bg-[#03040B]">
+
+        {/* Atmosphere & Particles */}
+        <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#0c1222] via-[#03040B] to-[#03040B]" />
+
+        {/* Animated Grid */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
+
+        {/* Pulsing Orbs */}
+        <motion.div
+          animate={{ opacity: [0.3, 0.5, 0.3], scale: [1, 1.1, 1] }}
+          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-indigo-500/10 rounded-full blur-[120px] pointer-events-none"
+        />
+        <motion.div
+          animate={{ opacity: [0.2, 0.4, 0.2], scale: [1, 1.2, 1] }}
+          transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+          className="absolute bottom-[10%] right-[-5%] w-[500px] h-[500px] bg-amber-500/5 rounded-full blur-[100px] pointer-events-none"
+        />
+
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          <SubtleParticles />
+        </div>
+
+        <div className="max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-16 items-center relative z-10">
+
+          {/* Left: Copy & CTA */}
+          <div className="space-y-8 text-center lg:text-left">
+
+            {/* Premium Badge */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 1.8 }}
+              className="flex justify-center lg:justify-start"
+            >
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md shadow-[0_0_15px_-3px_rgba(255,255,255,0.1)]">
+                <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+                <span className="text-[11px] font-mono uppercase tracking-widest text-slate-300">Potenciado por IA Avanzada</span>
+              </div>
+            </motion.div>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 1.9 }}
+              className="text-5xl sm:text-6xl md:text-7xl lg:text-[5rem] font-bold leading-[1.0] tracking-tight text-white mb-6"
+            >
+              Tus clientes odian <br className="hidden sm:block" />
+              <span className="text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-200 to-slate-500">formularios</span>.<br />
+              Deja que chateen.
+            </motion.h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 2.1 }}
+              className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto lg:mx-0 leading-relaxed"
+            >
+              Convierte tu negocio en una experiencia conversacional con IA. Setup en 5 minutos, sin código.
+            </motion.p>
+
+            {/* Irresistible Buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 2.3 }}
+              className="flex flex-col sm:flex-row gap-5 justify-center lg:justify-start pt-4"
+            >
+              {/* Primary "Enterprise" Button */}
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => navigate('/login')}
+                className="group relative h-14 px-8 rounded-full bg-[#0c1222] text-white font-bold text-lg overflow-hidden border border-white/5"
+              >
+                {/* Moving Gradient Border Effect */}
+                <div className="absolute inset-0 bg-gradient-to-r from-orange-500/20 via-purple-500/20 to-orange-500/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                <div className="absolute inset-0 rounded-full border border-white/10 group-hover:border-orange-500/50 transition-colors duration-300" />
+
+                {/* Button Content */}
+                <span className="relative z-10 flex items-center gap-2 group-hover:text-orange-50 transition-colors">
+                  Empezar Gratis <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                </span>
+
+                {/* Internal Glow */}
+                <div className="absolute inset-0 bg-gradient-to-r from-orange-600/20 to-purple-600/20 blur-xl opacity-0 group-hover:opacity-50 transition-opacity" />
+              </motion.button>
+
+              <motion.button
+                whileHover={{ scale: 1.02, backgroundColor: "rgba(255,255,255,0.05)" }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => navigate('/app')}
+                className="h-14 px-8 rounded-full border border-white/10 text-slate-300 font-medium text-lg flex items-center gap-2 transition-colors"
+              >
+                <Play size={18} className="fill-current" /> Probar Demo
+              </motion.button>
+            </motion.div>
+
+            {/* Trust Badges */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.6, duration: 0.8 }}
+              className="pt-8 flex flex-wrap items-center justify-center lg:justify-start gap-x-8 gap-y-4 text-sm text-slate-500"
+            >
+              <div className="flex items-center gap-2">
+                <Cpu size={14} /> <span>IA GPT-4o Mini</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={14} /> <span>Datos Seguros</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="text-emerald-500/80">Lanzamiento Beta 2026</span>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Right: The "Tech Incubator" Container */}
+          <motion.div
+            initial={{ opacity: 0, y: -40, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 1.2, delay: 2.0, type: "spring", bounce: 0.4 }}
+            className="relative mx-auto lg:mx-0 w-[300px] h-[300px] sm:w-[420px] sm:h-[420px] lg:w-[500px] lg:h-[500px] xl:w-[550px] xl:h-[550px]"
+          >
+            {/* Glass Cube Container */}
+            <div className="absolute inset-0 bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-[3rem] shadow-2xl overflow-hidden z-0">
+              {/* Internal Ambience */}
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-orange-500/10 blur-[80px]" />
+              <div className="absolute top-0 right-0 w-[200px] h-[200px] bg-indigo-500/10 blur-[80px]" />
+
+              {/* Tech Grid Overlay inside the box */}
+              <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:2rem_2rem] opacity-30" />
+            </div>
+
+            {/* Floating Mascot */}
+            <motion.div
+              animate={{ y: [-15, 10, -15] }}
+              transition={{ repeat: Infinity, duration: 6, ease: "easeInOut" }}
+              className="relative z-10 w-full h-full flex items-center justify-center p-8 sm:p-12"
+            >
+              <div className="relative w-full h-full">
+                <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/20 to-orange-500/10 rounded-full blur-[60px] transform scale-75" />
+                <motion.img
+                  key={isGlitching ? 'glitch' : 'normal'}
+                  src={isGlitching ? GLITCH_IMAGE : MASCOT_IMAGES[mascotIndex]}
+                  alt="Dilo Mascot"
+                  className="w-full h-full object-contain relative z-10 drop-shadow-2xl"
+                  animate={{
+                    y: [-15, 10, -15],
+                    opacity: isGlitching ? [0.8, 1, 0.5, 1] : 1,
+                    x: isGlitching ? [-2, 2, -2, 2, 0] : 0
+                  }}
+                  transition={{
+                    y: { repeat: Infinity, duration: 6, ease: "easeInOut" },
+                    opacity: { duration: 0.15 },
+                    x: { duration: 0.15 }
+                  }}
+                />
+              </div>
+            </motion.div>
+
+            {/* Decorative Elements on the Cube */}
+            <div className="absolute top-6 right-6 flex gap-2 z-20 opacity-50">
+              <div className="w-1.5 h-1.5 rounded-full bg-white/30" />
+              <div className="w-1.5 h-1.5 rounded-full bg-white/30" />
+            </div>
+            <div className="absolute bottom-6 left-6 z-20">
+              <div className="text-[10px] font-mono text-white/30 tracking-widest">SYS.OINA.26</div>
+            </div>
+          </motion.div>
+
+        </div>
+      </section>
+
+      {/* ═══════════ SOCIAL PROOF COUNTER BAR — Bento Style ═══════════ */}
+      <KineticReveal direction="from-below" className="max-w-5xl mx-auto px-6 -mt-4 mb-12 relative z-20">
+        <div className="grid grid-cols-1 md:grid-cols-3 bg-[#0c1222]/80 backdrop-blur-xl rounded-3xl border border-white/5 px-2 py-2 shadow-2xl shadow-indigo-500/5">
+          {/* Card 1 */}
+          <div className="group relative p-6 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 hover:border-indigo-500/30 transition-all duration-300">
+            <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="text-center">
+              <span className="inline-block px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 text-[10px] font-mono tracking-widest uppercase mb-2 border border-indigo-500/20">Velocidad</span>
+              <p className="text-3xl md:text-5xl font-bold text-white tracking-tight">
+                <AnimatedCounter target={30} suffix="s" />
+              </p>
+              <p className="text-sm text-slate-400 mt-1 font-medium">vs 3 min con formularios</p>
+            </div>
+          </div>
+
+          {/* Card 2 */}
+          <div className="group relative p-6 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 hover:border-amber-500/30 transition-all duration-300">
+            <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="text-center">
+              <span className="inline-block px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 text-[10px] font-mono tracking-widest uppercase mb-2 border border-amber-500/20">Eficiencia</span>
+              <p className="text-3xl md:text-5xl font-bold text-white tracking-tight">
+                <AnimatedCounter target={5} suffix=" min" />
+              </p>
+              <p className="text-sm text-slate-400 mt-1 font-medium">setup completo</p>
+            </div>
+          </div>
+
+          {/* Card 3 */}
+          <div className="group relative p-6 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 hover:border-emerald-500/30 transition-all duration-300">
+            <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-emerald-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="text-center">
+              <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 text-[10px] font-mono tracking-widest uppercase mb-2 border border-emerald-500/20">Costo Inicial</span>
+              <p className="text-3xl md:text-5xl font-bold text-white tracking-tight">
+                <AnimatedCounter target={0} prefix="$" />
+              </p>
+              <p className="text-sm text-slate-400 mt-1 font-medium">para empezar</p>
+            </div>
+          </div>
+        </div>
+      </KineticReveal>
+
+      {/* ═══════════════ SECTION DIVIDER ═══════════════ */}
+      <div className="section-divider" />
+
+      {/* ═══════════ PROBLEM SECTION ═══════════ */}
+      <KineticReveal direction="from-left">
+        <ProblemSectionFinal />
+      </KineticReveal>
+
+      <div className="section-divider" />
+
+      {/* ═══════════ DILO JOURNEY (HORIZONTAL SCROLL) ═══════════ */}
+      <DiloJourneySection />
+
+      <div className="section-divider" />
+
+      {/* ═══════════ COMPARISON ═══════════ */}
+      <KineticReveal direction="from-right">
+        <ComparisonSection />
+      </KineticReveal>
+
+      <div className="section-divider" />
+
+      {/* ═══════════════ HOW IT WORKS — Kinetic Steps ═══════════════ */}
+      <section id="how-it-works" className="py-24 bg-[#0c1222]/50 relative">
+        <div className="max-w-7xl mx-auto px-6">
+          <KineticReveal direction="scale-in">
+            <div className="text-center mb-16">
+              <Badge variant="outline" className="border-indigo-500/30 text-indigo-300 py-1 px-3 bg-indigo-500/10 mb-4 backdrop-blur-sm">
+                ⚡ Proceso Simplificado
+              </Badge>
+              <h2 className="text-4xl md:text-6xl font-bold mb-4">¿Cómo funciona?</h2>
+              <p className="text-slate-400 text-lg max-w-2xl mx-auto">De la voz del cliente a tu sistema en 3 simples pasos</p>
+            </div>
+          </KineticReveal>
+
+          <WorkflowAnimation />
+
+          {/* Customer Flow — 3 cards with kinetic connectors */}
+          <div className="mt-14">
+            <KineticReveal direction="from-below">
+              <h3 className="text-2xl font-bold mb-8 text-center">¿Cómo lo usan tus clientes?</h3>
+            </KineticReveal>
+            <div className="grid md:grid-cols-5 gap-0 items-center">
+              <KineticReveal direction="from-left" delay="kinetic-delay-1">
+                <div className="kinetic-card p-6">
+                  <div className="w-10 h-10 bg-indigo-500/20 text-indigo-300 rounded-lg flex items-center justify-center mb-4 text-xl">📱</div>
+                  <h4 className="font-bold mb-2 text-white">Escanean el QR</h4>
+                  <p className="text-slate-400 text-sm">Desde la mesa o el mostrador. Sin descargar apps.</p>
+                </div>
+              </KineticReveal>
+
+              <KineticReveal direction="from-below" delay="kinetic-delay-2">
+                <div className="kinetic-connector justify-center py-4 md:py-0">
+                  <div className="kinetic-connector-line animated" />
+                </div>
+              </KineticReveal>
+
+              <KineticReveal direction="from-below" delay="kinetic-delay-3">
+                <div className="kinetic-card p-6">
+                  <div className="w-10 h-10 bg-violet-500/20 text-violet-300 rounded-lg flex items-center justify-center mb-4 text-xl">💬</div>
+                  <h4 className="font-bold mb-2 text-white">Conversan con la IA</h4>
+                  <p className="text-slate-400 text-sm">"Quiero una pizza grande sin cebolla y una coca-cola".</p>
+                </div>
+              </KineticReveal>
+
+              <KineticReveal direction="from-below" delay="kinetic-delay-4">
+                <div className="kinetic-connector justify-center py-4 md:py-0">
+                  <div className="kinetic-connector-line animated" />
+                </div>
+              </KineticReveal>
+
+              <KineticReveal direction="from-right" delay="kinetic-delay-5">
+                <div className="kinetic-card p-6">
+                  <div className="w-10 h-10 bg-emerald-500/20 text-emerald-300 rounded-lg flex items-center justify-center mb-4 text-xl">✅</div>
+                  <h4 className="font-bold mb-2 text-white">Listo</h4>
+                  <p className="text-slate-400 text-sm">El pedido llega a tu cocina o agenda al instante.</p>
+                </div>
+              </KineticReveal>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="section-divider" />
+
+      {/* ═══════════ USE CASES ═══════════ */}
+      <KineticReveal direction="from-below">
+        <UseCasesSection />
+      </KineticReveal>
+
+      <div className="section-divider" />
+
+      {/* ═══════════════ FEATURES — Kinetic Cards ═══════════════ */}
+      <section id="features" className="py-24 relative">
+        <div className="max-w-7xl mx-auto px-6">
+          <KineticReveal direction="scale-in">
+            <div className="text-center mb-16">
+              <h2 className="text-4xl md:text-6xl font-bold mb-4">De 3 Minutos a <span className="text-indigo-400">30 Segundos</span></h2>
+              <p className="text-slate-300 text-lg max-w-2xl mx-auto">DILO elimina la fricción de los formularios. Tus clientes chatean, la IA entiende y tu negocio recibe la información lista.</p>
+            </div>
+          </KineticReveal>
+
+          <div className="grid md:grid-cols-3 gap-8">
+            <KineticReveal direction="from-below" delay="kinetic-delay-1">
+              <div className="kinetic-card p-8 group">
+                <div className="w-12 h-12 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 transition-all group-hover:bg-indigo-500/20 group-hover:rotate-3">
+                  <Zap className="text-indigo-400 group-hover:text-indigo-300 transition-colors" />
+                </div>
+                <h3 className="text-xl font-bold mb-2">6x Más Rápido</h3>
+                <p className="text-slate-400 text-sm leading-relaxed">De 3 minutos con formularios a 30 segundos con IA. Solo chatear y confirmar. Sin campos, sin errores.</p>
+              </div>
+            </KineticReveal>
+            <KineticReveal direction="from-below" delay="kinetic-delay-2">
+              <div className="kinetic-card p-8 group">
+                <div className="w-12 h-12 rounded-lg bg-violet-500/10 flex items-center justify-center mb-6 transition-all group-hover:bg-violet-500/20 group-hover:rotate-3">
+                  <ShieldCheck className="text-violet-400 group-hover:text-violet-300 transition-colors" />
+                </div>
+                <h3 className="text-xl font-bold mb-2">Instalación en 1 Clic</h3>
+                <p className="text-slate-400 text-sm leading-relaxed">Tus clientes no instalan nada. Genera un QR para la mesa o un link para WhatsApp y empieza a vender.</p>
+              </div>
+            </KineticReveal>
+            <KineticReveal direction="from-below" delay="kinetic-delay-3">
+              <div className="kinetic-card p-8 group">
+                <div className="w-12 h-12 rounded-lg bg-amber-500/10 flex items-center justify-center mb-6 transition-all group-hover:bg-amber-500/20 group-hover:rotate-3">
+                  <BarChart3 className="text-amber-400 group-hover:text-amber-300 transition-colors" />
+                </div>
+                <h3 className="text-xl font-bold mb-2">Panel de Control Total</h3>
+                <p className="text-slate-400 text-sm leading-relaxed">Gestiona productos, pedidos y citas. Métricas en tiempo real desde cualquier dispositivo.</p>
+              </div>
+            </KineticReveal>
+          </div>
+        </div>
+      </section>
+
+      <div className="section-divider" />
+
+      {/* ═══════════ LIVE DEMO ═══════════ */}
+      <KineticReveal direction="from-below">
+        <LiveDemoSection />
+      </KineticReveal>
+
+      <div className="section-divider" />
+
+      {/* ═══════════ PRICING (kept static per user feedback — no over-animation) ═══════════ */}
+      <PricingSection />
+
+      {/* ═══════════════ CTA FINAL — Kinetic Crescendo ═══════════════ */}
+      <section className="py-24 relative overflow-hidden bg-[#03040B]">
+        {/* Sweeping gradient line */}
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
+          <div className="absolute bottom-1/3 left-1/4 w-[600px] h-[600px] bg-indigo-500/5 rounded-full blur-[150px]" />
+          <div className="absolute top-1/3 right-1/4 w-[400px] h-[400px] bg-amber-500/5 rounded-full blur-[120px]" />
+        </div>
+
+        <KineticReveal direction="scale-in">
+          <div className="max-w-4xl mx-auto px-6 text-center relative z-10">
+            <h2 className="text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-white via-indigo-200 to-white bg-clip-text text-transparent">
+              ¿Listo para automatizar tu negocio?
+            </h2>
+            <p className="text-slate-400 text-lg mb-10 max-w-2xl mx-auto">
+              Empieza gratis hoy. Actualiza a Pro cuando lo necesites — precio de fundador a $29/mes.
+            </p>
+            <Button
+              onClick={() => navigate('/login')}
+              size="lg"
+              className="kinetic-pulse h-16 px-10 text-xl rounded-full bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white shadow-2xl shadow-indigo-500/20 hover:shadow-indigo-500/40 transition-all duration-300"
+            >
+              Comenzar Gratis <ArrowRight className="ml-2" />
+            </Button>
+          </div>
+        </KineticReveal>
+      </section>
+
+      {/* ═══════════════ FOOTER — Minimalist ═══════════════ */}
+      <footer className="bg-[#03040B] pb-12 pt-0 relative">
+        {/* Minimalist Gradient Divider */}
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent opacity-50" />
+
+        <div className="max-w-7xl mx-auto px-6 pt-12 flex flex-col md:flex-row justify-between items-center gap-6">
+          <div className="flex items-center gap-2 font-bold text-lg opacity-80 hover:opacity-100 transition-opacity">
+            <div className="w-6 h-6 bg-gradient-to-tr from-white/10 to-white/5 rounded-full flex items-center justify-center text-[10px] text-white border border-white/10">D</div>
+            <span className="text-slate-300">Dilo.</span>
+          </div>
+
+          <div className="text-slate-600 text-xs font-mono uppercase tracking-widest">
+            © 2026 Dilo Inc. — Built for the future.
+          </div>
+
+          <div className="flex gap-8 text-slate-500 text-sm font-medium">
+            <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="hover:text-white transition-colors duration-300">Producto</a>
+            <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white transition-colors duration-300">Precios</a>
+            <div className="w-px h-4 bg-white/10 hidden md:block"></div>
+            <a href="/legal/terminos" className="hover:text-white transition-colors duration-300 text-xs pt-0.5">Legal</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

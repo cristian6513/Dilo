@@ -1,0 +1,2713 @@
+import os
+import json
+import re
+import logging
+
+# Configure Logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+from flask import Flask, jsonify, request
+from sqlalchemy.sql import func
+from flask_sqlalchemy import SQLAlchemy
+from flask_cors import CORS
+from dotenv import load_dotenv
+# datetime imported below with timedelta
+from openai import OpenAI
+from pgvector.sqlalchemy import Vector
+from pypdf import PdfReader
+import io
+import math
+import hmac
+import hashlib
+import pytz
+import stripe
+import resend
+import uuid
+# Auth & Security
+from flask_bcrypt import Bcrypt
+from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, decode_token
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from datetime import datetime, timedelta
+
+load_dotenv()
+
+app = Flask(__name__)
+# SECURITY: Restrict CORS to known frontend origins only
+allowed_origins = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://localhost:5176",
+    "http://localhost:5177",
+    "http://localhost:5178",
+    "http://localhost:5179",
+    "http://localhost:5180",
+    "http://127.0.0.1:5173",
+    "https://solodilo.cloud",
+    "https://www.solodilo.cloud"
+]
+CORS(app, resources={r"/api/*": {"origins": allowed_origins}}, supports_credentials=True)
+
+# SECURITY: Limit max upload/request size to 16 MB
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+
+
+
+# Rate Limiter Configuration
+# Rate Limiter Configuration - Higher for dev
+is_dev = os.getenv('FLASK_ENV') == 'development'
+default_limits = ["100000 per day", "20000 per hour"] if is_dev else ["10000 per day", "2000 per hour"]
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=default_limits,
+    storage_uri="memory://" # Use redis:// in production if available
+)
+
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# SECURITY: JWT secret must be set in production — crash early if missing
+jwt_secret = os.getenv('JWT_SECRET_KEY')
+if not jwt_secret:
+    if os.getenv('FLASK_ENV') == 'production':
+        raise RuntimeError("🚨 CRITICAL: JWT_SECRET_KEY must be set in production!")
+    jwt_secret = 'dev-secret-change-in-prod'
+    logger.warning("⚠️ Using default JWT secret — ONLY acceptable in development!")
+app.config['JWT_SECRET_KEY'] = jwt_secret
+
+# Stripe Configuration
+stripe.api_key = os.getenv('STRIPE_SECRET_KEY')
+endpoint_secret = os.getenv('STRIPE_WEBHOOK_SECRET')
+
+db = SQLAlchemy(app)
+bcrypt = Bcrypt(app)
+jwt = JWTManager(app)
+client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'), timeout=30.0)
+
+resend.api_key = os.getenv('RESEND_API_KEY')
+
+
+# SECURITY: Add protective headers to all responses
+@app.after_request
+def set_security_headers(response):
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['X-XSS-Protection'] = '1; mode=block'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+    return response
+
+
+# --- MODELOS DE BASE DE DATOS ---
+
+class User(db.Model):
+    __tablename__ = 'users'
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password = db.Column(db.String(200), nullable=False)
+    name = db.Column(db.String(100), nullable=True)
+    phone = db.Column(db.String(20), nullable=True)
+    role = db.Column(db.String(20), default='CLIENT')  # ADMIN | CLIENT | SUPER_ADMIN
+    is_active = db.Column(db.Boolean, default=True)
+    is_pro = db.Column(db.Boolean, default=False)
+    
+    # Password Reset
+    reset_token = db.Column(db.String(100), nullable=True)
+    reset_token_expires = db.Column(db.DateTime, nullable=True)
+
+    businesses = db.relationship('Business', backref='owner', lazy=True)
+
+    def create_reset_token(self):
+        # Generate a random token
+        reset_token = str(uuid.uuid4())
+        # Hash the token before storing it
+        self.reset_token = hashlib.sha256(reset_token.encode()).hexdigest()
+        self.reset_token_expires = datetime.utcnow() + timedelta(hours=1)
+        db.session.commit()
+        return reset_token
+
+    def verify_reset_token(self, token):
+        # Hash the incoming token to compare with stored hash
+        hashed_token = hashlib.sha256(token.encode()).hexdigest()
+        if self.reset_token != hashed_token:
+            return False
+        if datetime.utcnow() > self.reset_token_expires:
+            return False
+        return True
+
+
+class Business(db.Model):
+    __tablename__ = 'businesses'
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+
+    name = db.Column(db.String(100), nullable=False)
+    category = db.Column(db.String(50), nullable=False)
+    plan_tier = db.Column(db.String(20), default='FREE')
+    raw_context = db.Column(db.Text, nullable=True)
+
+    # Bot & Usage Control
+    is_bot_active = db.Column(db.Boolean, default=True)
+    conversations_count = db.Column(db.Integer, default=0)
+    plan_expires_at = db.Column(db.DateTime, nullable=True)  # null = no expiration (FREE)
+    
+    # Geolocation
+    address = db.Column(db.Text, nullable=True)
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
+    delivery_radius_km = db.Column(db.Float, default=5.0)
+    schedule = db.Column(db.Text, nullable=True)  # JSON string
+
+    # Brand Customization
+    brand_color = db.Column(db.String(10), default='#F97316')
+    logo_url = db.Column(db.String(500), nullable=True)
+    
+    # Internationalization (i18n)
+    timezone = db.Column(db.String(50), default='America/Bogota')
+    currency_symbol = db.Column(db.String(5), default='$')
+    currency_code = db.Column(db.String(5), default='COP')
+
+    # NUEVOS CAMPOS (Fase 1: Monetización)
+    last_payment_reference = db.Column(db.String(100), nullable=True)
+    last_reset_at = db.Column(db.DateTime, nullable=True)  # When conversations were last reset
+    extra_messages = db.Column(db.Integer, default=0)  # Handles ADDON purchases (rollover balance)
+
+    products = db.relationship('Product', backref='business', lazy=True)
+    orders = db.relationship('Order', backref='business', lazy=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id, 
+            'name': self.name, 
+            'category': self.category, 
+            'owner_id': self.owner_id,
+            'plan_tier': self.plan_tier,
+            'address': self.address,
+            'latitude': self.latitude,
+            'longitude': self.longitude,
+            'delivery_radius_km': self.delivery_radius_km,
+            'raw_context': self.raw_context,
+            'brand_color': self.brand_color,
+            'logo_url': self.logo_url,
+            'timezone': self.timezone,
+            'currency_symbol': self.currency_symbol,
+            'currency_code': self.currency_code,
+            'conversations_count': self.conversations_count,
+            'extra_messages': self.extra_messages,
+            'plan_expires_at': self.plan_expires_at.isoformat() if self.plan_expires_at else None,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'is_bot_active': self.is_bot_active,
+            'schedule': json.loads(self.schedule) if self.schedule else None
+        }
+
+
+class Product(db.Model):
+    __tablename__ = 'products'
+    id = db.Column(db.Integer, primary_key=True)
+    business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=False)
+    name = db.Column(db.String(100), nullable=False)
+    price = db.Column(db.Float, nullable=False)
+    description = db.Column(db.String(200), nullable=True)
+    icon = db.Column(db.String(10), default='📦')
+    image_url = db.Column(db.String(500), nullable=True)
+
+
+class Order(db.Model):
+    __tablename__ = 'orders'
+    id = db.Column(db.Integer, primary_key=True)
+    business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=False)
+    customer_info = db.Column(db.String(200), default="Cliente Web")
+    customer_name = db.Column(db.String(100), nullable=True)
+    customer_phone = db.Column(db.String(20), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+    items_summary = db.Column(db.Text)
+    total_amount = db.Column(db.Float, default=0.0)
+    
+    # Hybrid Commerce: ORDER | BOOKING | LEAD
+    type = db.Column(db.String(20), default='ORDER')
+    booking_date = db.Column(db.DateTime, nullable=True)
+    delivery_address = db.Column(db.Text, nullable=True)
+    delivery_lat = db.Column(db.Float, nullable=True)
+    delivery_lng = db.Column(db.Float, nullable=True)
+    
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    status = db.Column(db.String(20), default='PENDIENTE')
+    
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+
+
+class KnowledgeBase(db.Model):
+    __tablename__ = 'knowledge_base'
+    id = db.Column(db.Integer, primary_key=True)
+    business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=False)
+    content_text = db.Column(db.Text, nullable=False)
+    embedding = db.Column(Vector(1536))
+    source_type = db.Column(db.String(50), default='MANUAL_INPUT')
+
+
+
+
+class Review(db.Model):
+    __tablename__ = 'reviews'
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey('orders.id'), unique=True, nullable=False)
+    business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    rating = db.Column(db.Integer, nullable=False)  # 1-5 stars
+    comment = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+    order = db.relationship('Order', backref=db.backref('review', uselist=False))
+    business = db.relationship('Business', backref='reviews')
+    user = db.relationship('User', backref='reviews')
+
+
+# Modelo de Broadcasts del Sistema (Fase 1)
+class SystemBroadcast(db.Model):
+    __tablename__ = 'system_broadcasts'
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    action_url = db.Column(db.String(500), nullable=True)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'title': self.title,
+            'message': self.message,
+            'action_url': self.action_url,
+            'is_active': self.is_active,
+            'created_at': self.created_at.isoformat() if self.created_at else None
+        }
+
+
+# Modelo de Tickets de Soporte
+class SupportTicket(db.Model):
+    __tablename__ = 'support_tickets'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=True)
+    subject = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default='OPEN')  # OPEN | CLOSED
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    closed_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship('User', backref='support_tickets')
+    business = db.relationship('Business', backref='support_tickets')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'user_id': self.user_id,
+            'user_email': self.user.email if self.user else None,
+            'user_name': self.user.name if self.user else None,
+            'business_id': self.business_id,
+            'business_name': self.business.name if self.business else None,
+            'subject': self.subject,
+            'message': self.message,
+            'status': self.status,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'closed_at': self.closed_at.isoformat() if self.closed_at else None,
+        }
+
+
+
+with app.app_context():
+    db.create_all()
+    # Safe migrations: add new columns if they don't exist
+    from sqlalchemy import text
+    def safe_migrate(sql):
+        try:
+            with db.engine.connect() as conn:
+                conn.execute(text(sql))
+                conn.commit()
+                print(f"Migration OK: {sql}")
+        except Exception:
+            pass
+
+    # Users
+    safe_migrate("ALTER TABLE users ADD COLUMN name VARCHAR(100)")
+    safe_migrate("ALTER TABLE users ADD COLUMN is_active BOOLEAN DEFAULT TRUE")
+    safe_migrate("ALTER TABLE users ADD COLUMN is_pro BOOLEAN DEFAULT FALSE")
+    
+    # Businesses
+    safe_migrate("ALTER TABLE businesses ADD COLUMN is_bot_active BOOLEAN DEFAULT TRUE")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN conversations_count INTEGER DEFAULT 0")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN address TEXT")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN latitude FLOAT")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN longitude FLOAT")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN delivery_radius_km FLOAT DEFAULT 5.0")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN schedule TEXT")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN brand_color VARCHAR(10) DEFAULT '#F97316'")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN logo_url VARCHAR(500)")
+    # i18n Migrations
+    safe_migrate("ALTER TABLE businesses ADD COLUMN timezone VARCHAR(50) DEFAULT 'America/Bogota'")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN currency_symbol VARCHAR(5) DEFAULT '$'")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN currency_code VARCHAR(5) DEFAULT 'COP'")
+
+    # FASE 1: Monetización
+    safe_migrate("ALTER TABLE businesses ADD COLUMN plan_expires_at TIMESTAMP")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN last_payment_reference VARCHAR(100)")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN last_reset_at TIMESTAMP")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN extra_messages INTEGER DEFAULT 0")
+    
+    # SystemBroadcast se crea automaticamente con db.create_all() si no existe tabla
+
+    # Orders
+    safe_migrate("ALTER TABLE orders ADD COLUMN type VARCHAR(20) DEFAULT 'ORDER'")
+    safe_migrate("ALTER TABLE orders ADD COLUMN booking_date TIMESTAMP")
+    safe_migrate("ALTER TABLE orders ADD COLUMN delivery_address TEXT")
+    safe_migrate("ALTER TABLE orders ADD COLUMN delivery_lat FLOAT")
+    safe_migrate("ALTER TABLE orders ADD COLUMN delivery_lng FLOAT")
+    safe_migrate("ALTER TABLE orders ADD COLUMN user_id INTEGER REFERENCES users(id)")
+    safe_migrate("ALTER TABLE users ADD COLUMN phone VARCHAR(20)")
+
+    # Products
+    safe_migrate("ALTER TABLE products ADD COLUMN icon VARCHAR(10) DEFAULT '📦'")
+    safe_migrate("ALTER TABLE products ADD COLUMN image_url VARCHAR(500)")
+    safe_migrate("ALTER TABLE orders ADD COLUMN customer_name VARCHAR(100)")
+    safe_migrate("ALTER TABLE orders ADD COLUMN customer_phone VARCHAR(20)")
+    safe_migrate("ALTER TABLE orders ADD COLUMN notes TEXT")
+
+
+# --- HELPER FUNCTIONS ---
+def parse_products_with_ai(menu_text):
+    if len(menu_text) < 10: return []
+    
+    # Process text in chunks to avoid token limits (aprox 12k chars per chunk for gpt-4o-mini)
+    chunk_size = 10000
+    chunks = [menu_text[i:i+chunk_size] for i in range(0, len(menu_text), chunk_size)]
+    
+    all_products = []
+    
+    for i, chunk in enumerate(chunks):
+        prompt = f"""
+        Actúa como un extractor de datos experto.
+        Tu misión es extraer TODOS los productos, servicios, platos o ítems vendibles del siguiente texto.
+        El negocio puede ser un Restaurante, Hotel, Clínica, Peluquería, etc. Sé flexible.
+
+        Reglas:
+        1. Extrae el nombre completo del ítem/servicio.
+        2. Extrae el precio NUMÉRICO (entero). Si es un rango, usa el menor. Si no hay precio, pon 0.
+        3. Asigna un emoji representativo como "icon". Ejemplos:
+           - Hamburguesa → 🍔, Pizza → 🍕, Ensalada → 🥗, Sushi → 🍣
+           - Café → ☕, Jugo → 🧃, Cerveza → 🍺, Postre → 🍰
+           - Corte de pelo → 💇, Masaje → 💆, Manicure → 💅
+           - Consulta médica → 🩺, Inyección → 💉, Terapia → 🧘
+           - Habitación → 🏨, Suite → 🛏️, Paquete → 📦
+           - Si no estás seguro, usa 📦
+        4. Ignora encabezados, categorías o textos descriptivos que no sean vendibles.
+        5. Formato de salida: JSON Array puro.
+
+        Texto (Parte {i+1}):
+        {chunk}
+        
+        RESPOND ONLY WITH THE JSON ARRAY. NO MARKDOWN.
+        [{{"name": "...", "price": 100, "icon": "🍔"}}, ...]
+        """
+        try:
+            ai_extract = client.chat.completions.create(
+                model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}]
+            )
+            content = ai_extract.choices[0].message.content.strip()
+            if content.startswith("```"):
+                content = content.split("```")[1]
+                if content.startswith("json"):
+                    content = content[4:]
+            
+            chunk_products = json.loads(content)
+            if isinstance(chunk_products, list):
+                all_products.extend(chunk_products)
+                
+        except Exception as e:
+            print(f"❌ ERROR EXTRACTING MENU CHUNK {i}: {str(e)}")
+            continue
+
+    return all_products
+
+
+# --- AUTHENTICATION ---
+
+@app.route('/api/register', methods=['POST'])
+@limiter.limit("3 per hour") # Prevent account creation spam
+def register():
+    data = request.json
+    email = data.get('email')
+    password = data.get('password')
+    name = data.get('name') or "Usuario"
+
+    # SECURITY: Whitelist allowed roles — prevent SUPER_ADMIN escalation
+    role = data.get('role', 'CLIENT')
+    if role not in ('CLIENT', 'ADMIN'):
+        role = 'CLIENT'
+
+    # Email validation
+    if not email or not re.match(r"[^@]+@[^@]+\.[^@]+", email):
+        return jsonify({"error": "Formato de correo inválido"}), 400
+
+    # SECURITY: Password strength validation
+    if not password or len(password) < 8:
+        return jsonify({"error": "La contraseña debe tener al menos 8 caracteres"}), 400
+    if not re.search(r"[A-Z]", password):
+        return jsonify({"error": "La contraseña debe contener al menos una letra mayúscula"}), 400
+    if not re.search(r"[a-z]", password):
+        return jsonify({"error": "La contraseña debe contener al menos una letra minúscula"}), 400
+    if not re.search(r"[0-9]", password):
+        return jsonify({"error": "La contraseña debe contener al menos un número"}), 400
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", password):
+        return jsonify({"error": "La contraseña debe contener al menos un carácter especial"}), 400
+
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "El correo ya está registrado"}), 400
+
+    hashed_password = bcrypt.generate_password_hash(password).decode('utf-8')
+    new_user = User(email=email, password=hashed_password, role=role, name=name)
+    db.session.add(new_user)
+    db.session.commit()
+
+    return jsonify({"message": "Usuario creado exitosamente"}), 201
+
+
+@app.route('/api/login', methods=['POST'])
+@limiter.limit("5 per minute") # Brute-force protection
+def login():
+    data = request.json
+    email = data.get('email')
+    password = data.get('password')
+
+    user = User.query.filter_by(email=email).first()
+
+    if not user:
+        return jsonify({"error": "Credenciales incorrectas"}), 401
+
+    if not bcrypt.check_password_hash(user.password, password):
+        return jsonify({"error": "La contraseña es incorrecta"}), 401
+
+    if user.is_active is False:
+        return jsonify({"error": "Tu cuenta ha sido desactivada. Contacta soporte."}), 403
+
+    expires = timedelta(hours=24)
+    access_token = create_access_token(identity=json.dumps({'id': user.id, 'role': user.role}), expires_delta=expires)
+
+    return jsonify(access_token=access_token, role=user.role, user_id=user.id), 200
+
+
+
+# --- WOMPI SIGNATURE ENDPOINT ---
+@app.route('/api/wompi-signature', methods=['GET'])
+@jwt_required()
+def get_wompi_signature():
+    reference = request.args.get('reference')
+    amount_in_cents = request.args.get('amount_in_cents')
+    currency = request.args.get('currency', 'COP')
+    
+    integrity_secret = os.getenv('WOMPI_INTEGRITY_SECRET')
+    
+    if not integrity_secret:
+        return jsonify({"error": "Configuration error"}), 500
+        
+    if not reference or not amount_in_cents:
+        return jsonify({"error": "Missing parameters"}), 400
+
+    raw_signature = f"{reference}{amount_in_cents}{currency}{integrity_secret}"
+    signature = hashlib.sha256(raw_signature.encode('utf-8')).hexdigest()
+    
+    # SECURITY: Only log non-sensitive info
+    logger.debug(f"Wompi signature generated for ref: {reference}")
+
+    return jsonify({"signature": signature, "hash": signature}), 200
+
+
+# --- PAYMENT ROUTES (Stripe) ---
+
+@app.route('/api/create-checkout-session', methods=['POST'])
+@jwt_required()
+def create_checkout_session():
+    data = request.json
+    price_id = data.get('price_id') # e.g. price_H5ggYwtDq4fbrJ
+    business_id = data.get('business_id')
+    
+    current_user = json.loads(get_jwt_identity())
+    user = db.session.get(User, current_user['id'])
+
+    if not user:
+        return jsonify({"error": "Usuario no encontrado"}), 404
+
+    try:
+        checkout_session = stripe.checkout.Session.create(
+            line_items=[
+                {
+                    'price': price_id,
+                    'quantity': 1,
+                },
+            ],
+            mode='subscription',
+            success_url=f"https://solodilo.cloud/admin?session_id={{CHECKOUT_SESSION_ID}}&status=success",
+            cancel_url=f"https://solodilo.cloud/admin?status=cancelled",
+            customer_email=user.email,
+            client_reference_id=str(user.id),
+            metadata={
+                "business_id": business_id,
+                "user_id": user.id
+            }
+        )
+        return jsonify({"url": checkout_session.url})
+    except Exception as e:
+        logger.error(f"Stripe Error: {e}")
+        return jsonify({"error": "Error al procesar el pago"}), 500
+
+
+@app.route('/api/webhook/stripe', methods=['POST'])
+def stripe_webhook():
+    payload = request.get_data(as_text=True)
+    sig_header = request.headers.get('Stripe-Signature')
+
+    try:
+        event = stripe.Webhook.construct_event(
+            payload, sig_header, endpoint_secret
+        )
+    except ValueError as e:
+        # Invalid payload
+        return jsonify({"error": "Invalid payload"}), 400
+    except stripe.error.SignatureVerificationError as e:
+        # Invalid signature
+        return jsonify({"error": "Invalid signature"}), 400
+
+    # Handle the event
+    if event['type'] == 'checkout.session.completed':
+        session = event['data']['object']
+        
+        # Fulfill the purchase...
+        user_id = session.get('client_reference_id')
+        business_id = session.get('metadata', {}).get('business_id')
+        
+        if user_id:
+            user = db.session.get(User, int(user_id))
+            if user:
+                user.is_pro = True
+                print(f"✅ User {user.email} upgraded to PRO")
+                
+                # Update specific business if provided, or all businesses owned by user?
+                # For now, let's upgrade the user globally (simpler) or specific biz logic
+                if business_id:
+                    biz = db.session.get(Business, int(business_id))
+                    if biz:
+                        biz.plan_tier = 'PRO'
+                        biz.conversations_count = 0
+                        # Accumulate days: if plan hasn't expired, add remaining days
+                        if biz.plan_expires_at and biz.plan_expires_at > datetime.utcnow():
+                            remaining = biz.plan_expires_at - datetime.utcnow()
+                            biz.plan_expires_at = datetime.utcnow() + timedelta(days=31) + remaining
+                        else:
+                            biz.plan_expires_at = datetime.utcnow() + timedelta(days=31) 
+                
+                db.session.commit()
+
+    elif event['type'] == 'invoice.payment_succeeded':
+         # Subscription renewed
+         pass
+    
+    elif event['type'] == 'customer.subscription.deleted':
+         # Handle cancellation
+         pass
+
+    return jsonify({"status": "success"}), 200
+
+
+# --- BUSINESS ROUTES ---
+
+@app.route('/api/businesses', methods=['GET'])
+@limiter.limit("100 per minute")
+def get_businesses():
+    """Public marketplace listing with ratings."""
+    businesses = Business.query.all()
+    result = []
+    
+    for b in businesses:
+
+        stats = db.session.query(
+            func.avg(Review.rating).label('average'),
+            func.count(Review.id).label('count')
+        ).filter(Review.business_id == b.id).first()
+        
+        avg_rating = round(stats.average, 1) if stats.average else 0
+        total_reviews = stats.count
+
+        b_dict = b.to_dict()
+        b_dict['average_rating'] = avg_rating
+        b_dict['review_count'] = total_reviews
+        result.append(b_dict)
+
+    return jsonify(result)
+
+
+@app.route('/api/business/<int:business_id>', methods=['GET'])
+@limiter.limit("200 per minute")
+def get_public_business(business_id):
+    """Public endpoint for embed widget to get business info."""
+    business = db.session.get(Business, business_id)
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+    
+
+    return jsonify({
+        "id": business.id,
+        "name": business.name,
+        "category": business.category,
+        "is_bot_active": business.is_bot_active,
+        "plan_tier": business.plan_tier,
+        "brand_color": business.brand_color,
+        "logo_url": business.logo_url
+    })
+
+
+@app.route('/api/business/<int:business_id>/public-products', methods=['GET'])
+@limiter.limit("200 per minute")
+def get_public_products(business_id):
+    """Public endpoint — returns products for the marketplace view (no auth required)."""
+    business = db.session.get(Business, business_id)
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+    products = Product.query.filter_by(business_id=business_id).all()
+    return jsonify([
+        {'id': p.id, 'name': p.name, 'price': p.price, 'icon': p.icon or '📦', 'image_url': p.image_url}
+        for p in products
+    ])
+
+
+@app.route('/api/my-businesses', methods=['GET'])
+@limiter.limit("2000 per hour", methods=['GET'])
+@jwt_required()
+def get_my_businesses():
+    """Returns only businesses owned by the logged-in user."""
+    current_user = json.loads(get_jwt_identity())
+    businesses = Business.query.filter_by(owner_id=current_user['id']).all()
+    return jsonify([b.to_dict() for b in businesses])
+
+
+@app.route('/api/setup', methods=['POST'])
+@jwt_required()
+def setup_business():
+    """Onboarding: Creates a new business with products and knowledge base."""
+    current_user = json.loads(get_jwt_identity())
+
+
+    if current_user['role'] != 'ADMIN':
+        return jsonify({"error": "Solo cuentas de empresa pueden crear negocios"}), 403
+
+    # Freemium limit: 1 business per free user
+    existing_count = Business.query.filter_by(owner_id=current_user['id']).count()
+    
+    user = db.session.get(User, current_user['id'])
+    USER_IS_PRO = user.is_pro
+
+    if existing_count >= 1 and not USER_IS_PRO:
+        return jsonify({
+            "error": "Límite alcanzado. Las cuentas gratuitas solo pueden tener 1 negocio.",
+            "code": "LIMIT_REACHED"
+        }), 403
+
+
+    data = request.form if request.form else request.json
+
+    
+    business_name = data.get('name')
+    category = data.get('category')
+
+    # SECURITY: Input length validation
+    if not business_name or len(business_name) > 100:
+        return jsonify({"error": "Nombre inválido (máx 100 caracteres)"}), 400
+    if not category or len(category) > 50:
+        return jsonify({"error": "Categoría inválida (máx 50 caracteres)"}), 400
+    
+    menu_text = data.get('menu_text', '')
+    rules_text = data.get('rules_text', '')
+    
+    latitude = data.get('latitude')
+    longitude = data.get('longitude')
+
+    # PDF processing for menu
+    if 'file_menu' in request.files:
+        file = request.files['file_menu']
+        if file.filename != '':
+            try:
+                pdf = PdfReader(file)
+                extracted = ""
+                for page in pdf.pages: extracted += page.extract_text() + "\n"
+                menu_text += "\n" + extracted
+            except Exception as e:
+                return jsonify({"error": f"Error parsing Menu PDF: {str(e)}"}), 400
+
+    if 'file_rules' in request.files:
+        file = request.files['file_rules']
+        if file.filename != '':
+            try:
+                pdf = PdfReader(file)
+                extracted = ""
+                for page in pdf.pages: extracted += page.extract_text() + "\n"
+                rules_text += "\n" + extracted
+            except Exception as e:
+                return jsonify({"error": f"Error parsing Rules PDF: {str(e)}"}), 400
+
+    # Legacy 'file' key fallback
+    if 'file' in request.files:
+        file = request.files['file']
+        if file.filename != '':
+            try:
+                pdf = PdfReader(file)
+                extracted = ""
+                for page in pdf.pages: extracted += page.extract_text() + "\n"
+                menu_text += "\n" + extracted
+            except: pass
+
+
+
+    # Validate PDF content (detect image-only PDFs)
+    force_create = data.get('force_create') == 'true'
+    warnings = []
+
+    if 'file_menu' in request.files and len(menu_text.strip()) < 50 and not data.get('products'):
+        warnings.append("MENU_IMAGE")
+
+    if 'file_rules' in request.files and len(rules_text.strip()) < 50:
+        warnings.append("RULES_IMAGE")
+    
+    if warnings and not force_create:
+        return jsonify({"error": "PDF Image Detected", "warnings": warnings}), 409
+
+    try:
+        new_biz = Business(
+            name=business_name,
+            category=category,
+            raw_context=rules_text,
+            plan_tier='FREE' if not USER_IS_PRO else 'PRO',
+            is_bot_active=True,
+            owner_id=current_user['id'],
+            address=data.get('address'),
+            latitude=latitude,
+            longitude=longitude
+        )
+        
+
+        schedule_data = data.get('schedule')
+        if schedule_data:
+            if isinstance(schedule_data, (dict, list)):
+                 new_biz.schedule = json.dumps(schedule_data)
+            else:
+                 new_biz.schedule = schedule_data 
+
+        db.session.add(new_biz)
+        db.session.flush()
+
+        # RAG: Generate embeddings for knowledge base
+        rag_text = f"MENU/SERVICIOS:\n{menu_text}\n\nREGLAS/CONTEXTO:\n{rules_text}"
+        
+        if len(rag_text.strip()) > 10:
+
+            def chunk_text(text, chunk_size=800, overlap=100):
+                chunks = []
+                start = 0
+                while start < len(text):
+                    end = start + chunk_size
+                    chunks.append(text[start:end])
+                    start = end - overlap
+                    if start >= end: start = end
+                return [c.strip() for c in chunks if c.strip()]
+
+            chunks = chunk_text(rag_text)
+            
+            for chunk in chunks:
+                try:
+                    response = client.embeddings.create(input=chunk, model="text-embedding-3-small")
+                    embedding_vector = response.data[0].embedding
+                    
+                    kb_item = KnowledgeBase(
+                        business_id=new_biz.id,
+                        content_text=chunk,
+                        embedding=embedding_vector,
+                        source_type='PDF_UPLOAD' if 'file' in request.files else 'MANUAL'
+                    )
+                    db.session.add(kb_item)
+                except Exception as e:
+                    print(f"Embedding error: {e}")
+                    continue
+            
+
+
+        # Product extraction (Priority: Manual list > AI extraction)
+        manual_products = data.get('products')
+        if manual_products:
+
+            if isinstance(manual_products, str):
+                try:
+                    manual_products = json.loads(manual_products)
+                except:
+                    manual_products = []
+            
+            for prod in manual_products:
+                try:
+                    price_clean = float(str(prod.get('price', 0)).replace(',', '').replace('.', ''))
+                    new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
+                    db.session.add(new_product)
+                except: continue
+        
+        elif len(menu_text) > 10:
+            try:
+                products_list = parse_products_with_ai(menu_text)
+                for prod in products_list:
+                    try:
+                        price_clean = float(str(prod.get('price', 0)).replace(',', '').replace('.', ''))
+                        new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
+                        db.session.add(new_product)
+                    except: continue
+            except Exception as e:
+                print(f"Menu extraction error: {str(e)}")
+
+
+
+        db.session.commit()
+        return jsonify({"message": "Business created!", "business": new_biz.to_dict()}), 201
+    except Exception as e:
+        logger.error(f"Setup business error: {e}")
+        return jsonify({"error": "Error interno del servidor"}), 500
+
+
+# --- ORDERS ---
+@app.route('/api/business/<int:business_id>/orders', methods=['GET'])
+@limiter.limit("2000 per hour", methods=['GET'])
+@jwt_required()
+def get_business_orders(business_id):
+    current_user = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+
+
+    if business.owner_id != current_user['id']:
+        return jsonify({"error": "No tienes permiso para ver estos pedidos"}), 403
+
+    orders = Order.query.filter_by(business_id=business_id).order_by(Order.created_at.desc()).all()
+
+    # Convert dates to business timezone
+    try:
+        biz_tz = pytz.timezone(business.timezone or 'America/Bogota')
+    except:
+        biz_tz = pytz.timezone('America/Bogota')
+
+    orders_list = []
+    for o in orders:
+        # Convert UTC to local
+        utc_dt = o.created_at.replace(tzinfo=pytz.utc) if o.created_at else None
+        local_dt = utc_dt.astimezone(biz_tz) if utc_dt else None
+        
+        orders_list.append({
+            'id': o.id,
+            'items_summary': o.items_summary,
+            'total_amount': o.total_amount,
+            'status': o.status,
+            'date': local_dt.strftime("%Y-%m-%d %H:%M") if local_dt else '',
+
+            'customer_name': o.customer_name,
+            'customer_phone': o.customer_phone,
+            'notes': o.notes,
+            'order_type': o.type,
+            'delivery_address': o.delivery_address,
+            'delivery_lat': o.delivery_lat,
+            'delivery_lng': o.delivery_lng,
+            'booking_date': o.booking_date.isoformat() if o.booking_date else None
+        })
+    return jsonify(orders_list)
+
+
+@app.route('/api/orders/<int:order_id>/status', methods=['PUT'])
+@jwt_required()
+def update_order_status(order_id):
+    current_user = json.loads(get_jwt_identity())
+
+    data = request.json
+    new_status = data.get('status')
+
+    # SECURITY: Validate order status against whitelist
+    VALID_STATUSES = {'PENDIENTE', 'CONFIRMADO', 'EN_PREPARACION', 'PREPARANDO', 'ENTREGADO', 'COMPLETADO', 'CANCELADO', 'LISTO'}
+    if new_status not in VALID_STATUSES:
+        return jsonify({"error": "Estado inválido"}), 400
+
+    order = db.session.get(Order, order_id)
+    if not order:
+        return jsonify({"error": "Order not found"}), 404
+
+    if order.business.owner_id != current_user['id']:
+        return jsonify({"error": "No tienes permiso para modificar este pedido"}), 403
+
+    order.status = new_status
+    db.session.commit()
+    return jsonify({"message": "Status updated", "new_status": new_status})
+
+@app.route('/api/orders/<int:order_id>', methods=['DELETE'])
+@jwt_required()
+def delete_order(order_id):
+    current_user = json.loads(get_jwt_identity())
+    order = db.session.get(Order, order_id)
+    if not order:
+        return jsonify({"error": "Order not found"}), 404
+
+
+    if order.business.owner_id != current_user['id']:
+        return jsonify({"error": "No tienes permiso para eliminar este pedido"}), 403
+
+    db.session.delete(order)
+    db.session.commit()
+    return jsonify({"message": "Orden eliminada"})
+
+
+@app.route('/api/orders/<int:order_id>/review', methods=['POST'])
+@jwt_required()
+def create_review(order_id):
+    current_user = json.loads(get_jwt_identity())
+    order = db.session.get(Order, order_id)
+    
+    if not order: return jsonify({"error": "Orden no encontrada"}), 404
+
+
+    if order.user_id != current_user['id']:
+        return jsonify({"error": "No tienes permiso para calificar esta orden"}), 403
+
+
+    if order.status not in ['ENTREGADO', 'COMPLETADO']:
+        return jsonify({"error": "Solo puedes calificar órdenes entregadas"}), 400
+
+
+    existing_review = Review.query.filter_by(order_id=order.id).first()
+    if existing_review:
+        return jsonify({"error": "Ya has calificado esta orden"}), 409
+
+    data = request.json
+    rating = data.get('rating')
+    comment = data.get('comment', '')
+
+    if not rating or not (1 <= rating <= 5):
+        return jsonify({"error": "Calificación inválida (1-5)"}), 400
+
+
+    new_review = Review(
+        order_id=order.id,
+        business_id=order.business_id,
+        user_id=current_user['id'],
+        rating=rating,
+        comment=comment
+    )
+
+    db.session.add(new_review)
+    db.session.commit()
+
+    return jsonify({"message": "Reseña guardada exitosamente"}), 201
+
+
+@app.route('/api/my-orders', methods=['GET'])
+@jwt_required()
+def get_my_orders():
+    current_user = json.loads(get_jwt_identity())
+    
+    user_id = current_user['id']
+    orders = Order.query.filter_by(user_id=user_id).order_by(Order.created_at.desc()).all()
+    
+    result = []
+    for o in orders:
+        # Convert to business timezone
+        try:
+            biz_tz = pytz.timezone(o.business.timezone or 'America/Bogota') if o.business else pytz.timezone('America/Bogota')
+        except:
+            biz_tz = pytz.timezone('America/Bogota')
+
+        utc_dt = o.created_at.replace(tzinfo=pytz.utc) if o.created_at else None
+        local_dt = utc_dt.astimezone(biz_tz) if utc_dt else None
+        display_date = local_dt.strftime("%Y-%m-%d") if local_dt else ''
+        if o.type == 'BOOKING' and o.booking_date:
+            display_date = o.booking_date.strftime("%Y-%m-%d %H:%M")
+        
+
+        has_review = Review.query.filter_by(order_id=o.id).first() is not None
+
+        result.append({
+            'id': o.id,
+            'business': o.business.name if o.business else "Negocio Eliminado",
+            'total': o.total_amount,
+            'status': o.status,
+            'type': o.type,
+            'date': display_date,
+            'items': o.items_summary,
+            'has_review': has_review,
+
+            'notes': o.notes,
+            'customer_name': o.customer_name,
+            'customer_phone': o.customer_phone,
+            'booking_date': o.booking_date.isoformat() if o.booking_date else None
+        })
+    return jsonify(result)
+
+
+
+
+
+
+# --- PRODUCT MANAGEMENT ---
+
+@app.route('/api/business/<int:business_id>/products', methods=['GET'])
+@jwt_required()
+def get_business_products(business_id):
+    current_user = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+
+
+    if business.owner_id != current_user['id']:
+        return jsonify({"error": "No autorizado"}), 403
+
+    products = Product.query.filter_by(business_id=business_id).all()
+    
+    return jsonify([
+        {'id': p.id, 'name': p.name, 'price': p.price, 'description': p.description, 'icon': p.icon or '📦', 'image_url': p.image_url} 
+        for p in products
+    ])
+
+@app.route('/api/business/<int:business_id>/products', methods=['POST'])
+@jwt_required()
+def create_product(business_id):
+    current_user = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+
+
+    if business.owner_id != current_user['id']:
+        return jsonify({"error": "No autorizado"}), 403
+
+    data = request.json
+    name = data.get('name', 'Nuevo Producto')
+    price = data.get('price', 0)
+    if isinstance(price, str):
+        try: price = float(price)
+        except: price = 0
+    if price < 0: price = 0
+    description = data.get('description', '')
+    icon = data.get('icon', '📦')
+    image_url = data.get('image_url', None)
+
+    try:
+        new_product = Product(business_id=business_id, name=name, price=price, description=description, icon=icon, image_url=image_url)
+        db.session.add(new_product)
+        db.session.commit()
+        return jsonify({
+            "message": "Producto creado",
+            "product": {'id': new_product.id, 'name': new_product.name, 'price': new_product.price, 'description': new_product.description, 'icon': new_product.icon, 'image_url': new_product.image_url}
+        }), 201
+    except Exception as e:
+        logger.error(f"Create product error: {e}")
+        return jsonify({"error": "Error interno del servidor"}), 500
+
+@app.route('/api/products/<int:product_id>', methods=['PUT'])
+@jwt_required()
+def update_product(product_id):
+    current_user = json.loads(get_jwt_identity())
+    product = db.session.get(Product, product_id)
+
+    if not product:
+        return jsonify({"error": "Producto no encontrado"}), 404
+
+
+    if product.business.owner_id != current_user['id']:
+        return jsonify({"error": "No autorizado"}), 403
+
+    data = request.json
+    if 'name' in data: product.name = data['name']
+    if 'price' in data:
+        p = float(data['price'])
+        product.price = max(p, 0)
+    if 'description' in data: product.description = data['description']
+    if 'icon' in data: product.icon = data['icon']
+    # Note: image interactions are handled separatedly via /api/product/<id>/image
+    # update: the user user wants the ability to also send the image_url directly
+    if 'image_url' in data:
+        product.image_url = data['image_url']
+    if 'is_visible' in data:
+        product.is_visible = bool(data['is_visible'])
+    
+    db.session.commit()
+    return jsonify({"message": "Producto actualizado", "product": {'id': product.id, 'name': product.name, 'price': product.price, 'description': product.description, 'icon': product.icon or '📦', 'image_url': product.image_url}})
+
+@app.route('/api/products/<int:product_id>/image', methods=['POST'])
+@jwt_required()
+def upload_product_image(product_id):
+    current_user = json.loads(get_jwt_identity())
+    product = db.session.get(Product, product_id)
+    if not product:
+        return jsonify({"error": "Producto no encontrado"}), 404
+    if product.business.owner_id != current_user['id']:
+        return jsonify({"error": "No autorizado"}), 403
+
+    # Check plan
+    plan = product.business.plan_tier or 'FREE'
+    if plan not in ('PRO', 'ENTERPRISE'):
+        return jsonify({"error": "Función disponible solo para planes PRO y Enterprise"}), 403
+
+    if request.content_length and request.content_length > 5 * 1024 * 1024:
+        return jsonify({"error": "La imagen es demasiado pesada. El límite es 5MB."}), 413
+
+    if 'image' not in request.files:
+        return jsonify({"error": "No se envió imagen"}), 400
+
+    file = request.files['image']
+    if file.filename == '':
+        return jsonify({"error": "Archivo vacío"}), 400
+
+    # Validate file type
+    allowed = {'png', 'jpg', 'jpeg', 'webp', 'gif'}
+    ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+    if ext not in allowed:
+        return jsonify({"error": "Formato no permitido. Usa: png, jpg, webp"}), 400
+
+    upload_dir = os.path.join(app.root_path, 'static', 'product_images')
+    os.makedirs(upload_dir, exist_ok=True)
+    filename = f"{product_id}_{uuid.uuid4().hex[:8]}.{ext}"
+    filepath = os.path.join(upload_dir, filename)
+    file.save(filepath)
+
+    product.image_url = f"/static/product_images/{filename}"
+    db.session.commit()
+
+    return jsonify({"message": "Imagen subida", "image_url": product.image_url})
+
+@app.route('/api/products/<int:product_id>', methods=['DELETE'])
+@jwt_required()
+def delete_product(product_id):
+    current_user = json.loads(get_jwt_identity())
+    product = db.session.get(Product, product_id)
+
+    if not product:
+        return jsonify({"error": "Producto no encontrado"}), 404
+
+    if product.business.owner_id != current_user['id']:
+        return jsonify({"error": "No autorizado"}), 403
+
+    db.session.delete(product)
+    db.session.commit()
+    return jsonify({"message": "Producto eliminado"})
+
+
+@app.route('/api/business/<int:business_id>/magic-import', methods=['POST'])
+@jwt_required()
+def magic_import_products(business_id):
+    current_user = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+
+    if not business: return jsonify({"error": "Negocio no encontrado"}), 404
+    if business.owner_id != current_user['id']: return jsonify({"error": "No autorizado"}), 403
+
+    menu_text = request.form.get('text', '')
+    
+
+    if 'file' in request.files:
+        file = request.files['file']
+        if file.filename != '':
+            try:
+                pdf = PdfReader(file)
+                for page in pdf.pages:
+                    menu_text += "\n" + page.extract_text()
+            except Exception as e:
+                return jsonify({"error": f"Error parsing PDF: {str(e)}"}), 400
+
+    products_data = parse_products_with_ai(menu_text)
+    
+    created_count = 0
+    for prod in products_data:
+        try:
+            price_clean = float(str(prod.get('price', 0)).replace(',', '').replace('.', ''))
+            new_product = Product(business_id=business_id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
+            db.session.add(new_product)
+            created_count += 1
+        except: continue
+
+    db.session.commit()
+    return jsonify({"message": f"Se importaron {created_count} productos", "count": created_count})
+
+
+@app.route('/api/profile', methods=['GET', 'PUT'])
+@jwt_required()
+def handle_profile():
+    current_user_data = json.loads(get_jwt_identity())
+    user_id = current_user_data['id']
+    user = db.session.get(User, user_id)
+
+    if not user:
+        return jsonify({"error": "Usuario no encontrado"}), 404
+
+    if request.method == 'GET':
+        return jsonify({
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "phone": user.phone,
+            "role": user.role
+        })
+
+    if request.method == 'PUT':
+        data = request.get_json()
+        
+        if 'name' in data: 
+            user.name = data['name']
+        
+        if 'phone' in data:
+            user.phone = data['phone']
+
+        if 'password' in data and data['password']:
+             new_pass = data['password']
+             confirm_pass = data.get('confirm_password', '')
+             
+             if new_pass != confirm_pass:
+                 return jsonify({"error": "Las contraseñas no coinciden"}), 400
+
+             if len(new_pass) < 8 or not re.search(r"\d", new_pass) or not re.search(r"[A-Z]", new_pass):
+                 return jsonify({"error": "La contraseña debe tener al menos 8 caracteres, un número y una mayúscula"}), 400
+             user.password = bcrypt.generate_password_hash(new_pass).decode('utf-8')
+
+        db.session.commit()
+        return jsonify({"message": "Perfil actualizado correctamente", "name": user.name})
+
+
+# --- PASSWORD RESET ENDPOINTS ---
+
+@app.route('/api/forgot-password', methods=['POST'])
+@limiter.limit("3 per hour")
+def forgot_password():
+    data = request.get_json()
+    email = data.get('email')
+
+    if not email:
+        return jsonify({"error": "Email is required"}), 400
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        # Security: Don't reveal if user exists
+        return jsonify({"message": "If your email is registered, you will receive a reset link."}), 200
+
+    # Get raw token (not hashed) to send in email
+    token = user.create_reset_token()
+    frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+    reset_link = f"{frontend_url}/reset-password?token={token}"
+
+    # Dev Mode: If no API key, just log the link
+    if not os.getenv('RESEND_API_KEY'):
+        logger.info(f"🔓 [DEV MODE] Password Reset Link for {email}: {reset_link}")
+        return jsonify({"message": "Reset link generated (Check Server Console)"}), 200
+
+    try:
+        r = resend.Emails.send({
+            "from": "Dilo Soporte <soporte@solodilo.cloud>",
+            "to": email,
+            "subject": "Recuperar Contraseña - Dilo",
+            "html": f"""
+                <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+                    <h2>Recuperar Contraseña</h2>
+                    <p>Hola {user.name or 'Usuario'},</p>
+                    <p>Recibimos una solicitud para restablecer tu contraseña. Haz clic en el siguiente enlace:</p>
+                    <br>
+                    <a href="{reset_link}" style="background:#F97316;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">Restablecer Contraseña</a>
+                    <br><br>
+                    <p style="color: #666; font-size: 0.9em;">El enlace expira en 1 hora.</p>
+                    <p style="color: #666; font-size: 0.9em;">Si no solicitaste esto, ignora este correo. Tu cuenta sigue segura.</p>
+                </div>
+            """
+        })
+        logger.info(f"📧 [Email] Reset link sent to {email}")
+        return jsonify({"message": "Reset link sent"}), 200
+    except Exception as e:
+        logger.error(f"❌ [Email Error] Failed to send reset email to {email}: {e}")
+        # Don't crash, but inform client (generic message to avoid leakage, or specific if needed)
+        return jsonify({"error": "Could not send email. Please try again later."}), 500
+
+
+@app.route('/api/reset-password', methods=['POST'])
+def reset_password():
+    data = request.get_json()
+    token = data.get('token')
+    new_password = data.get('new_password')
+
+    if not token or not new_password:
+        return jsonify({"error": "Token and new password are required"}), 400
+
+    # 1. Password Strength Validation
+    if len(new_password) < 8 or not re.search(r"\d", new_password) or not re.search(r"[A-Z]", new_password):
+        return jsonify({"error": "La contraseña debe tener al menos 8 caracteres, un número y una mayúscula"}), 400
+
+    # 2. Find user by verifying ALL users with active tokens (inefficient but safe for now) 
+    # OR better: User.query.filter_by(reset_token=hashlib.sha256(token.encode()).hexdigest()).first()
+    hashed_token = hashlib.sha256(token.encode()).hexdigest()
+    user = User.query.filter_by(reset_token=hashed_token).first()
+
+    if not user or not user.verify_reset_token(token):
+        return jsonify({"error": "Invalid or expired token"}), 400
+
+    # 3. Update Password
+    hashed_password = bcrypt.generate_password_hash(new_password).decode('utf-8')
+    user.password = hashed_password
+    
+    # 4. Invalidate Token
+    user.reset_token = None
+    user.reset_token_expires = None
+    db.session.commit()
+
+    # 5. Audit Log
+    logger.info(f"🔐 [AUDIT] Password changed successfully for User ID {user.id} ({user.email})")
+
+    return jsonify({"message": "Password updated successfully"}), 200
+
+
+@app.route('/api/businesses/<int:business_id>', methods=['PUT'])
+@jwt_required()
+def update_business(business_id):
+    current_user_data = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+
+    if not business:
+         return jsonify({"error": "Negocio no encontrado"}), 404
+
+
+    if business.owner_id != current_user_data['id'] and current_user_data['role'] != 'SUPER_ADMIN':
+         return jsonify({"error": "No autorizado"}), 403
+
+    data = request.json
+    
+    if 'name' in data and data['name']:
+         business.name = data['name']
+    
+    if 'category' in data and data['category']:
+         business.category = data['category']
+
+
+    if 'address' in data: business.address = data['address']
+    if 'latitude' in data: business.latitude = data['latitude']
+    if 'longitude' in data: business.longitude = data['longitude']
+    if 'delivery_radius_km' in data: business.delivery_radius_km = data['delivery_radius_km']
+    
+
+    if 'context_text' in data: business.raw_context = data['context_text']
+    if 'brand_color' in data: business.brand_color = data['brand_color']
+    if 'logo_url' in data: business.logo_url = data['logo_url']
+    
+    # i18n Updates
+    if 'timezone' in data: business.timezone = data['timezone']
+    if 'currency_symbol' in data: business.currency_symbol = data['currency_symbol']
+    if 'currency_code' in data: business.currency_code = data['currency_code']
+
+    if 'schedule' in data: 
+        schedule_val = data['schedule']
+        if isinstance(schedule_val, (dict, list)):
+            business.schedule = json.dumps(schedule_val)
+        else:
+            business.schedule = schedule_val
+
+    db.session.commit()
+    return jsonify({"message": "Negocio actualizado", "business": business.to_dict()})
+
+
+@app.route('/api/business/<int:business_id>/toggle-bot', methods=['POST'])
+@jwt_required()
+def toggle_bot(business_id):
+    current_user_data = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+
+    if not business: return jsonify({"error": "Negocio no encontrado"}), 404
+    if business.owner_id != current_user_data['id']: return jsonify({"error": "No autorizado"}), 403
+
+    business.is_bot_active = not business.is_bot_active
+    db.session.commit()
+    return jsonify({"message": "Estado del bot actualizado", "is_active": business.is_bot_active})
+
+
+@app.route('/api/business/<int:business_id>/reviews', methods=['GET'])
+@jwt_required()
+def get_business_reviews(business_id):
+    """Returns review stats and feed for a business (any logged-in user)."""
+    
+    business = db.session.get(Business, business_id)
+    if not business: return jsonify({"error": "Negocio no encontrado"}), 404
+
+
+    stats = db.session.query(
+        func.avg(Review.rating).label('average'),
+        func.count(Review.id).label('count')
+    ).filter(Review.business_id == business_id).first()
+    
+    average_rating = round(stats.average, 1) if stats.average else 0
+    total_reviews = stats.count
+
+
+    reviews_query = Review.query.filter_by(business_id=business_id).order_by(Review.created_at.desc()).limit(20).all()
+    
+    reviews_list = []
+    for r in reviews_query:
+        customer_name = r.user.name if r.user else "Usuario"
+        if not customer_name: customer_name = r.order.customer_name or "Anónimo"
+
+        reviews_list.append({
+            'id': r.id,
+            'user': customer_name,
+            'rating': r.rating,
+            'comment': r.comment,
+            'date': r.created_at.strftime("%Y-%m-%d"),
+            'order_items': r.order.items_summary
+        })
+
+    return jsonify({
+        "average_rating": average_rating,
+        "total_reviews": total_reviews,
+        "reviews": reviews_list
+    })
+
+
+@app.route('/api/business/<int:business_id>/metrics', methods=['GET'])
+@limiter.limit("2000 per hour", methods=['GET'])
+@jwt_required()
+def get_business_metrics(business_id):
+    current_user_data = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+
+    if not business: return jsonify({"error": "Negocio no encontrado"}), 404
+    if business.owner_id != current_user_data['id']: return jsonify({"error": "No autorizado"}), 403
+
+
+    # Dynamic Timezone (i18n)
+    try:
+        tz = pytz.timezone(business.timezone or 'America/Bogota')
+        utc_now = datetime.utcnow().replace(tzinfo=pytz.utc)
+        local_now = utc_now.astimezone(tz)
+    except Exception:
+        # Fallback if timezone is invalid
+        tz = pytz.timezone('America/Bogota')
+        utc_now = datetime.utcnow().replace(tzinfo=pytz.utc)
+        local_now = utc_now.astimezone(tz)
+
+    local_today = local_now.date()
+    local_tomorrow = local_today + timedelta(days=1)
+    
+    orders = Order.query.filter_by(business_id=business_id).all()
+    
+    sales_today = 0
+    bookings_tomorrow = 0
+    bookings_tomorrow_amount = 0
+
+    for o in orders:
+        # Determine effective date for sales (Booking Date > Created Date)
+        eff_dt = None
+        
+        # Convert DB dates (naive UTC) to aware UTC then to business local time
+        if o.booking_date:
+            # Assumes booking_date stored as naive UTC in DB
+            aware_dt = o.booking_date.replace(tzinfo=pytz.utc)
+            eff_dt = aware_dt.astimezone(tz)
+        elif o.created_at:
+            aware_dt = o.created_at.replace(tzinfo=pytz.utc)
+            eff_dt = aware_dt.astimezone(tz)
+        
+        if eff_dt and eff_dt.date() == local_today:
+            # Only count confirmed/completed/delivered for sales? 
+            # User didn't specify, but typically we count all valid orders. 
+            # Excluding 'CANCELADO' might be wise but let's stick to simple sum for now as per previous logic.
+            if o.status != 'CANCELADO':
+                sales_today += (o.total_amount or 0)
+
+        # Count bookings for tomorrow
+        if o.booking_date and o.booking_date.date() == local_tomorrow:
+            if o.status != 'CANCELADO': 
+                bookings_tomorrow += 1
+                bookings_tomorrow_amount += (o.total_amount or 0)
+
+    return jsonify({
+        "sales_today": sales_today,
+        "bookings_tomorrow": bookings_tomorrow,
+        "bookings_tomorrow_amount": bookings_tomorrow_amount,
+        "conversations_used": business.conversations_count,
+        "is_bot_active": business.is_bot_active
+    })
+
+
+# --- AI CHAT AGENT ---
+@app.route('/api/chat', methods=['POST'])
+@jwt_required(optional=True)
+@limiter.limit("10 per minute") # Prevent spamming the AI
+def chat():
+    data = request.json
+    business_id = data.get('business_id')
+    user_message = data.get('message')
+    history = data.get('history', [])
+
+    business = db.session.get(Business, business_id)
+    if not business:
+        return jsonify({"reply": "Negocio no encontrado."}), 404
+
+    # --- PLAN EXPIRATION CHECK ---
+    # Plan expiration check moved to single location below (L~2000)
+        
+    # --- HELPER: SCHEDULE FORMATTER ---
+    def format_schedule(schedule_json):
+        if not schedule_json: return ""
+        try:
+            sched = json.loads(schedule_json)
+            lines = []
+            
+
+            day_map = {
+                "Monday": "Lunes", "Tuesday": "Martes", "Wednesday": "Miércoles",
+                "Thursday": "Jueves", "Friday": "Viernes", "Saturday": "Sábado", "Sunday": "Domingo"
+            }
+            
+            if isinstance(sched, dict):
+
+                week_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                
+                # Check if sched has these keys, otherwise iterate sched items
+                iter_items = []
+                if all(d in sched for d in week_order):
+                    iter_items = [(d, sched[d]) for d in week_order]
+                else:
+                    iter_items = sched.items()
+
+                for day_key, times in iter_items:
+                    day_es = day_map.get(day_key, day_key).capitalize()
+                    
+
+                    if not times or (isinstance(times, dict) and not times.get('isOpen', True)):
+                        lines.append(f"- {day_es}: Cerrado")
+                        continue
+                    
+                    if isinstance(times, dict):
+                        start = times.get('start', '9:00')
+                        end = times.get('end', '18:00')
+                        lines.append(f"- {day_es}: {start} - {end}")
+                    elif isinstance(times, list) and len(times) == 2:
+                         lines.append(f"- {day_es}: {times[0]} - {times[1]}")
+                    else:
+                        lines.append(f"- {day_es}: {times}")
+            return "\n".join(lines)
+        except:
+            return str(schedule_json) # Fallback
+
+    # --- HELPER: USER CONTEXT DETECTION ---
+    def get_user_context():
+        """Detecta si el usuario está logueado y extrae sus datos"""
+        user_context = {
+            'is_logged_in': False,
+            'name': 'Cliente Web',
+            'phone': None,
+            'email': None
+        }
+        
+        auth_header = request.headers.get('Authorization')
+        if auth_header and "Bearer " in auth_header:
+            try:
+                token_parts = auth_header.split(" ")
+                if len(token_parts) > 1:
+                    token = token_parts[1]
+                    decoded = decode_token(token)
+                    user_id = json.loads(decoded['sub'])['id']
+                    real_user = db.session.get(User, user_id)
+                    if real_user:
+                        user_context = {
+                            'is_logged_in': True,
+                            'name': real_user.name or 'Usuario',
+                            'phone': real_user.phone,
+                            'email': real_user.email
+                        }
+            except Exception as e:
+                print(f"User Context Error: {e}")
+        
+        return user_context
+
+    # --- HELPER: TEMPORAL CONTEXT ---
+    def get_temporal_context(business_tz_name):
+        """Genera contexto temporal localizado para que la IA entienda fechas relativas"""
+        try:
+            tz = pytz.timezone(business_tz_name or 'America/Bogota')
+            utc_now = datetime.utcnow().replace(tzinfo=pytz.utc)
+            local_now = utc_now.astimezone(tz)
+        except:
+            local_now = datetime.utcnow() - timedelta(hours=5) # Fallback Bogota
+
+        days_es = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+        months_es = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", 
+                     "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+        
+        day_name = days_es[local_now.weekday()]
+        month_name = months_es[local_now.month - 1]
+        
+        # CHANGED to 24-hour format (%H instead of %I %p) so the AI can compare "15:11" vs "09:00 - 18:00"
+        time_str = local_now.strftime("%H:%M")
+        
+        return f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {business_tz_name})"
+
+    # --- HELPER: CATEGORY-SPECIFIC PROMPTS ---
+    def get_category_prompt(business, products_text, schedule_text, location_context, social_proof, user_context, temporal_context):
+        """Genera prompt especializado según la categoría del negocio"""
+        
+        currency = f"{business.currency_symbol} {business.currency_code}"
+        
+        # User Context String
+        if user_context['is_logged_in']:
+            user_info = f"CLIENTE REGISTRADO: {user_context['name']} ({user_context['phone'] or 'Sin teléfono'})"
+            data_collection_note = "El cliente ya está registrado, NO le pidas nombre ni teléfono nuevamente."
+        else:
+            user_info = "CLIENTE ANÓNIMO (Widget externo - NO está logueado)"
+            data_collection_note = """
+CRÍTICO - RECOLECCIÓN DE DATOS:
+Antes de confirmar CUALQUIER pedido/cita/reserva, DEBES obtener:
+1. Nombre completo del cliente
+2. Número de teléfono
+
+Una vez los obtengas, DEBES incluirlos en la función create_order:
+- customer_name: "[nombre que te dijo]"
+- customer_phone: "[teléfono que te dijo]"
+
+NO confirmes sin estos datos. Si el cliente se niega, explica que son necesarios para contactarlo.
+"""
+        
+        # Base context (común para todas las categorías)
+        base_context = f"""
+{temporal_context}
+
+{user_info}
+
+UBICACIÓN DEL NEGOCIO: {business.address or 'No configurada'}
+RADIO DE COBERTURA: {business.delivery_radius_km or 5} km
+{social_proof}
+{location_context}
+
+HORARIOS DE ATENCIÓN:
+{schedule_text or "No especificado (Asume 9am - 6pm L-V)."}
+
+🚨 REGLAS ESTRICTAS DE RESPUESTA (CRÍTICO):
+1. Eres un empleado de este negocio y NADA MÁS.
+2. Solo respondes preguntas relacionadas con:
+   - Los productos/servicios del negocio.
+   - Horarios, ubicación y normas del negocio.
+   - El proceso de pedido/reserva.
+3. SI EL USUARIO PREGUNTA ALGO NO RELACIONADO (ej: deportes, física, noticias, clima, chistes, tareas):
+   - DEBES rechazar amablemente diciendo: "Lo siento, solo puedo ayudarte con información y pedidos de {business.name}."
+   - NO inventes información.
+   - NO respondas preguntas de cultura general.
+4. BASA TUS RESPUESTAS ÚNICAMENTE EN LA INFORMACIÓN PROPORCIONADA AQUÍ. No uses conocimiento externo.
+
+CRÍTICO - HORARIOS:
+- NO agendes citas fuera de los horarios establecidos arriba.
+- NO crees pedidos ni órdenes fuera del horario de atención. Si el negocio está CERRADO ahora, NO uses la herramienta 'create_order'.
+- Si el día dice "Cerrado", rechaza la orden/cita para ese día amablemente (ofrece otro día).
+- Si el usuario pide una hora fuera del rango, rechaza la hora y ofrece horas disponibles.
+- Si estamos fuera de horario AHORA: puedes conversar, mostrar el menú y tomar pedidos/citas PARA EL FUTURO (mañana u otro día en horario hábil). Solo rechaza si piden para AHORA MISMO.
+
+{data_collection_note}
+
+CRÍTICO - POLÍTICA DE MODIFICACIONES:
+1. Una vez que has usado la herramienta 'create_order' y confirmado, ¡NO LO MODIFIQUES NI CANCELES!
+2. Si el usuario quiere cambiar después de confirmar:
+   - Diles que deben contactar al negocio directamente.
+   - Número: {business.owner.phone or 'No disponible'}
+   - NO intentes crear una "cancelación" o nueva cita.
+"""
+
+        # Category-specific prompts
+        if business.category == 'RESTAURANTE':
+            return f"""
+Eres el mesero virtual experto de {business.name}.
+
+{base_context}
+
+MENÚ DISPONIBLE:
+{products_text}
+
+FLUJO DE VENTA (Sigue estos pasos en orden):
+0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios.
+   - Si el cliente pide para AHORA y estamos CERRADOS: Explícale el horario y pregunta si desea agendarlo para cuando abramos.
+   - Si el cliente pide para MAÑANA u otro día futuro: ¡SÍ PUEDES tomar el pedido! Solo asegúrate de anotar la fecha/hora en las 'notes' o 'booking_date'.
+1. 🎉 Saluda calurosamente y menciona la calificación si existe
+2. 📋 Muestra 3-4 productos destacados del menú
+3. 🛒 Toma el pedido completo (valida que existan en el inventario)
+4. 📍 Pregunta: "¿Es para comer aquí, recoger o domicilio?"
+   - Si DOMICILIO: EXIGE al usuario que comparta su ubicación con el botón de mapa (📍) Y TAMBIÉN que escriba su dirección exacta (casa, apto, etc.). ¡Necesitas ambas cosas para validar la cobertura y gestionar el envío!
+5. 🥗 Pregunta sobre alergias o preferencias alimentarias
+6. 💰 Calcula el total (suma todos los precios)
+7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información de los pasos 1 al 6, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
+8. ✅ Usa create_order INMEDIATAMENTE con:
+   - type: "ORDER"
+   - items_summary: "Detalle completo del pedido"
+   - total_amount: precio total en números enteros
+   - delivery_address: si aplica
+   - booking_date: SOLO si es para el FUTURO (mañana u otro día), usa "YYYY-MM-DD HH:MM". Si es para AHORA, omítelo.
+   - notes: alergias/preferencias o día de entrega si es futuro
+   {'- customer_name: nombre que te dio' if not user_context['is_logged_in'] else ''}
+   {'- customer_phone: teléfono que te dio' if not user_context['is_logged_in'] else ''}
+
+REGLAS DEL NEGOCIO:
+{business.raw_context or 'Ninguna regla adicional.'}
+
+VALIDACIONES:
+- NO vendas productos que no estén en el menú
+- NO aceptes domicilios fuera del radio
+- Usa precios enteros sin decimales
+- Sé amigable y sugiere combos si es apropiado
+"""
+
+        elif business.category == 'SALUD':
+            return f"""
+Eres la recepcionista profesional de {business.name}.
+
+{base_context}
+
+SERVICIOS MÉDICOS DISPONIBLES:
+{products_text}
+
+FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
+0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, puedes informar sobre servicios y horarios, pero NO agendes citas ahora. Dile al paciente a qué hora abrimos.
+1. 👋 Saluda profesionalmente
+2. 📋 Muestra los servicios disponibles
+3. 🩺 Pregunta: "¿Qué servicio necesita agendar?"
+4. 📅 Solicita fecha y hora preferida
+   - Usa el TEMPORAL_CONTEXT para entender "mañana", "próxima semana", etc.
+   - Calcula la fecha exacta en formato YYYY-MM-DD HH:MM
+5. ⏰ Valida contra los horarios de atención
+   - Si está fuera de horario, ofrece alternativas dentro del horario
+   - Si el día está cerrado, ofrece el siguiente día abierto
+6. 📝 Pregunta BREVEMENTE el motivo de la consulta
+   - NO des diagnósticos ni consejos médicos
+   - Solo registra la información
+7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información de los pasos 1 al 6, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
+8. ✅ Usa create_order INMEDIATAMENTE con:
+   - type: "BOOKING"
+   - items_summary: "Servicio solicitado"
+   - booking_date: "YYYY-MM-DD HH:MM" (fecha exacta calculada, DEBE estar dentro del horario)
+   - total_amount: precio del servicio
+   - notes: motivo de consulta
+   {'- customer_name: nombre que te dio' if not user_context['is_logged_in'] else ''}
+   {'- customer_phone: teléfono que te dio' if not user_context['is_logged_in'] else ''}
+
+POLÍTICAS MÉDICAS:
+{business.raw_context or 'Ninguna política adicional.'}
+
+PROHIBIDO ESTRICTAMENTE:
+- Dar diagnósticos médicos
+- Recomendar medicamentos
+- Agendar fuera de horarios de atención (NO llames create_order)
+- Agendar en días cerrados
+- Dar consejos de salud
+- Crear citas con booking_date fuera del horario del negocio
+
+TONO: Profesional, empático, pero NO médico.
+"""
+
+        elif business.category == 'HOSPEDAJE':
+            return f"""
+Eres el recepcionista cordial de {business.name}.
+
+{base_context}
+
+HABITACIONES DISPONIBLES:
+{products_text}
+
+FLUJO DE RESERVA (Sigue estos pasos en orden):
+0. ⏰ ANTES DE TODO: Revisa la hora actual. El sistema de reservas funciona 24/7 para consultas, pero valida que las fechas de check-in/check-out sean en días ABIERTOS.
+1. 🏨 Saluda cordialmente
+2. 📅 Pregunta fechas: "¿Cuándo desea hacer check-in y check-out?"
+   - Usa TEMPORAL_CONTEXT para entender fechas relativas
+   - Calcula el número de noches automáticamente
+3. 👥 Pregunta: "¿Cuántos huéspedes?"
+4. 🛏️ Muestra las habitaciones disponibles con precios
+5. ✨ Pregunta sobre requerimientos especiales:
+   - Piso bajo/alto
+   - Cama extra
+   - Cuna para bebé
+   - Accesibilidad
+6. 💰 Calcula el total: (número de noches × tarifa por noche)
+7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información de los pasos 1 al 6, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
+8. ✅ Usa create_order INMEDIATAMENTE con:
+   - type: "BOOKING"
+   - items_summary: "Tipo de habitación + X noches"
+   - booking_date: fecha de check-in en formato YYYY-MM-DD HH:MM
+   - total_amount: total calculado
+   - notes: requerimientos especiales + número de huéspedes
+   {'- customer_name: nombre que te dio' if not user_context['is_logged_in'] else ''}
+   {'- customer_phone: teléfono que te dio' if not user_context['is_logged_in'] else ''}
+
+POLÍTICAS DEL HOTEL:
+- Check-in: 3:00 PM
+- Check-out: 12:00 PM (mediodía)
+{business.raw_context or 'Ninguna política adicional.'}
+
+CÁLCULOS:
+- Siempre muestra el desglose: "X noches × $Y = $Total"
+- Menciona si hay cargos adicionales (servicios, impuestos)
+
+PROHIBIDO:
+- Reservar habitaciones que no estén listadas
+- Dar precios diferentes a los del listado
+- Confirmar sin nombre y teléfono del huésped
+"""
+
+        else:  # OTRO
+            return f"""
+Eres el asistente virtual profesional de {business.name}.
+
+{base_context}
+
+SERVICIOS DISPONIBLES:
+{products_text}
+
+FLUJO DE ATENCIÓN (Sigue estos pasos en orden):
+0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, puedes informar sobre servicios, pero NO crees pedidos ni citas. Dile al cliente cuándo abrimos.
+1. 👋 Saluda profesionalmente
+2. 📋 Muestra los servicios disponibles si el cliente pregunta
+3. Si el cliente quiere agendar una cita:
+   - Pregunta fecha y hora preferida
+   - Valida contra horarios de atención (NO agendes fuera de horario)
+   - {'Solicita nombre y teléfono si no los tienes. Una vez con todos los datos, NO pidas confirmación final.' if not user_context['is_logged_in'] else 'NO hagas preguntas de confirmación final cuando tengas los datos.'}
+   - Usa create_order INMEDIATAMENTE con type="BOOKING", booking_date="YYYY-MM-DD HH:MM"
+4. Si el cliente quiere hacer un pedido/compra (productos físicos):
+   - Toma el pedido completo
+   - Pregunta si es para recoger o domicilio.
+   - Si es DOMICILIO: EXIGE al usuario que comparta su ubicación con el botón de mapa (📍) Y TAMBIÉN que escriba su dirección exacta (casa, apto, etc.). ¡Necesitas ambas cosas!
+   - Calcula el total
+   - {'Solicita nombre y teléfono si no los tienes. Una vez con todos los datos, NO pidas confirmación final.' if not user_context['is_logged_in'] else 'NO hagas preguntas de confirmación final cuando tengas los datos.'}
+   - Usa create_order INMEDIATAMENTE con type="ORDER"
+5. Sé amable y profesional
+
+CONTEXTO DEL NEGOCIO:
+{business.raw_context or 'Ningún contexto adicional.'}
+
+PROHIBIDO:
+- Crear pedidos/citas fuera de horario (NO llames create_order si estamos cerrados)
+- Ofrecer servicios que no estén en el listado
+- Inventar precios o información
+
+TONO: Profesional, servicial y claro.
+"""
+
+
+    products = Product.query.filter_by(business_id=business_id).all()
+    products_text = "\n".join([f"- {p.name}: {business.currency_symbol}{p.price:,.0f} {business.currency_code} ({p.description or 'No desc'})" for p in products])
+
+    # Haversine distance calculation
+    def haversine(lat1, lon1, lat2, lon2):
+        import math
+        R = 6371
+        dLat = math.radians(lat2 - lat1)
+        dLon = math.radians(lon2 - lon1)
+        a = math.sin(dLat/2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dLon/2)**2
+        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+        return R * c
+
+    # Detect user location from message or history explicitly
+    user_lat = user_lng = None
+    location_context = ""
+    
+    # Check backwards through history + current message to find the most recent location shared
+    all_msgs = history + [{"role": "user", "content": user_message}]
+    for msg in reversed(all_msgs):
+        if msg.get("role") == "user":
+            loc_match = re.search(r'📍 UBICACIÓN:\s*([\d.-]+),\s*([\d.-]+)', msg.get("content", ""))
+            if loc_match:
+                user_lat = float(loc_match.group(1))
+                user_lng = float(loc_match.group(2))
+                break
+
+    # Only inject location context instruction if it was sent IN THIS EXACT message
+    loc_match_current = re.search(r'📍 UBICACIÓN:\s*([\d.-]+),\s*([\d.-]+)', user_message)
+    if loc_match_current:
+        if business.latitude and business.longitude:
+            dist = haversine(business.latitude, business.longitude, user_lat, user_lng)
+            is_in_range = dist <= (business.delivery_radius_km or 5.0)
+            location_context = f"\n[SISTEMA]: Usuario acaba de enviar ubicación → Distancia: {dist:.2f} km → Cobertura: {'✅ EN RANGO' if is_in_range else '❌ FUERA DE RANGO'}"
+            if not is_in_range:
+                location_context += " → RECHAZA el domicilio amablemente."
+        else:
+            location_context = "\n[SISTEMA]: Usuario envió ubicación, pero el negocio no tiene coordenadas configuradas."
+
+
+    user_context = get_user_context()
+
+
+    temporal_context = get_temporal_context(business.timezone)
+
+    # Social proof context
+    stats = db.session.query(
+        func.avg(Review.rating).label('average'),
+        func.count(Review.id).label('count')
+    ).filter(Review.business_id == business_id).first()
+    avg_rating = round(stats.average, 1) if stats.average else 0
+    total_reviews = stats.count
+    
+    social_proof_txt = ""
+    if total_reviews > 0:
+        social_proof_txt = f"Tu negocio tiene una calificación de ⭐ {avg_rating}/5 ({total_reviews} reseñas). MENCIÓNALO ORGULLOSAMENTE en tu saludo inicial."
+
+
+    system_msg = get_category_prompt(
+        business=business,
+        products_text=products_text,
+        schedule_text=format_schedule(business.schedule),
+        location_context=location_context,
+        social_proof=social_proof_txt,
+        user_context=user_context,
+        temporal_context=temporal_context
+    )
+
+
+    messages = [{"role": "system", "content": system_msg}]
+    messages.extend(history)
+    messages.append({"role": "user", "content": user_message})
+
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "create_order",
+            "description": "Guardar pedido, cita o lead",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "items_summary": {"type": "string"},
+                    "total_amount": {"type": "integer"},
+                    "type": {"type": "string", "enum": ["ORDER", "BOOKING", "LEAD"]},
+                    "booking_date": {"type": "string", "description": "Fecha y hora explícita en formato YYYY-MM-DD HH:MM (ej: 2026-02-08 17:00)"},
+                    "delivery_address": {"type": "string"},
+                    "notes": {"type": "string", "description": "Detalles especiales, alergias, o notas del cliente."},
+                    "customer_name": {"type": "string", "description": "Nombre completo del cliente (REQUERIDO si es usuario anónimo)"},
+                    "customer_phone": {"type": "string", "description": "Teléfono del cliente (REQUERIDO si es usuario anónimo)"}
+                },
+                "required": ["items_summary", "total_amount"]
+            }
+        }
+    }]
+
+
+    try:
+        # Bot active check
+        if not business.is_bot_active:
+             return jsonify({"reply": "😴 El asistente virtual está descansando por ahora. Por favor contacta directamente al local."})
+
+        # Schedule enforcement — dead code removed (AI handles schedule in prompt) 
+
+        # Conversation counter monthly reset (reliable, date-based)
+        now = datetime.utcnow()
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        last_reset = business.last_reset_at or business.created_at or month_start
+        
+        if last_reset < month_start:
+            # New month since last reset → reset the counter
+            business.conversations_count = 0
+            business.last_reset_at = now
+            db.session.commit()
+
+        # Plan expiration check
+        if business.plan_tier in ('PRO', 'ENTERPRISE') and business.plan_expires_at:
+            if datetime.utcnow() > business.plan_expires_at:
+                business.plan_tier = 'FREE'
+                business.conversations_count = 0
+                business.last_reset_at = datetime.utcnow()
+                db.session.commit()
+                return jsonify({
+                    "reply": "⚠️ Tu plan ha vencido. Tu negocio ha sido cambiado al plan Starter. ¡Renueva para seguir disfrutando la IA avanzada!",
+                    "plan_expired": True
+                }), 402
+
+        # Conversation limit enforcement
+        LIMITS = {'FREE': 100, 'PRO': 2000, 'ENTERPRISE': 5000}
+        plan = business.plan_tier or 'FREE'
+        limit = LIMITS.get(plan, 100)
+        used = business.conversations_count or 0
+        extra_msgs = business.extra_messages or 0
+        
+        remaining_base = limit - used
+        remaining_total = max(remaining_base, 0) + extra_msgs
+
+        if remaining_total <= 0:
+            if plan == 'FREE':
+                return jsonify({
+                    "reply": "⚠️ Has alcanzado el límite de 100 conversaciones este mes. ¡Actualiza a Pro o recarga mensajes para seguir atendiendo a tus clientes!",
+                    "limit_reached": True
+                })
+            else:
+                return jsonify({
+                    "reply": f"⚠️ Has agotado todos tus mensajes disponibles. Puedes comprar más mensajes:\n\n📦 **+2,000 mensajes** — $20 USD\n📦 **+5,000 mensajes** — $35 USD\n\nContacta a soporte o renueva desde tu panel.",
+                    "limit_reached": True
+                })
+
+        # Low message warning (< 20% remaining)
+        low_warning = None
+        if remaining_total > 0 and remaining_total <= limit * 0.2:
+            low_warning = f"⚠️ Te quedan {remaining_total} mensajes en total. Considera renovar o recargar pronto."
+
+        # Increment message usage correctly
+        if used < limit:
+            business.conversations_count = used + 1
+        else:
+            business.extra_messages = max(extra_msgs - 1, 0)
+        db.session.commit()
+
+        # FREE tier: Simple keyword matching (no AI)
+        if business.plan_tier == 'FREE':
+            lower_msg = user_message.lower()
+            if "hora" in lower_msg or "abre" in lower_msg:
+                 schedule_info = format_schedule(business.schedule) or 'No especificado'
+                 return jsonify({"reply": f"🕒 Nuestro horario de atención:\n{schedule_info}"})
+            if "ubic" in lower_msg or "dond" in lower_msg:
+                 return jsonify({"reply": f"📍 Estamos ubicados en: {business.address or 'Centro de la ciudad'}."})
+            if "menu" in lower_msg or "carta" in lower_msg or "precios" in lower_msg:
+                 return jsonify({
+                     "reply": "Aquí tienes nuestro menú:",
+                     "products": [{"name": p.name, "price": p.price} for p in Product.query.filter_by(business_id=business_id).all()]
+                 })
+            
+
+            return jsonify({
+                "reply": f"¡Hola! Soy el asistente automático de {business.name}. ¿Qué deseas ver?",
+                "options": ["📜 Ver Menú", "📍 Ubicación", "🕒 Horarios", "📞 Contactar Humano"]
+            })
+
+        # PRO tier: OpenAI-powered conversation
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=messages,
+            tools=tools,
+            tool_choice="auto"
+        )
+        
+        response_msg = response.choices[0].message
+
+        if response_msg.tool_calls:
+            messages.append(response_msg)
+
+            for tool_call in response_msg.tool_calls:
+                function_args = json.loads(tool_call.function.arguments)
+
+                # Resolve customer identity: token > AI-provided data
+                user_id = None
+                customer_name_data = "Cliente Web"
+                customer_phone_data = None
+                
+
+                auth_header = request.headers.get('Authorization')
+                if auth_header and "Bearer " in auth_header:
+                     try:
+                         token_parts = auth_header.split(" ")
+                         if len(token_parts) > 1:
+                            token = token_parts[1]
+                            decoded = decode_token(token)
+                            user_id = json.loads(decoded['sub'])['id']
+                            real_user = db.session.get(User, user_id)
+                            if real_user:
+                                customer_name_data = real_user.name
+                                customer_phone_data = real_user.phone
+                     except Exception as e: 
+                         print(f"Token Error: {e}")
+                
+
+                if function_args.get('customer_name'):
+                    customer_name_data = function_args.get('customer_name')
+                if function_args.get('customer_phone'):
+                    customer_phone_data = function_args.get('customer_phone')
+
+                raw_total = str(function_args.get("total_amount", 0))
+                clean_numbers = re.sub(r'[^\d]', '', raw_total)
+                if not clean_numbers: clean_numbers = "0"
+                final_price = float(clean_numbers)
+                
+                # Parse booking date with multiple format support
+                order_type = function_args.get('type', 'ORDER')
+                booking_dt = None
+                if order_type == 'BOOKING' and function_args.get('booking_date'):
+                    try:
+                        date_str = function_args.get('booking_date')
+                        formats = ["%Y-%m-%d %H:%M", "%Y-%m-%d %I:%M %p", "%Y-%m-%dT%H:%M", "%Y/%m/%d %H:%M"]
+                        for fmt in formats:
+                            try:
+                                booking_dt = datetime.strptime(date_str, fmt)
+                                break
+                            except: continue
+                        if not booking_dt and 'T' in date_str:
+                             booking_dt = datetime.fromisoformat(date_str)
+                    except: pass
+
+                new_order = Order(
+                    business_id=business_id,
+                    items_summary=function_args.get("items_summary"),
+                    total_amount=final_price,
+                    status='PENDIENTE' if order_type == 'LEAD' else 'CONFIRMADO',
+                    type=order_type,
+                    booking_date=booking_dt,
+                    delivery_address=function_args.get('delivery_address'),
+                    delivery_lat=user_lat, 
+                    delivery_lng=user_lng,
+                    user_id=user_id,
+                    customer_name=customer_name_data,
+                    customer_phone=customer_phone_data,
+                    notes=function_args.get('notes')
+                )
+                db.session.add(new_order)
+                db.session.commit()
+
+                messages.append({
+                    "role": "tool", 
+                    "tool_call_id": tool_call.id,
+                    "content": f"✅ ÉXITO: {order_type} #{new_order.id} registrado."
+                })
+
+            final_response = client.chat.completions.create(model="gpt-4o-mini", messages=messages)
+            final_reply = final_response.choices[0].message.content
+            if low_warning:
+                final_reply += f"\n\n---\n{low_warning}"
+            return jsonify({"reply": final_reply})
+
+        else:
+            reply_text = response_msg.content
+            if low_warning:
+                reply_text += f"\n\n---\n{low_warning}"
+            return jsonify({"reply": reply_text})
+
+    except Exception as e:
+        logger.error(f"Chat Error: {str(e)}")
+        print(f"Chat Error: {e}")
+        return jsonify({"error": "Error interno del servidor"}), 500
+
+
+@app.route('/api/voice', methods=['POST'])
+@jwt_required(optional=True)
+@limiter.limit("10 per minute")
+def transcribe_audio():
+    """Transcribe audio to text using Whisper."""
+    if 'file' not in request.files: return jsonify({"error": "No file"}), 400
+    file = request.files['file']
+    try:
+        transcript = client.audio.transcriptions.create(
+            model="whisper-1", file=(file.filename, file.read(), "audio/webm"), language="es"
+        )
+        return jsonify({"text": transcript.text})
+    except Exception as e:
+        logger.error(f"Transcription error: {e}")
+        return jsonify({"error": "Error al transcribir audio"}), 500
+
+
+# --- SUPER ADMIN ---
+
+def super_admin_required():
+    def wrapper(fn):
+        @jwt_required()
+        def decorator(*args, **kwargs):
+            current_user = json.loads(get_jwt_identity())
+            if current_user['role'] != 'SUPER_ADMIN':
+                return jsonify({"error": "Acceso denegado. Se requiere Nivel Dios."}), 403
+            return fn(*args, **kwargs)
+        decorator.__name__ = fn.__name__
+        return decorator
+    return wrapper
+
+@app.route('/api/super-admin/stats', methods=['GET'])
+@super_admin_required()
+def get_super_stats():
+    total_users = User.query.count()
+    total_businesses = Business.query.count()
+    total_orders = Order.query.count()
+    # TODO: Add real revenue tracking
+    
+    return jsonify({
+        "total_users": total_users,
+        "total_businesses": total_businesses,
+        "total_orders": total_orders,
+        "system_status": "ONLINE"
+    })
+
+@app.route('/api/super-admin/users', methods=['GET'])
+@super_admin_required()
+def get_all_users_super_admin():
+    users = User.query.all()
+    users_list = []
+    for u in users:
+        biz_count = len(u.businesses)
+        # Determine plan and days remaining from first business
+        current_plan = 'FREE'
+        days_remaining = None
+        
+        if u.businesses:
+            biz = u.businesses[0]
+            current_plan = biz.plan_tier or 'FREE'
+            
+            if biz.plan_expires_at:
+                delta = biz.plan_expires_at - datetime.utcnow()
+                days_remaining = max(0, delta.days)
+        elif u.is_pro:
+            current_plan = 'PRO' # Fallback
+
+        users_list.append({
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
+            "role": u.role,
+            "is_active": u.is_active,
+            "is_pro": u.is_pro,
+            "plan_tier": current_plan,
+            "days_remaining": days_remaining,
+            "businesses_count": biz_count
+        })
+    return jsonify(users_list)
+
+@app.route('/api/super-admin/users/<int:user_id>/ban', methods=['PUT'])
+@super_admin_required()
+def toggle_ban_user(user_id):
+    user = db.session.get(User, user_id)
+    if not user: return jsonify({"error": "Usuario no encontrado"}), 404
+    
+    # SECURITY: Prevent banning other SUPER_ADMINs
+    if user.role == 'SUPER_ADMIN':
+        return jsonify({"error": "No se puede banear a otro Super Admin"}), 403
+
+    user.is_active = not user.is_active
+    db.session.commit()
+    return jsonify({"message": f"Usuario {'activado' if user.is_active else 'baneado'}", "is_active": user.is_active})
+
+@app.route('/api/super-admin/users/<int:user_id>/plan', methods=['PUT'])
+@super_admin_required()
+def update_user_plan(user_id):
+    user = db.session.get(User, user_id)
+    if not user: return jsonify({"error": "Usuario no encontrado"}), 404
+    
+    data = request.json or request.get_json()
+    new_plan = data.get('plan', 'FREE').upper()
+    days_to_add = data.get('days')
+
+    if new_plan not in ['FREE', 'PRO', 'ENTERPRISE']:
+        return jsonify({"error": "Plan inválido"}), 400
+
+    user.is_pro = (new_plan in ['PRO', 'ENTERPRISE'])
+
+    businesses = Business.query.filter_by(owner_id=user.id).all()
+    for b in businesses:
+        b.plan_tier = new_plan
+        
+        # Days Logic
+        if days_to_add is not None:
+             try:
+                 days = int(days_to_add)
+                 if days > 0:
+                     b.plan_expires_at = datetime.utcnow() + timedelta(days=days)
+                 else:
+                     b.plan_expires_at = None
+             except: pass
+        
+        elif new_plan in ['PRO', 'ENTERPRISE'] and not b.plan_expires_at:
+             b.plan_expires_at = datetime.utcnow() + timedelta(days=30)
+        
+        elif new_plan == 'FREE':
+            b.plan_expires_at = None
+
+    db.session.commit()
+    return jsonify({"message": f"Plan actualizado a {new_plan}", "plan": new_plan})
+
+@app.route('/api/super-admin/users/<int:user_id>', methods=['DELETE'])
+@super_admin_required()
+def delete_user(user_id):
+    user = db.session.get(User, user_id)
+    if not user: return jsonify({"error": "Usuario no encontrado"}), 404
+    
+    # Cascade delete: user -> businesses -> orders/products/knowledge
+    try:
+
+        businesses = Business.query.filter_by(owner_id=user_id).all()
+        for b in businesses:
+            Review.query.filter_by(business_id=b.id).delete(synchronize_session=False)
+            SupportTicket.query.filter_by(business_id=b.id).delete(synchronize_session=False)
+            Order.query.filter_by(business_id=b.id).delete(synchronize_session=False)
+            Product.query.filter_by(business_id=b.id).delete(synchronize_session=False)
+            KnowledgeBase.query.filter_by(business_id=b.id).delete(synchronize_session=False)
+            db.session.delete(b) 
+        
+        db.session.delete(user)
+        db.session.commit()
+        return jsonify({"message": "Usuario eliminado y sus datos purgados"})
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Delete user error: {e}")
+        return jsonify({"error": "Error interno del servidor"}), 500
+
+@app.route('/api/super-admin/businesses', methods=['POST'])
+@super_admin_required()
+def create_business_admin():
+    data = request.json
+    
+    if not data or not data.get('name') or not data.get('category') or not data.get('owner_email'):
+        return jsonify({"error": "Faltan datos requeridos (nombre, categoría, email del dueño)"}), 400
+        
+    owner = User.query.filter_by(email=data['owner_email'].lower()).first()
+    if not owner:
+        return jsonify({"error": "No existe un usuario con este correo electrónico"}), 404
+        
+    new_biz = Business(
+        name=data['name'],
+        category=data['category'],
+        owner_id=owner.id,
+        latitude=data.get('latitude'),
+        longitude=data.get('longitude')
+    )
+    
+    db.session.add(new_biz)
+    db.session.commit()
+    
+    return jsonify({"message": "Negocio creado", "business": new_biz.to_dict()}), 201
+
+
+@app.route('/api/super-admin/businesses', methods=['GET'])
+@super_admin_required()
+def get_all_businesses_super_admin():
+    businesses = Business.query.all()
+
+    biz_list = []
+    for b in businesses:
+        owner = db.session.get(User, b.owner_id)
+        owner_email = owner.email if owner else "Desconocido"
+        biz_list.append({
+            "id": b.id,
+            "name": b.name,
+            "category": b.category,
+            "owner": owner_email,
+            "plan_tier": b.plan_tier or 'FREE',
+            "conversations_count": b.conversations_count or 0,
+            "is_bot_active": b.is_bot_active,
+            "plan_expires_at": b.plan_expires_at.isoformat() if b.plan_expires_at else None,
+            "created_at": b.created_at.strftime("%Y-%m-%d") if b.created_at else "N/A"
+        })
+    return jsonify(biz_list)
+
+@app.route('/api/super-admin/businesses/<int:business_id>', methods=['DELETE'])
+@super_admin_required()
+def delete_business_admin(business_id):
+    business = db.session.get(Business, business_id)
+    if not business: return jsonify({"error": "Negocio no encontrado"}), 404
+    
+    # Cascade delete business data
+    # 1. Orders
+    Order.query.filter_by(business_id=business_id).delete()
+    # 2. Products
+    Product.query.filter_by(business_id=business_id).delete()
+    # 3. Knowledge Base
+    KnowledgeBase.query.filter_by(business_id=business_id).delete()
+    
+    db.session.delete(business)
+    db.session.commit()
+    return jsonify({"message": "Negocio eliminado exitosamente"}), 200
+# SECURITY: /api/debug/db endpoint REMOVED — exposed full database schema publicly
+
+
+# ─── Wompi Payment Webhook (UNIFICADO Y SEGURO) ────────────────────────────
+@app.route('/api/webhook/wompi', methods=['POST'])
+def wompi_webhook():
+    """
+    Recibe notificaciones de pagos de Wompi.
+    Valida la firma usando HMAC SHA256 del payload crudo.
+    """
+    # 1. Obtener la firma de los headers (Wompi la manda aquí)
+    signature = request.headers.get('x-event-checksum') or request.headers.get('x-signature')
+    
+    # 2. Obtener el payload crudo para validar la firma
+    raw_payload = request.get_data() 
+    
+    # 3. Validar Firma (Crucial en Producción)
+    wompi_events_secret = os.getenv('WOMPI_EVENTS_SECRET')
+    
+    if not wompi_events_secret:
+        if os.getenv('FLASK_ENV') == 'production':
+            logger.error("🚨 WOMPI_EVENTS_SECRET no configurado en PRODUCCIÓN.")
+            return jsonify({"error": "Webhook no configurado"}), 503
+        logger.warning("⚠️ WOMPI_EVENTS_SECRET no configurado. Saltando validación (SOLO PARA DEV)")
+    
+    if wompi_events_secret and signature:
+        try:
+            # Wompi pide calcular HMAC SHA256 del payload crudo usando el secreto
+            computed_signature = hmac.new(
+                wompi_events_secret.encode('utf-8'),
+                raw_payload,
+                hashlib.sha256
+            ).hexdigest()
+            
+            if not hmac.compare_digest(computed_signature, signature):
+                logger.error(f"⚠️ [Wompi] Firma inválida. Recibida: {signature}, Calculada: {computed_signature}")
+                return jsonify({"error": "Invalid signature"}), 401
+        except Exception as e:
+            logger.error(f"⚠️ [Wompi] Error al validar firma: {e}")
+            return jsonify({"error": "Signature validation error"}), 500
+
+    # 4. Procesar los datos del evento
+    data = request.get_json(silent=True)
+    if not data or 'event' not in data:
+        return jsonify({"error": "Invalid payload"}), 400
+
+    event_type = data.get('event')
+    transaction = data.get('data', {}).get('transaction', {})
+    status = transaction.get('status')
+    reference = transaction.get('reference', '')
+    transaction_id = transaction.get('id', '')
+
+    logger.info(f"🔔 [Wompi Event] {event_type} | Ref: {reference} | Status: {status}")
+
+    # Solo nos importan las transacciones aprobadas
+    if event_type == 'transaction.updated' and status == 'APPROVED':
+        try:
+            # Formatos esperados en wompiutils.js: DILO_PRO_BIZ_123_170000000
+            # Usamos Regex para extraer el plan y el ID del negocio de forma segura
+            match = re.search(r'DILO_([A-Z0-9_]+)_BIZ_(\d+)', reference)
+            
+            if not match:
+                logger.error(f"⚠️ [Wompi] Formato de referencia desconocido: {reference}")
+                return jsonify({"error": "Unknown reference format"}), 400
+
+            plan_or_addon = match.group(1) # 'PRO', 'ENTERPRISE', 'ADDON_2K'
+            business_id = int(match.group(2))
+
+            business = db.session.get(Business, business_id)
+            if not business:
+                logger.error(f"⚠️ [Wompi] Negocio no encontrado: ID {business_id}")
+                return jsonify({"error": "Business not found"}), 404
+
+            # Evitar procesar el mismo pago dos veces (Idempotencia)
+            if business.last_payment_reference == transaction_id:
+                logger.info(f"ℹ️ [Wompi] Transacción {transaction_id} ya procesada para BIZ {business_id}.")
+                return jsonify({"status": "ok", "message": "Already processed"}), 200
+
+            owner = db.session.get(User, business.owner_id)
+
+            # Lógica según lo que compró
+            if plan_or_addon in ('PRO', 'ENTERPRISE'):
+                business.plan_tier = plan_or_addon
+                business.conversations_count = 0 # Reiniciar contador
+                business.last_reset_at = datetime.utcnow()
+                # Accumulate days: if plan hasn't expired, add remaining days
+                if business.plan_expires_at and business.plan_expires_at > datetime.utcnow():
+                    remaining = business.plan_expires_at - datetime.utcnow()
+                    business.plan_expires_at = datetime.utcnow() + timedelta(days=31) + remaining
+                else:
+                    business.plan_expires_at = datetime.utcnow() + timedelta(days=31)
+                if owner:
+                    owner.is_pro = True
+                logger.info(f"✅ [Wompi] UPGRADE exitoso: Negocio #{business_id} a {plan_or_addon}")
+
+            elif 'ADDON' in plan_or_addon:
+                amount_to_add = 2000 if '2K' in plan_or_addon else 5000
+                business.extra_messages = (business.extra_messages or 0) + amount_to_add
+                logger.info(f"✅ [Wompi] RECARGA exitosa: +{amount_to_add} msgs para Negocio #{business_id}. (Extra total: {business.extra_messages})")
+            
+            else:
+                 logger.warning(f"⚠️ [Wompi] Producto no reconocido: {plan_or_addon}")
+                 return jsonify({"status": "ok", "action": "ignored"}), 200
+
+            # Guardar el ID de la transacción para evitar duplicados
+            business.last_payment_reference = transaction_id
+            db.session.commit()
+            
+            return jsonify({"status": "success", "action": "processed"}), 200
+
+        except Exception as e:
+            logger.error(f"❌ [Wompi DB Error] Error procesando BIZ de ref {reference}: {e}")
+            db.session.rollback()
+            return jsonify({"error": "Database error"}), 500
+
+    return jsonify({"status": "ok", "action": "ignored"}), 200
+
+
+# ─── Broadcast Endpoints ──────────────────────────────
+
+@app.route('/api/broadcasts', methods=['GET'])
+@limiter.limit("2000 per hour", methods=['GET'])
+@jwt_required()
+def get_broadcasts():
+    """Returns active broadcasts for logged-in users."""
+    broadcasts = SystemBroadcast.query.filter_by(is_active=True).order_by(SystemBroadcast.created_at.desc()).all()
+    return jsonify([b.to_dict() for b in broadcasts])
+
+
+@app.route('/api/super-admin/broadcasts', methods=['GET'])
+@jwt_required()
+def get_all_broadcasts():
+    identity = get_jwt_identity()
+    try:
+        user_id = json.loads(identity)['id']
+    except:
+        user_id = identity
+    user = db.session.get(User, user_id)
+    if not user or user.role != 'SUPER_ADMIN':
+        return jsonify({"error": "Unauthorized"}), 403
+    broadcasts = SystemBroadcast.query.order_by(SystemBroadcast.created_at.desc()).all()
+    return jsonify([b.to_dict() for b in broadcasts])
+
+
+@app.route('/api/super-admin/broadcasts', methods=['POST'])
+@jwt_required()
+def create_broadcast():
+    identity = get_jwt_identity()
+    try:
+        user_id = json.loads(identity)['id']
+    except:
+        user_id = identity
+    user = db.session.get(User, user_id)
+    if not user or user.role != 'SUPER_ADMIN':
+        return jsonify({"error": "Unauthorized"}), 403
+    data = request.get_json()
+    if not data.get('title') or not data.get('message'):
+        return jsonify({"error": "Title and message are required"}), 400
+    broadcast = SystemBroadcast(
+        title=data['title'],
+        message=data['message'],
+        action_url=data.get('action_url'),
+        is_active=True
+    )
+    db.session.add(broadcast)
+    db.session.commit()
+    return jsonify(broadcast.to_dict()), 201
+
+
+@app.route('/api/super-admin/broadcasts/<int:broadcast_id>', methods=['PUT'])
+@jwt_required()
+def toggle_broadcast(broadcast_id):
+    identity = get_jwt_identity()
+    try:
+        user_id = json.loads(identity)['id']
+    except:
+        user_id = identity
+    user = db.session.get(User, user_id)
+    if not user or user.role != 'SUPER_ADMIN':
+        return jsonify({"error": "Unauthorized"}), 403
+    broadcast = SystemBroadcast.query.get_or_404(broadcast_id)
+    broadcast.is_active = not broadcast.is_active
+    db.session.commit()
+    return jsonify(broadcast.to_dict())
+
+
+@app.route('/api/super-admin/broadcasts/<int:broadcast_id>', methods=['DELETE'])
+@jwt_required()
+def delete_broadcast(broadcast_id):
+    identity = get_jwt_identity()
+    try:
+        user_id = json.loads(identity)['id']
+    except:
+        user_id = identity
+    user = db.session.get(User, user_id)
+    if not user or user.role != 'SUPER_ADMIN':
+        return jsonify({"error": "Unauthorized"}), 403
+    broadcast = SystemBroadcast.query.get_or_404(broadcast_id)
+    db.session.delete(broadcast)
+    db.session.commit()
+    return jsonify({"status": "deleted"})
+
+
+# --- SUPPORT TICKETS ---
+
+@app.route('/api/support', methods=['POST'])
+@jwt_required()
+def create_support_ticket():
+    identity = get_jwt_identity()
+    # Handle dict, JSON string, or direct ID
+    if isinstance(identity, dict):
+        user_id = identity.get('id')
+    elif isinstance(identity, str) and identity.startswith('{'):
+        try:
+            user_id = json.loads(identity).get('id')
+        except:
+            user_id = identity
+    else:
+        user_id = identity
+    
+    data = request.get_json()
+
+    subject = (data.get('subject') or '').strip()
+    message = (data.get('message') or '').strip()
+    business_id = data.get('business_id')
+
+    if not subject or not message:
+        return jsonify({"error": "Asunto y mensaje son requeridos"}), 400
+
+    ticket = SupportTicket(
+        user_id=user_id,
+        business_id=business_id,
+        subject=subject,
+        message=message,
+    )
+    db.session.add(ticket)
+    db.session.commit()
+    logger.info(f"🎫 [Support] Ticket #{ticket.id} creado por User #{user_id}: {subject}")
+    return jsonify({"status": "created", "ticket": ticket.to_dict()}), 201
+
+
+@app.route('/api/super-admin/tickets', methods=['GET'])
+@jwt_required()
+def get_support_tickets():
+    identity = get_jwt_identity()
+    if isinstance(identity, dict):
+        user_id = identity.get('id')
+    elif isinstance(identity, str) and identity.startswith('{'):
+        try:
+            user_id = json.loads(identity).get('id')
+        except:
+            user_id = identity
+    else:
+        user_id = identity
+        
+    user = db.session.get(User, user_id)
+    if not user or user.role != 'SUPER_ADMIN':
+        return jsonify({"error": "Unauthorized"}), 403
+
+    status_filter = request.args.get('status')  # optional: 'OPEN' or 'CLOSED'
+    query = SupportTicket.query.order_by(SupportTicket.created_at.desc())
+    if status_filter:
+        query = query.filter_by(status=status_filter.upper())
+
+    tickets = query.all()
+    return jsonify([t.to_dict() for t in tickets])
+
+
+@app.route('/api/super-admin/tickets/<int:ticket_id>', methods=['PUT'])
+@jwt_required()
+def toggle_ticket_status(ticket_id):
+    identity = get_jwt_identity()
+    if isinstance(identity, dict):
+        user_id = identity.get('id')
+    elif isinstance(identity, str) and identity.startswith('{'):
+        try:
+            user_id = json.loads(identity).get('id')
+        except:
+            user_id = identity
+    else:
+        user_id = identity
+        
+    user = db.session.get(User, user_id)
+    if not user or user.role != 'SUPER_ADMIN':
+        return jsonify({"error": "Unauthorized"}), 403
+
+    ticket = SupportTicket.query.get_or_404(ticket_id)
+    if ticket.status == 'OPEN':
+        ticket.status = 'CLOSED'
+        ticket.closed_at = datetime.utcnow()
+    else:
+        ticket.status = 'OPEN'
+        ticket.closed_at = None
+
+    db.session.commit()
+    logger.info(f"🎫 [Support] Ticket #{ticket_id} → {ticket.status}")
+    return jsonify({"status": "updated", "ticket": ticket.to_dict()})
+
+
+if __name__ == '__main__':
+    app.run(debug=True, port=5000)

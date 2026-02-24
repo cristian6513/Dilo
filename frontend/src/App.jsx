@@ -1,0 +1,120 @@
+import { useState, useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import axios from 'axios'
+import { Button } from "@/components/ui/button"
+import Dashboard from './Dashboard'
+import LandingPage from './LandingPage'
+import AdminPanel from './AdminPanel'
+import Login from './Login'
+import ResetPassword from './ResetPassword'
+import SuperAdminPanel from './SuperAdminPanel'
+import EmbedChat from './EmbedChat'
+import TermsPage from './pages/TermsPage'
+import PrivacyPage from './pages/PrivacyPage'
+import CompleteProfileModal from './components/CompleteProfileModal'
+import ErrorBoundary from './components/ErrorBoundary'
+
+// --- 1. INTERCEPTOR (CONFIGURACIÓN GLOBAL DE AXIOS) ---
+// Cada vez que React haga una petición, este código se ejecuta antes.
+axios.interceptors.request.use(config => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+}, error => Promise.reject(error));
+
+// Response interceptor: handle expired tokens
+axios.interceptors.response.use(
+  response => response,
+  error => {
+    // If server returns 401/403, redirect to login
+    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+      // Skip redirect for the login endpoint itself to avoid infinite loop
+      if (error.config.url.includes('/api/login')) {
+        return Promise.reject(error);
+      }
+
+      // Clear expired token and redirect
+      localStorage.clear();
+
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+// ----------------------------------------------------
+
+// Route guard: redirect to login if no token
+const PrivateRoute = ({ children }) => {
+  const token = localStorage.getItem('token');
+  return token ? children : <Navigate to="/login" />;
+};
+
+function App() {
+  const [showCookiesBanner, setShowCookiesBanner] = useState(false);
+
+  useEffect(() => {
+    const cookiesAccepted = localStorage.getItem('cookiesAccepted');
+    if (!cookiesAccepted) {
+      setShowCookiesBanner(true);
+    }
+  }, []);
+
+  const acceptCookies = () => {
+    localStorage.setItem('cookiesAccepted', 'true');
+    setShowCookiesBanner(false);
+  };
+
+  return (
+    <ErrorBoundary>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/app" element={<Dashboard />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+
+        {/* PROTEGEMOS EL ADMIN PANEL */}
+        <Route path="/admin" element={
+          <PrivateRoute>
+            <AdminPanel />
+          </PrivateRoute>
+        } />
+
+        {/* RUTA SUPER ADMIN */}
+        <Route path="/super-admin" element={
+          <PrivateRoute>
+            <SuperAdminPanel />
+          </PrivateRoute>
+        } />
+
+        {/* RUTA PÚBLICA PARA WIDGET (IFRAME) */}
+        <Route path="/embed/:businessId" element={<EmbedChat />} />
+
+        {/* --- PÁGINAS LEGALES --- */}
+        <Route path="/legal/terminos" element={<TermsPage />} />
+        <Route path="/legal/privacy" element={<PrivacyPage />} />
+      </Routes>
+
+      {/* COOKIES BANNER */}
+      {showCookiesBanner && (
+        <div className="fixed bottom-0 left-0 w-full bg-slate-900 text-white p-4 z-[60] flex flex-col md:flex-row items-center justify-center gap-4 text-center shadow-lg border-t border-slate-700">
+          <p className="text-sm text-slate-300">
+            Usamos cookies para mejorar tu experiencia. Al continuar, aceptas nuestra
+            <a href="/legal/privacy" className="text-blue-400 hover:underline ml-1">Política de Privacidad</a>.
+          </p>
+          <Button onClick={acceptCookies} size="sm" className="bg-blue-600 hover:bg-blue-500 text-white border-none">
+            Aceptar
+          </Button>
+        </div>
+      )}
+
+      {/* MODAL DE PERFIL (Solo si hay usuario logueado) */}
+      {
+        localStorage.getItem('token') && (
+          <CompleteProfileModal userId={localStorage.getItem('user_id')} />
+        )
+      }
+    </ErrorBoundary>
+  )
+}
+
+export default App

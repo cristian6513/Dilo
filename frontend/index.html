@@ -1,103 +1,86 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-CO">
 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <!-- Primary SEO Meta Tags -->
-  <title>Dilo — Chatbot IA para Restaurantes, Citas y Negocios | Automatiza Ventas</title>
+  <!-- Primary SEO -->
+  <title>Dilo — Chatbot IA para Restaurantes, Citas y Negocios | Automatiza Ventas 24/7</title>
   <meta name="description"
-    content="Dilo: Tu chatbot IA que atiende clientes 24/7. Gestiona pedidos por chat, agenda citas y responde preguntas automáticamente. Sin código, listo en minutos." />
+    content="Dilo es tu asistente IA 24/7. Cotiza, toma pedidos, agenda citas y responde dudas automáticamente por WhatsApp e Instagram. Sin instalar apps. Listo en minutos." />
   <meta name="keywords"
-    content="chatbot IA, chatbot restaurante, pedidos por chat, automatizar ventas, asistente virtual, inteligencia artificial, Dilo, pedir comida, chatbot Colombia, bot WhatsApp" />
+    content="chatbot ia, chatbot restaurante, pedidos whatsapp, asistente virtual, inteligencia artificial negocios, dilo, chatbot citas, saas colombia" />
   <meta name="author" content="Dilo" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://solodilo.cloud/" />
 
-  <!-- Open Graph / Facebook -->
+  <!-- Open Graph / WhatsApp / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://solodilo.cloud/" />
-  <meta property="og:title" content="Dilo — Chatbot IA que Vende por Ti 24/7" />
+  <meta property="og:title" content="Dilo — El Chatbot IA que Vende por Ti 24/7" />
   <meta property="og:description"
-    content="Automatiza ventas, pedidos y citas con un chatbot IA que entiende a tus clientes. Sin código, listo en minutos." />
-  <meta property="og:image" content="https://solodilo.cloud/og-image.png" />
+    content="Olvídate de perder ventas. Dilo cotiza, toma pedidos y agenda citas automáticamente. Pruébalo gratis." />
+  <meta property="og:image" content="https://solodilo.cloud/og-image.webp" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:locale" content="es_CO" />
   <meta property="og:site_name" content="Dilo" />
 
-  <!-- Twitter Card -->
+  <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Dilo — Chatbot IA que Vende por Ti 24/7" />
   <meta name="twitter:description"
-    content="Tu asistente IA que toma pedidos, agenda citas y responde clientes 24/7. Sin código, listo en minutos." />
+    content="Tu asistente inteligente que toma pedidos y agenda citas automáticamente." />
   <meta name="twitter:image" content="https://solodilo.cloud/og-image.webp" />
 
-  <!-- Favicon & Icons -->
+  <!-- Favicon -->
   <link rel="icon" type="image/png" href="/mascot.png" />
   <link rel="apple-touch-icon" href="/mascot.png" />
 
-  <!-- PWA Manifest -->
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#F97316" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-
-  <!-- Preconnect for performance -->
+  <!-- Performance: Preconnect & Font Preloading -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-  <!-- Material Symbols -->
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-    rel="stylesheet" />
-
-  <!-- Google Fonts -->
+  <link rel="preload" as="style"
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap">
   <link
     href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
-    rel="stylesheet" />
+    rel="stylesheet" media="print" onload="this.media='all'" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+    rel="stylesheet" media="print" onload="this.media='all'" />
 
-  <!-- Structured Data / JSON-LD -->
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#F97316" />
+
+  <!-- Structured Data (JSON-LD) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Dilo",
-    "applicationCategory": "BusinessApplication",
-    "operatingSystem": "Web",
-    "description": "Chatbot IA que automatiza ventas, pedidos y citas para negocios. Sin código, listo en minutos.",
-    "url": "https://solodilo.cloud",
-    "offers": [
+    "@graph": [
       {
-        "@type": "Offer",
-        "name": "Starter",
-        "price": "0",
-        "priceCurrency": "COP",
-        "description": "100 conversaciones/mes, URLs únicas, widget con marca Dilo"
+        "@type": "Organization",
+        "name": "Dilo",
+        "url": "https://solodilo.cloud",
+        "logo": "https://solodilo.cloud/mascot.png"
       },
       {
-        "@type": "Offer",
-        "name": "Pro",
-        "price": "116000",
-        "priceCurrency": "COP",
-        "description": "2,000 conversaciones/mes, chatbot embebido, tableros operativos, mapas de domicilio"
-      },
-      {
-        "@type": "Offer",
-        "name": "Enterprise",
-        "price": "200000",
-        "priceCurrency": "COP",
-        "description": "5,000 conversaciones/mes, reglas ilimitadas, múltiples categorías de productos, soporte prioritario"
+        "@type": "SoftwareApplication",
+        "name": "Dilo AI Chatbot",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "Plataforma de Inteligencia Artificial para automatizar ventas, pedidos y citas en WhatsApp e Instagram.",
+        "url": "https://solodilo.cloud",
+        "offers": [
+          { "@type": "Offer", "name": "Starter", "price": "0", "priceCurrency": "COP" },
+          { "@type": "Offer", "name": "Pro", "price": "116000", "priceCurrency": "COP" },
+          { "@type": "Offer", "name": "Enterprise", "price": "200000", "priceCurrency": "COP" }
+        ]
       }
-    ],
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": "4.9",
-      "reviewCount": "50"
-    }
+    ]
   }
   </script>
+
   <!-- Wompi Widget -->
   <script type="text/javascript" src="https://checkout.wompi.co/widget.js" defer></script>
 </head>

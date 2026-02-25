@@ -2420,13 +2420,18 @@ def wompi_webhook():
     Recibe notificaciones de pagos de Wompi.
     Valida la firma usando HMAC SHA256 del payload crudo.
     """
-    # 1. Obtener la firma de los headers (Wompi la manda aquí)
+    # 1. Obtener la firma de los headers (Wompi manda el checksum aquí)
     signature = request.headers.get('x-event-checksum') or request.headers.get('x-signature')
     
-    # 2. Obtener el payload crudo para validar la firma
-    raw_payload = request.get_data() 
+    # 2. Procesar los datos del evento
+    data = request.get_json(silent=True)
+    if not data or 'event' not in data:
+        return jsonify({"error": "Invalid payload"}), 400
+
+    event_type = data.get('event')
+    transaction = data.get('data', {}).get('transaction', {})
     
-    # 3. Validar Firma (Crucial en Producción)
+    # 3. Validar Firma (Checksum de Integridad para Eventos)
     wompi_events_secret = os.getenv('WOMPI_EVENTS_SECRET')
     
     if not wompi_events_secret:
@@ -2437,27 +2442,21 @@ def wompi_webhook():
     
     if wompi_events_secret and signature:
         try:
-            # Wompi pide calcular HMAC SHA256 del payload crudo usando el secreto
-            computed_signature = hmac.new(
-                wompi_events_secret.encode('utf-8'),
-                raw_payload,
-                hashlib.sha256
-            ).hexdigest()
+            # Extraer campos en el orden exacto de Wompi: id + status + amount_in_cents + timestamp + secret
+            trans_id = str(transaction.get('id', ''))
+            status = str(transaction.get('status', ''))
+            amount = str(transaction.get('amount_in_cents', ''))
+            timestamp = str(data.get('sent_at', ''))
             
-            if not hmac.compare_digest(computed_signature, signature):
+            raw_string = f"{trans_id}{status}{amount}{timestamp}{wompi_events_secret}"
+            computed_signature = hashlib.sha256(raw_string.encode('utf-8')).hexdigest()
+            
+            if computed_signature != signature:
                 logger.error(f"⚠️ [Wompi] Firma inválida. Recibida: {signature}, Calculada: {computed_signature}")
                 return jsonify({"error": "Invalid signature"}), 401
         except Exception as e:
             logger.error(f"⚠️ [Wompi] Error al validar firma: {e}")
             return jsonify({"error": "Signature validation error"}), 500
-
-    # 4. Procesar los datos del evento
-    data = request.get_json(silent=True)
-    if not data or 'event' not in data:
-        return jsonify({"error": "Invalid payload"}), 400
-
-    event_type = data.get('event')
-    transaction = data.get('data', {}).get('transaction', {})
     status = transaction.get('status')
     reference = transaction.get('reference', '')
     transaction_id = transaction.get('id', '')

@@ -200,7 +200,7 @@ export default function EmbedChat() {
                     <div className="max-w-5xl mx-auto px-4 py-3 text-white flex items-center justify-between">
                         <div className="flex items-center gap-3">
                             {logoUrl ? (
-                                <img src={logoUrl} alt={businessName} className="w-10 h-10 rounded-full object-cover border-2 border-white/20" />
+                                <img src={logoUrl} alt={businessName} className="w-10 h-10 rounded-full object-cover border-2 border-white/20" width="40" height="40" loading="lazy" />
                             ) : (
                                 <div className="w-10 h-10 rounded-full flex items-center justify-center border-2 border-white/20" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
                                     <ShoppingBag size={20} />
@@ -305,7 +305,7 @@ export default function EmbedChat() {
                     <div className="flex items-center gap-2">
                         {/* Dynamic Icon based on Plan */}
                         {(planTier === 'PRO' || planTier === 'ENTERPRISE') && logoUrl ? (
-                            <img src={logoUrl} alt="Logo" className="w-8 h-8 rounded-full object-cover" />
+                            <img src={logoUrl} alt="Logo" className="w-8 h-8 rounded-full object-cover" width="32" height="32" loading="lazy" />
                         ) : (
                             <div className={cn(
                                 "w-8 h-8 rounded-full flex items-center justify-center",

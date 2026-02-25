@@ -20,6 +20,7 @@ const CategoryCard = ({ name, iconUrl, colorFrom, colorTo, onClick, isActive }) 
                     alt={name}
                     className="w-12 h-12 object-contain relative z-10 drop-shadow-xl"
                     src={iconUrl}
+                    width="48" height="48" loading="lazy"
                 />
             </div>
             <span className={cn(

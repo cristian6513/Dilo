@@ -1168,7 +1168,7 @@ export default function AdminPanel() {
 
                   {recentOrders.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-10 text-slate-400">
-                      <img src="/mascot.png" alt="Dilo mascot" className="w-20 h-20 mb-3 empty-state-mascot opacity-60" />
+                      <img src="/mascot.png" alt="Dilo mascot" className="w-20 h-20 mb-3 empty-state-mascot opacity-60" width="80" height="80" loading="lazy" />
                       <p className="text-sm font-medium">Sin actividad aún</p>
                       <p className="text-xs text-slate-400">Los pedidos y citas aparecerán aquí.</p>
                     </div>

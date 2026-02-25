@@ -677,7 +677,7 @@ export default function LandingPage() {
               ¿Listo para automatizar tu negocio?
             </h2>
             <p className="text-slate-400 text-lg mb-10 max-w-2xl mx-auto">
-              Empieza gratis hoy. Actualiza a Pro cuando lo necesites — precio de fundador a $29/mes.
+              Empieza gratis hoy. Actualiza a Pro cuando lo necesites — por solo $116.000 COP/mes.
             </p>
             <Button
               onClick={() => navigate('/login')}

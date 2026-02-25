@@ -141,6 +141,7 @@ export default function DiloJourneySection() {
                                             src={panel.img}
                                             alt={panel.title}
                                             className="w-auto h-[40vh] md:h-[60vh] object-contain drop-shadow-2xl"
+                                            width="800" height="600" loading="lazy"
                                         />
                                     </div>
                                 </div>

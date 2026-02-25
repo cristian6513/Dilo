@@ -19,7 +19,7 @@ class ErrorBoundary extends React.Component {
             return (
                 <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0a0c14] p-8">
                     <div className="max-w-md text-center space-y-4">
-                        <img src="/mascot.png" alt="Dilo mascot" className="w-24 h-24 mx-auto opacity-60" />
+                        <img src="/mascot.png" alt="Dilo mascot" className="w-24 h-24 mx-auto opacity-60" width="96" height="96" loading="lazy" />
                         <h2 className="text-2xl font-bold text-slate-800 dark:text-white">
                             ¡Algo salió mal!
                         </h2>

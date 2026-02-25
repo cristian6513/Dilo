@@ -290,7 +290,7 @@ function Dashboard() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-orange-400 flex items-center justify-center shadow-glow overflow-hidden">
-                  <img src="/mascot.png" alt="Dilo Mascot" className="w-full h-full object-cover" />
+                  <img src="/mascot.png" alt="Dilo Mascot" className="w-full h-full object-cover" width="600" height="600" loading="lazy" />
                 </div>
                 <h1 className="text-2xl font-bold tracking-tight">Dilo</h1>
               </div>

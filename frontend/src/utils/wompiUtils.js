@@ -29,7 +29,13 @@ export async function openWompiCheckout(businessId, planName, amountInCents) {
     // 1. OBTENER FIRMA DE INTEGRIDAD DEL BACKEND
     let integritySignature = '';
     try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/wompi-signature?reference=${reference}&amount_in_cents=${finalAmount}&currency=${CURRENCY}`);
+        const token = localStorage.getItem('token');
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/wompi-signature?reference=${reference}&amount_in_cents=${finalAmount}&currency=${CURRENCY}`, {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
         const data = await response.json();
         if (data.signature) {
             integritySignature = data.signature;

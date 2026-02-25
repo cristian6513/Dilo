@@ -2446,7 +2446,7 @@ def wompi_webhook():
             trans_id = str(transaction.get('id', ''))
             status = str(transaction.get('status', ''))
             amount = str(transaction.get('amount_in_cents', ''))
-            timestamp = str(data.get('sent_at', ''))
+            timestamp = str(data.get('timestamp', ''))
             
             raw_string = f"{trans_id}{status}{amount}{timestamp}{wompi_events_secret}"
             computed_signature = hashlib.sha256(raw_string.encode('utf-8')).hexdigest()

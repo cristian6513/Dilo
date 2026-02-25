@@ -55,7 +55,9 @@ export default function DiloMascot({ alt }) {
                     alt={alt || "Mascota de DILO - Asistente IA conversacional"}
                     className="w-full h-full object-contain select-none"
                     draggable="false"
-                    loading="lazy"
+                    fetchPriority="high"
+                    width="600"
+                    height="600"
                 />
             </div>
 

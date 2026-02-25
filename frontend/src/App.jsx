@@ -2,15 +2,18 @@ import { useState, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { Button } from "@/components/ui/button"
-import Dashboard from './Dashboard'
-import LandingPage from './LandingPage'
-import AdminPanel from './AdminPanel'
-import Login from './Login'
-import ResetPassword from './ResetPassword'
-import SuperAdminPanel from './SuperAdminPanel'
-import EmbedChat from './EmbedChat'
-import TermsPage from './pages/TermsPage'
-import PrivacyPage from './pages/PrivacyPage'
+import { Suspense, lazy } from 'react'
+
+// LAZY LOADED PAGES (Code Splitting for Performance)
+const Dashboard = lazy(() => import('./Dashboard'));
+const LandingPage = lazy(() => import('./LandingPage'));
+const AdminPanel = lazy(() => import('./AdminPanel'));
+const Login = lazy(() => import('./Login'));
+const ResetPassword = lazy(() => import('./ResetPassword'));
+const SuperAdminPanel = lazy(() => import('./SuperAdminPanel'));
+const EmbedChat = lazy(() => import('./EmbedChat'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 import CompleteProfileModal from './components/CompleteProfileModal'
 import ErrorBoundary from './components/ErrorBoundary'
 
@@ -66,33 +69,35 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/app" element={<Dashboard />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div></div>}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/app" element={<Dashboard />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
-        {/* PROTEGEMOS EL ADMIN PANEL */}
-        <Route path="/admin" element={
-          <PrivateRoute>
-            <AdminPanel />
-          </PrivateRoute>
-        } />
+          {/* PROTEGEMOS EL ADMIN PANEL */}
+          <Route path="/admin" element={
+            <PrivateRoute>
+              <AdminPanel />
+            </PrivateRoute>
+          } />
 
-        {/* RUTA SUPER ADMIN */}
-        <Route path="/super-admin" element={
-          <PrivateRoute>
-            <SuperAdminPanel />
-          </PrivateRoute>
-        } />
+          {/* RUTA SUPER ADMIN */}
+          <Route path="/super-admin" element={
+            <PrivateRoute>
+              <SuperAdminPanel />
+            </PrivateRoute>
+          } />
 
-        {/* RUTA PÚBLICA PARA WIDGET (IFRAME) */}
-        <Route path="/embed/:businessId" element={<EmbedChat />} />
+          {/* RUTA PÚBLICA PARA WIDGET (IFRAME) */}
+          <Route path="/embed/:businessId" element={<EmbedChat />} />
 
-        {/* --- PÁGINAS LEGALES --- */}
-        <Route path="/legal/terminos" element={<TermsPage />} />
-        <Route path="/legal/privacy" element={<PrivacyPage />} />
-      </Routes>
+          {/* --- PÁGINAS LEGALES --- */}
+          <Route path="/legal/terminos" element={<TermsPage />} />
+          <Route path="/legal/privacy" element={<PrivacyPage />} />
+        </Routes>
+      </Suspense>
 
       {/* COOKIES BANNER */}
       {showCookiesBanner && (

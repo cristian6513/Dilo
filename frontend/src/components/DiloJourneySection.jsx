@@ -10,7 +10,7 @@ const panels = [
         id: 1,
         title: "INICIANDO SISTEMA DILO",
         subtitle: "Tu copiloto de IA está listo para operar.",
-        img: "/Dilo_saludando.png",
+        img: "/Dilo_saludando.webp",
         theme: "cyan",
         icon: <Zap className="w-6 h-6 text-cyan-400" />,
         bgPattern: "radial-gradient(circle at 50% 50%, rgba(6,182,212,0.15) 0%, transparent 50%)",
@@ -19,7 +19,7 @@ const panels = [
         id: 2,
         title: "ANÁLISIS: CAOS MANUAL DETECTADO",
         subtitle: "El papeleo manual y el caos están quemando tus recursos.",
-        img: "/Dilo_documentacion.png", // Fire/Chaos
+        img: "/Dilo_documentacion.webp", // Fire/Chaos
         theme: "orange",
         icon: <AlertTriangle className="w-6 h-6 text-orange-500" />,
         bgPattern: "radial-gradient(circle at 50% 50%, rgba(249,115,22,0.15) 0%, transparent 50%)",
@@ -28,7 +28,7 @@ const panels = [
         id: 3,
         title: "INTERVENCIÓN IA ACTIVADA",
         subtitle: "Dilo toma el control: automatizando pedidos y organizando el flujo de trabajo.",
-        img: "/Dilo_atareado.png", // Multitasking
+        img: "/Dilo_atareado.webp", // Multitasking
         theme: "blue",
         icon: <Cpu className="w-6 h-6 text-blue-500" />,
         bgPattern: "radial-gradient(circle at 50% 50%, rgba(59,130,246,0.15) 0%, transparent 50%)",
@@ -37,7 +37,7 @@ const panels = [
         id: 4,
         title: "RENDIMIENTO MAXIMIZADO",
         subtitle: "Visualiza el crecimiento. Tus métricas despegan sin esfuerzo manual.",
-        img: "/Dilo_graficas.png", // Growth
+        img: "/Dilo_graficas.webp", // Growth
         theme: "emerald",
         icon: <TrendingUp className="w-6 h-6 text-emerald-400" />,
         bgPattern: "radial-gradient(circle at 50% 50%, rgba(16,185,129,0.15) 0%, transparent 50%)",

@@ -51,7 +51,7 @@ export default function DiloMascot({ alt }) {
             >
                 {/* Mascot Image */}
                 <img
-                    src="/mascot.png"
+                    src="/mascot.webp"
                     alt={alt || "Mascota de DILO - Asistente IA conversacional"}
                     className="w-full h-full object-contain select-none"
                     draggable="false"

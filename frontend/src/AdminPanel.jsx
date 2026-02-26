@@ -822,9 +822,10 @@ export default function AdminPanel() {
           const isEnterprise = biz.plan_tier === 'ENTERPRISE';
           const limit = isEnterprise ? 5000 : isPro ? 2000 : 100;
           const extraMessages = biz.extra_messages || 0;
-          const totalLimit = limit + extraMessages;
-          // Calculate usage just against base limit to trigger warnings accurately
-          const usagePercent = Math.min((metrics.conversations_used / limit) * 100, 100);
+          const used = metrics.conversations_used || 0;
+          const originalExtraForUI = extraMessages + Math.max(0, used - limit);
+          const totalLimit = limit + originalExtraForUI;
+          const usagePercent = Math.min((used / totalLimit) * 100, 100);
           const expiresAt = biz.plan_expires_at ? new Date(biz.plan_expires_at) : null;
           const daysLeft = expiresAt ? Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24)) : null;
 
@@ -845,9 +846,9 @@ export default function AdminPanel() {
               )}
               {/* Usage Warning (>80%) */}
               {usagePercent >= 80 && usagePercent < 100 && extraMessages === 0 && (
-                <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-sm">
+                <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-sm dark:bg-orange-900/20 dark:border-orange-800 dark:text-orange-400">
                   <span className="text-lg">🟠</span>
-                  <span className="font-medium">Has usado {Math.round(usagePercent)}% de tus mensajes del plan base ({metrics.conversations_used}/{limit}). Considera subir de plan o recargar mensajes extra para no interrumpir el servicio.</span>
+                  <span className="font-medium">Has usado el {Math.round(usagePercent)}% de tu capacidad total. Tienes pocos mensajes restantes. Recarga o Sube de plan a tiempo.</span>
                 </div>
               )}
               {/* Broadcasts */}
@@ -881,7 +882,10 @@ export default function AdminPanel() {
           const isEnterprise = biz?.plan_tier === 'ENTERPRISE';
           const limit = isEnterprise ? 5000 : isPro ? 2000 : 100;
           const extraMessages = biz?.extra_messages || 0;
-          const usagePercent = Math.min(((metrics.conversations_used || 0) / limit) * 100, 100);
+          const used = metrics.conversations_used || 0;
+          const originalExtraForUI = extraMessages + Math.max(0, used - limit);
+          const totalLimit = limit + originalExtraForUI;
+          const usagePercent = Math.min((used / totalLimit) * 100, 100);
           const recentOrders = (orders || []).slice(0, 5);
 
           return (
@@ -955,7 +959,7 @@ export default function AdminPanel() {
                           </div>
                         </div>
                         <p className={cn("text-2xl font-bold", isDarkMode ? "text-white" : "text-slate-800")}>
-                          {metrics.conversations_used || 0} <span className={cn("text-sm font-normal", isDarkMode ? "text-slate-500" : "text-slate-400")}>/ {limit}</span>
+                          {(metrics.conversations_used || 0).toLocaleString()} <span className={cn("text-sm font-normal", isDarkMode ? "text-slate-500" : "text-slate-400")}>/ {totalLimit.toLocaleString()}</span>
                         </p>
                         <div className={cn("w-full rounded-full h-1.5 mt-2", isDarkMode ? "bg-slate-700" : "bg-slate-100")}>
                           <div
@@ -984,7 +988,7 @@ export default function AdminPanel() {
                         </p>
                         <p className="text-[11px] text-slate-500 font-medium mt-1">
                           {`${Math.max(limit - (metrics.conversations_used || 0), 0) + extraMessages} mensajes restantes`}
-                          {extraMessages > 0 && <span className="text-green-600 font-bold ml-1">(+{extraMessages} recarga)</span>}
+                          {extraMessages > 0 && <span className="text-green-600 font-bold ml-1">(+{extraMessages} acumulados)</span>}
                         </p>
                       </div>
                     </div>

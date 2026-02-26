@@ -20,9 +20,12 @@ export default function PricingSection({ businessId, currentPlan }) {
                 </div>
                 {/* Recargar Saldo */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <h4 className="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <h4 className="font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
                         <Rocket size={16} className="text-orange-500" /> Recargar Mensajes
                     </h4>
+                    <p className="text-xs text-slate-500 mb-4 font-medium">
+                        Tus recargas extras <span className="text-orange-600 font-bold">JAMÁS vencen</span> y se acumulan mes a mes.
+                    </p>
                     <div className="grid grid-cols-2 gap-3">
                         <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
                             <p className="font-bold text-slate-700 text-sm">+2,000 msgs</p>
@@ -71,9 +74,12 @@ export default function PricingSection({ businessId, currentPlan }) {
                 </div>
                 {/* Recargar Saldo */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <h4 className="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <h4 className="font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
                         <Rocket size={16} className="text-orange-500" /> Recargar Mensajes
                     </h4>
+                    <p className="text-xs text-slate-500 mb-4 font-medium">
+                        Tus recargas extras <span className="text-orange-600 font-bold">JAMÁS vencen</span> y se acumulan mes a mes.
+                    </p>
                     <div className="grid grid-cols-2 gap-3">
                         <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
                             <p className="font-bold text-slate-700 text-sm">+2,000 msgs</p>

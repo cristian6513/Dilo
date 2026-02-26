@@ -2055,9 +2055,9 @@ TONO: Profesional, servicial y claro.
             low_warning = f"⚠️ Te quedan {remaining_total} mensajes en total. Considera renovar o recargar pronto."
 
         # Increment message usage correctly
-        if used < limit:
-            business.conversations_count = used + 1
-        else:
+        # Increment message usage correctly
+        business.conversations_count = used + 1
+        if used >= limit:
             business.extra_messages = max(extra_msgs - 1, 0)
         db.session.commit()
 

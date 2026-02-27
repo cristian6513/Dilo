@@ -4,25 +4,25 @@ import MapComponent from './MapComponent';
 import { Plus, Trash2, FileText, Type, List } from 'lucide-react';
 
 const InputModeSelector = ({ mode, setMode, label }) => (
-    <div className="flex bg-slate-100 p-1 rounded-lg mb-4">
+    <div className="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-lg mb-4">
         <button
             type="button"
             onClick={() => setMode('pdf')}
-            className={cn("flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-2", mode === 'pdf' ? "bg-white text-dilo-coral shadow-sm" : "text-slate-500 hover:text-slate-700")}
+            className={cn("flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-2", mode === 'pdf' ? "bg-white dark:bg-slate-600 text-dilo-coral shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
         >
             <FileText size={14} /> PDF
         </button>
         <button
             type="button"
             onClick={() => setMode('text')}
-            className={cn("flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-2", mode === 'text' ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700")}
+            className={cn("flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-2", mode === 'text' ? "bg-white dark:bg-slate-600 text-blue-600 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
         >
             <Type size={14} /> Texto
         </button>
         <button
             type="button"
             onClick={() => setMode('manual')}
-            className={cn("flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-2", mode === 'manual' ? "bg-white text-green-600 shadow-sm" : "text-slate-500 hover:text-slate-700")}
+            className={cn("flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex items-center justify-center gap-2", mode === 'manual' ? "bg-white dark:bg-slate-600 text-green-600 shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
         >
             <List size={14} /> Manual
         </button>
@@ -137,7 +137,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             required
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                            className="w-full pl-14 pr-4 py-4 bg-white border border-slate-200 rounded-2xl text-text-main placeholder-slate-300 focus:outline-none focus:border-dilo-coral focus:ring-1 focus:ring-dilo-coral/50 shadow-soft-lift transition-all font-body tracking-wide text-base"
+                            className="w-full pl-14 pr-4 py-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-2xl text-text-main dark:text-white placeholder-slate-300 dark:placeholder-slate-500 focus:outline-none focus:border-dilo-coral focus:ring-1 focus:ring-dilo-coral/50 shadow-soft-lift transition-all font-body tracking-wide text-base"
                             placeholder="ej. Dilo Pizza Express"
                             type="text"
                         />
@@ -148,13 +148,13 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 <div className="relative group mb-6">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-2 ml-1">Categoría</label>
                     <div className="relative flex items-center input-focus-anim rounded-xl">
-                        <div className="absolute left-3 z-10 w-8 h-8 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center shadow-sm">
+                        <div className="absolute left-3 z-10 w-8 h-8 rounded-full bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 flex items-center justify-center shadow-sm">
                             <span className="material-symbols-outlined text-dilo-coral" style={{ fontSize: '18px' }}>category</span>
                         </div>
                         <select
                             value={formData.category}
                             onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                            className="w-full pl-14 pr-4 py-3.5 bg-white border border-slate-200 rounded-xl text-text-main focus:outline-none focus:border-dilo-coral focus:ring-1 focus:ring-dilo-coral/50 transition-all text-sm font-body shadow-sm appearance-none"
+                            className="w-full pl-14 pr-4 py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl text-text-main dark:text-white focus:outline-none focus:border-dilo-coral focus:ring-1 focus:ring-dilo-coral/50 transition-all text-sm font-body shadow-sm appearance-none"
                         >
                             <option value="RESTAURANTE">Restaurante 🍔</option>
                             <option value="SALUD">Salud / Citas 🩺</option>
@@ -165,7 +165,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 </div>
 
                 {/* REGIONAL SETTINGS */}
-                <div className="relative group mb-6 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div className="relative group mb-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-3 ml-1 flex items-center gap-1">
                         <span className="material-symbols-outlined text-[16px]">public</span> Configuración Regional
                     </label>
@@ -175,7 +175,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             <select
                                 value={formData.timezone}
                                 onChange={(e) => setFormData({ ...formData, timezone: e.target.value })}
-                                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-dilo-coral"
+                                className="w-full p-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:border-dilo-coral"
                             >
                                 <option value="America/Bogota">🇨🇴 Bogotá (GMT-5)</option>
                                 <option value="America/Mexico_City">🇲🇽 CDMX (GMT-6)</option>
@@ -195,7 +195,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                         const symbolMap = { COP: '$', USD: '$', EUR: '€', MXN: '$', ARS: '$', CLP: '$', PEN: 'S/' };
                                         setFormData({ ...formData, currency_code: e.target.value, currency_symbol: symbolMap[e.target.value] || '$' });
                                     }}
-                                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-dilo-coral"
+                                    className="w-full p-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:border-dilo-coral"
                                 >
                                     <option value="COP">COP</option>
                                     <option value="USD">USD</option>
@@ -212,7 +212,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                     type="text"
                                     value={formData.currency_symbol}
                                     onChange={(e) => setFormData({ ...formData, currency_symbol: e.target.value })}
-                                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-center text-slate-700 focus:outline-none focus:border-dilo-coral"
+                                    className="w-full p-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg text-sm text-center text-slate-700 dark:text-slate-200 focus:outline-none focus:border-dilo-coral"
                                 />
                             </div>
                         </div>
@@ -220,7 +220,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 </div>
 
                 {/* 1. SECCIÓN MENÚ */}
-                <div className="relative mb-8 group bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div className="relative mb-8 group bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-3 ml-1">
                         {formData.category === 'RESTAURANTE' ? '1. Menú / Carta' : '1. Lista de Servicios'}
                     </label>
@@ -229,17 +229,17 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
 
                     {/* PDF MODE */}
                     {menuMode === 'pdf' && (
-                        <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 flex flex-col items-center text-center hover:bg-slate-50 transition-colors relative cursor-pointer">
+                        <div className="border-2 border-dashed border-slate-200 dark:border-slate-600 rounded-xl p-6 flex flex-col items-center text-center hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors relative cursor-pointer">
                             <input
                                 type="file"
                                 accept=".pdf"
                                 className="absolute inset-0 opacity-0 cursor-pointer z-10"
                                 onChange={(e) => setFormData({ ...formData, file_menu: e.target.files[0] })}
                             />
-                            <div className="w-10 h-10 bg-red-50 text-red-500 rounded-full flex items-center justify-center mb-2">
+                            <div className="w-10 h-10 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mb-2">
                                 <FileText size={20} />
                             </div>
-                            <p className="font-medium text-slate-700 text-sm">{formData.file_menu ? formData.file_menu.name : "Sube tu Menú (PDF)"}</p>
+                            <p className="font-medium text-slate-700 dark:text-slate-200 text-sm">{formData.file_menu ? formData.file_menu.name : "Sube tu Menú (PDF)"}</p>
                             <p className="text-[10px] text-slate-400 mt-1">La IA leerá los productos automáticamente.</p>
                         </div>
                     )}
@@ -249,7 +249,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                         <textarea
                             value={formData.menu_text}
                             onChange={(e) => setFormData({ ...formData, menu_text: e.target.value })}
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl text-text-main placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-100 resize-none p-3 min-h-[100px] text-sm"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-text-main dark:text-white placeholder-slate-300 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-100 resize-none p-3 min-h-[100px] text-sm"
                             placeholder="Pega aquí el texto de tu menú..."
                         />
                     )}
@@ -261,14 +261,14 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                 <div key={idx} className="flex gap-2 items-center">
                                     <input
                                         placeholder="Nombre (ej. Pizza)"
-                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400"
+                                        className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:text-white dark:placeholder-slate-500 focus:outline-none focus:border-green-400"
                                         value={prod.name}
                                         onChange={e => handleManualProductChange(idx, 'name', e.target.value)}
                                     />
                                     <input
                                         type="number"
                                         placeholder="Precio"
-                                        className="w-24 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-400"
+                                        className="w-24 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:text-white dark:placeholder-slate-500 focus:outline-none focus:border-green-400"
                                         value={prod.price}
                                         onChange={e => handleManualProductChange(idx, 'price', e.target.value)}
                                     />
@@ -277,7 +277,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                     )}
                                 </div>
                             ))}
-                            <button type="button" onClick={handleAddProduct} className="text-xs font-bold text-green-600 flex items-center gap-1 mt-2 hover:bg-green-50 px-2 py-1 rounded-md transition-colors">
+                            <button type="button" onClick={handleAddProduct} className="text-xs font-bold text-green-600 flex items-center gap-1 mt-2 hover:bg-green-50 dark:hover:bg-green-900/20 px-2 py-1 rounded-md transition-colors">
                                 <Plus size={14} /> Agregar Producto
                             </button>
                         </div>
@@ -285,7 +285,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 </div>
 
                 {/* 2. SECCIÓN REGLAS */}
-                <div className="relative mb-8 group bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div className="relative mb-8 group bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm">
                     <label className="block text-xs font-bold text-blue-500 uppercase tracking-widest mb-3 ml-1">
                         2. Reglas del Negocio / FAQs
                     </label>
@@ -294,17 +294,17 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
 
                     {/* PDF MODE */}
                     {rulesMode === 'pdf' && (
-                        <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 flex flex-col items-center text-center hover:bg-slate-50 transition-colors relative cursor-pointer">
+                        <div className="border-2 border-dashed border-slate-200 dark:border-slate-600 rounded-xl p-6 flex flex-col items-center text-center hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors relative cursor-pointer">
                             <input
                                 type="file"
                                 accept=".pdf"
                                 className="absolute inset-0 opacity-0 cursor-pointer z-10"
                                 onChange={(e) => setFormData({ ...formData, file_rules: e.target.files[0] })}
                             />
-                            <div className="w-10 h-10 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mb-2">
+                            <div className="w-10 h-10 bg-blue-50 dark:bg-blue-900/30 text-blue-500 rounded-full flex items-center justify-center mb-2">
                                 <FileText size={20} />
                             </div>
-                            <p className="font-medium text-slate-700 text-sm">{formData.file_rules ? formData.file_rules.name : "Sube tus Reglas (PDF)"}</p>
+                            <p className="font-medium text-slate-700 dark:text-slate-200 text-sm">{formData.file_rules ? formData.file_rules.name : "Sube tus Reglas (PDF)"}</p>
                             <p className="text-[10px] text-slate-400 mt-1">Manuales de convivencia, políticas, etc.</p>
                         </div>
                     )}
@@ -314,7 +314,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                         <textarea
                             value={formData.rules_text}
                             onChange={(e) => setFormData({ ...formData, rules_text: e.target.value })}
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl text-text-main placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-100 resize-none p-3 min-h-[100px] text-sm"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-text-main dark:text-white placeholder-slate-300 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-100 resize-none p-3 min-h-[100px] text-sm"
                             placeholder="Ej: No fumar, Check-out 11AM..."
                         />
                     )}
@@ -324,10 +324,10 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                         <div className="space-y-2">
                             {manualRules.map((rule, idx) => (
                                 <div key={idx} className="flex gap-2 items-center">
-                                    <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-[10px] font-bold text-blue-600 shrink-0">{idx + 1}</div>
+                                    <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-[10px] font-bold text-blue-600 dark:text-blue-400 shrink-0">{idx + 1}</div>
                                     <input
                                         placeholder="Escribe una regla o pregunta frecuente..."
-                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
+                                        className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:text-white dark:placeholder-slate-500 focus:outline-none focus:border-blue-400"
                                         value={rule}
                                         onChange={e => handleManualRuleChange(idx, e.target.value)}
                                     />
@@ -336,7 +336,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                     )}
                                 </div>
                             ))}
-                            <button type="button" onClick={handleAddRule} className="text-xs font-bold text-blue-600 flex items-center gap-1 mt-2 hover:bg-blue-50 px-2 py-1 rounded-md transition-colors">
+                            <button type="button" onClick={handleAddRule} className="text-xs font-bold text-blue-600 flex items-center gap-1 mt-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 px-2 py-1 rounded-md transition-colors">
                                 <Plus size={14} /> Agregar Regla
                             </button>
                         </div>
@@ -344,13 +344,13 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 </div>
 
                 {/* SCHEDULE CONFIG (NEW UI) */}
-                <div className="relative group mb-6 border border-slate-200 rounded-2xl p-4 bg-white shadow-soft-lift">
+                <div className="relative group mb-6 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 bg-white dark:bg-slate-800 shadow-soft-lift">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-3 flex items-center gap-1">
                         <span className="material-symbols-outlined text-[16px]">schedule</span> Horarios de Atención
                     </label>
                     <div className="space-y-3 h-40 overflow-y-auto pr-1 scrollbar-hide">
                         {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                            <div key={day} className="flex items-center justify-between text-xs border-b border-slate-50 pb-2 last:border-0 last:pb-0">
+                            <div key={day} className="flex items-center justify-between text-xs border-b border-slate-50 dark:border-slate-700/50 pb-2 last:border-0 last:pb-0">
                                 <div className="flex items-center gap-2">
                                     <input
                                         type="checkbox"
@@ -363,7 +363,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                             setFormData({ ...formData, schedule: newSchedule });
                                         }}
                                     />
-                                    <span className="font-medium text-slate-600">
+                                    <span className="font-medium text-slate-600 dark:text-slate-300">
                                         {day === 'Monday' ? 'Lunes' :
                                             day === 'Tuesday' ? 'Martes' :
                                                 day === 'Wednesday' ? 'Miércoles' :
@@ -376,7 +376,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                     <div className="flex items-center gap-1">
                                         <input
                                             type="time"
-                                            className="w-20 h-7 bg-slate-50 border border-slate-200 rounded px-1 text-xs text-slate-700 focus:border-dilo-coral outline-none"
+                                            className="w-20 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded px-1 text-xs text-slate-700 dark:text-slate-200 focus:border-dilo-coral outline-none"
                                             value={formData.schedule?.[day]?.start || '09:00'}
                                             onChange={e => {
                                                 const newSchedule = { ...formData.schedule };
@@ -387,7 +387,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                         <span className="text-slate-300">-</span>
                                         <input
                                             type="time"
-                                            className="w-20 h-7 bg-slate-50 border border-slate-200 rounded px-1 text-xs text-slate-700 focus:border-dilo-coral outline-none"
+                                            className="w-20 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded px-1 text-xs text-slate-700 dark:text-slate-200 focus:border-dilo-coral outline-none"
                                             value={formData.schedule?.[day]?.end || '18:00'}
                                             onChange={e => {
                                                 const newSchedule = { ...formData.schedule };
@@ -410,18 +410,18 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
 
                     {/* Manual Address Input */}
                     <div className="relative flex items-center input-focus-anim rounded-xl mb-4">
-                        <div className="absolute left-3 z-10 w-8 h-8 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center shadow-sm">
+                        <div className="absolute left-3 z-10 w-8 h-8 rounded-full bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 flex items-center justify-center shadow-sm">
                             <span className="material-symbols-outlined text-dilo-coral" style={{ fontSize: '18px' }}>location_on</span>
                         </div>
                         <input
                             value={formData.address}
                             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                            className="w-full pl-14 pr-4 py-3.5 bg-white border border-slate-200 rounded-xl text-text-main placeholder-slate-300 focus:outline-none focus:border-dilo-coral focus:ring-1 focus:ring-dilo-coral/50 transition-all text-sm font-body shadow-sm"
+                            className="w-full pl-14 pr-4 py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl text-text-main dark:text-white placeholder-slate-300 dark:placeholder-slate-500 focus:outline-none focus:border-dilo-coral focus:ring-1 focus:ring-dilo-coral/50 transition-all text-sm font-body shadow-sm"
                             placeholder="Escribe la dirección, ciudad o barrio..."
                             type="text"
                         />
                     </div>
-                    <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-soft-lift">
+                    <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-soft-lift">
                         <MapComponent
                             initialLat={4.6097}
                             initialLng={-74.0817}
@@ -435,8 +435,8 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 </div>
 
                 {/* STATUS BAR */}
-                <div className="w-full bg-white/70 backdrop-blur-sm rounded-xl p-3 flex items-center gap-4 border border-white shadow-crisp mb-6">
-                    <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center relative overflow-hidden shrink-0 border border-slate-100">
+                <div className="w-full bg-white/70 dark:bg-slate-800/70 backdrop-blur-sm rounded-xl p-3 flex items-center gap-4 border border-white dark:border-slate-700 shadow-crisp mb-6">
+                    <div className="w-10 h-10 bg-slate-50 dark:bg-slate-700 rounded-lg flex items-center justify-center relative overflow-hidden shrink-0 border border-slate-100 dark:border-slate-600">
                         <span className="material-symbols-outlined text-dilo-coral animate-pulse" style={{ fontSize: '20px' }}>memory</span>
                     </div>
                     <div className="flex flex-col flex-1">
@@ -448,7 +448,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             {isLoading && <span className="w-1.5 h-1.5 rounded-full bg-dilo-coral animate-ping"></span>}
                         </span>
                     </div>
-                    <div className="text-xs text-slate-400 font-mono bg-slate-50 px-2 py-1 rounded">ID: {Math.floor(Math.random() * 1000).toString().padStart(4, '0')}</div>
+                    <div className="text-xs text-slate-400 font-mono bg-slate-50 dark:bg-slate-700 px-2 py-1 rounded">ID: {Math.floor(Math.random() * 1000).toString().padStart(4, '0')}</div>
                 </div>
 
                 {/* SUBMIT BUTTON */}

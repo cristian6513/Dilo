@@ -556,7 +556,7 @@ function SuperAdminPanel() {
                 let daysRemaining = null;
                 let daysLabel = "";
                 if (biz.plan_tier !== 'FREE' && biz.plan_expires_at) {
-                  const expireDate = new Date(biz.plan_expires_at);
+                  const expireDate = new Date(biz.plan_expires_at.replace(' ', 'T'));
                   const today = new Date();
                   const diffTime = expireDate - today;
                   daysRemaining = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));

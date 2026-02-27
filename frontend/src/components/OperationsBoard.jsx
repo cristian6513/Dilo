@@ -125,20 +125,20 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
             <div className="flex h-full w-max p-4 gap-4">
 
                 {/* Column 1: Pending */}
-                <div className="flex h-full w-[85vw] sm:w-[360px] flex-col rounded-2xl bg-white/50 backdrop-blur-sm border border-slate-200 snap-center shrink-0">
-                    <div className="flex items-center justify-between p-4 border-b border-slate-200">
+                <div className="flex h-full w-[85vw] sm:w-[360px] flex-col rounded-2xl bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border border-slate-200 dark:border-slate-700 snap-center shrink-0">
+                    <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
                         <div className="flex items-center gap-2">
-                            <div className="p-1.5 bg-slate-100 rounded-lg text-slate-600">
+                            <div className="p-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg text-slate-600 dark:text-slate-300">
                                 <CategoryIcon size={18} />
                             </div>
-                            <h3 className="text-slate-900 text-lg font-bold tracking-tight">{config.pendingTitle}</h3>
-                            <span className="flex items-center justify-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 border border-slate-200">{pendingOrders.length}</span>
+                            <h3 className="text-slate-900 dark:text-white text-lg font-bold tracking-tight">{config.pendingTitle}</h3>
+                            <span className="flex items-center justify-center rounded-md bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">{pendingOrders.length}</span>
                         </div>
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar">
                         {pendingOrders.map(order => (
-                            <div key={order.id} className="bg-white shadow-sm border border-slate-200 p-4 rounded-xl relative group transition-transform hover:-translate-y-1 border-l-4 border-l-slate-400">
+                            <div key={order.id} className="bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 p-4 rounded-xl relative group transition-transform hover:-translate-y-1 border-l-4 border-l-slate-400">
                                 <div className="absolute top-4 right-4 text-xs font-mono text-slate-400">#{order.id}</div>
                                 <div className="flex justify-between items-start mb-3">
                                     <div>
@@ -161,18 +161,18 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                 </div>
 
                                 <div className="flex items-center gap-3 mb-4">
-                                    <div className="size-8 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600 border border-slate-200">
+                                    <div className="size-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
                                         {order.customer_name ? order.customer_name.charAt(0) : 'C'}
                                     </div>
                                     <div>
-                                        <p className="text-slate-700 text-sm font-bold">{order.customer_name || 'Cliente'}</p>
+                                        <p className="text-slate-700 dark:text-slate-200 text-sm font-bold">{order.customer_name || 'Cliente'}</p>
                                         {order.customer_phone && <p className="text-xs text-slate-400">{order.customer_phone}</p>}
                                     </div>
                                 </div>
 
                                 <div className="space-y-1 mb-4">
                                     {(order.items_summary || 'Sin detalles').split('\n').filter(Boolean).map((line, idx) => (
-                                        <p key={idx} className="text-sm text-slate-600">• {line}</p>
+                                        <p key={idx} className="text-sm text-slate-600 dark:text-slate-400">• {line}</p>
                                     ))}
                                 </div>
 
@@ -186,14 +186,14 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                 <div className="flex gap-2 mt-2">
                                     <button
                                         onClick={() => onViewDetails && onViewDetails(order)}
-                                        className="h-9 px-3 flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 transition-colors"
+                                        className="h-9 px-3 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-600 transition-colors"
                                         title="Ver Detalles"
                                     >
                                         <Eye size={18} />
                                     </button>
                                     <button
                                         onClick={() => onUpdateStatus(order.id, 'PREPARANDO')}
-                                        className="flex-1 h-9 flex items-center justify-center rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-colors shadow-sm"
+                                        className="flex-1 h-9 flex items-center justify-center rounded-lg bg-slate-900 dark:bg-slate-600 hover:bg-slate-800 dark:hover:bg-slate-500 text-white text-sm font-bold transition-colors shadow-sm"
                                     >
                                         {config.actionBtn}
                                     </button>
@@ -202,7 +202,7 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                         ))}
                         {pendingOrders.length === 0 && (
                             <div className="text-center text-slate-400 py-10 opacity-60 text-sm">
-                                <div className="p-3 bg-slate-100 rounded-full w-fit mx-auto mb-2"><CategoryIcon size={24} className="text-slate-300" /></div>
+                                <div className="p-3 bg-slate-100 dark:bg-slate-700 rounded-full w-fit mx-auto mb-2"><CategoryIcon size={24} className="text-slate-300" /></div>
                                 Sin pendientes
                             </div>
                         )}
@@ -210,21 +210,21 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                 </div>
 
                 {/* Column 2: In Progress */}
-                <div className="flex h-full w-[85vw] sm:w-[360px] flex-col rounded-2xl bg-white/50 backdrop-blur-sm border border-slate-200 snap-center shrink-0">
-                    <div className="flex items-center justify-between p-4 border-b border-slate-200">
+                <div className="flex h-full w-[85vw] sm:w-[360px] flex-col rounded-2xl bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border border-slate-200 dark:border-slate-700 snap-center shrink-0">
+                    <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
                         <div className="flex items-center gap-2">
                             <div className={`size-2 rounded-full shadow-[0_0_8px_${config.doingShadow}] ${config.doingBg.replace('/10', '')} ${config.doingColor.replace('text-', 'bg-')}`}></div>
-                            <h3 className="text-slate-900 text-lg font-bold tracking-tight">{config.doingTitle}</h3>
+                            <h3 className="text-slate-900 dark:text-white text-lg font-bold tracking-tight">{config.doingTitle}</h3>
                             <span className={`flex items-center justify-center rounded-md px-2 py-0.5 text-xs font-bold ${config.doingBg} ${config.doingColor}`}>{inProgressOrders.length}</span>
                         </div>
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar">
                         {inProgressOrders.map(order => (
-                            <div key={order.id} className={`bg-white shadow-sm border border-slate-200 p-4 rounded-xl relative group transition-transform hover:-translate-y-1 border-l-4 ${config.doingBorder}`}>
+                            <div key={order.id} className={`bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 p-4 rounded-xl relative group transition-transform hover:-translate-y-1 border-l-4 ${config.doingBorder}`}>
                                 <div className="flex justify-between items-start mb-3">
                                     <div>
-                                        <p className="text-slate-900 font-bold text-lg">#{order.id}</p>
+                                        <p className="text-slate-900 dark:text-white font-bold text-lg">#{order.id}</p>
                                         <div className="flex items-center gap-1 mt-1">
                                             <span className={`material-symbols-outlined text-[14px] animate-spin ${config.doingColor}`}>progress_activity</span>
                                             <p className={`text-xs font-medium ${config.doingColor}`}>En proceso...</p>
@@ -233,8 +233,8 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                     <p className="text-xs font-mono text-slate-400">{(() => { try { return new Date((order.date || '').replace(' ', 'T')).toLocaleTimeString([], { timeStyle: 'short' }); } catch { return '--:--'; } })()}</p>
                                 </div>
 
-                                <div className="h-px w-full bg-slate-100 my-3"></div>
-                                <div className="space-y-1 mb-4 text-sm text-slate-600">
+                                <div className="h-px w-full bg-slate-100 dark:bg-slate-700 my-3"></div>
+                                <div className="space-y-1 mb-4 text-sm text-slate-600 dark:text-slate-400">
                                     {(order.items_summary || 'Sin detalles').split('\n').filter(Boolean).map((line, idx) => (
                                         <p key={idx}>• {line}</p>
                                     ))}
@@ -243,7 +243,7 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                 <div className="flex gap-2 mt-2">
                                     <button
                                         onClick={() => onViewDetails && onViewDetails(order)}
-                                        className="h-9 px-3 flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 transition-colors"
+                                        className="h-9 px-3 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-600 transition-colors"
                                         title="Ver Detalles"
                                     >
                                         <Eye size={18} />
@@ -264,21 +264,21 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                 </div>
 
                 {/* Column 3: Delivered */}
-                <div className="flex h-full w-[85vw] sm:w-[360px] flex-col rounded-2xl bg-white/50 backdrop-blur-sm border border-slate-200 snap-center shrink-0">
-                    <div className="flex items-center justify-between p-4 border-b border-slate-200">
+                <div className="flex h-full w-[85vw] sm:w-[360px] flex-col rounded-2xl bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm border border-slate-200 dark:border-slate-700 snap-center shrink-0">
+                    <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
                         <div className="flex items-center gap-2">
                             <div className="size-2 rounded-full bg-green-500 shadow-[0_0_8px_#22c55e]"></div>
-                            <h3 className="text-slate-900 text-lg font-bold tracking-tight">{config.doneTitle}</h3>
+                            <h3 className="text-slate-900 dark:text-white text-lg font-bold tracking-tight">{config.doneTitle}</h3>
                             <span className="flex items-center justify-center rounded-md bg-green-50 px-2 py-0.5 text-xs font-bold text-green-600 border border-green-200">{completedOrders.length}</span>
                         </div>
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar">
                         {completedOrders.map(order => (
-                            <div key={order.id} className="bg-white shadow-sm border border-slate-200 p-4 rounded-xl relative group transition-transform hover:-translate-y-1 border-l-4 border-l-green-500 opacity-80 hover:opacity-100">
+                            <div key={order.id} className="bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 p-4 rounded-xl relative group transition-transform hover:-translate-y-1 border-l-4 border-l-green-500 opacity-80 hover:opacity-100">
                                 <div className="flex justify-between items-start mb-2">
                                     <div>
-                                        <p className="text-slate-900 font-bold text-lg decoration-slate-400 line-through">#{order.id}</p>
+                                        <p className="text-slate-900 dark:text-white font-bold text-lg decoration-slate-400 line-through">#{order.id}</p>
                                         <p className="text-green-600 text-xs font-bold mt-1 flex items-center gap-1">
                                             <CheckCircle size={14} />
                                             {(() => { try { return new Date((order.date || new Date().toISOString()).replace(' ', 'T')).toLocaleTimeString([], { timeStyle: 'short' }); } catch { return '--:--'; } })()}
@@ -286,16 +286,16 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                     </div>
                                     <button
                                         onClick={() => onViewDetails && onViewDetails(order)}
-                                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                                         title="Ver Detalles"
                                     >
                                         <Eye size={18} />
                                     </button>
                                 </div>
-                                <div className="p-2 rounded bg-slate-50 border border-slate-100 mt-2">
-                                    <p className="text-xs text-slate-500 flex justify-between">
+                                <div className="p-2 rounded bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 mt-2">
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 flex justify-between">
                                         <span>Total</span>
-                                        <span className="text-slate-900 font-mono font-bold">${order.total_amount?.toLocaleString()}</span>
+                                        <span className="text-slate-900 dark:text-white font-mono font-bold">${order.total_amount?.toLocaleString()}</span>
                                     </p>
                                 </div>
                             </div>

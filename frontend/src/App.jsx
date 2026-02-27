@@ -37,7 +37,8 @@ axios.interceptors.response.use(
       }
 
       // Clear expired token and redirect
-      localStorage.clear();
+      localStorage.removeItem('token');
+      localStorage.removeItem('role');
 
       window.location.href = '/login';
     }

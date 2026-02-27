@@ -19,20 +19,20 @@ export default function PricingSection({ businessId, currentPlan }) {
                     </p>
                 </div>
                 {/* Recargar Saldo */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <h4 className="font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
+                    <h4 className="font-bold text-slate-800 dark:text-white text-sm mb-1 flex items-center gap-2">
                         <Rocket size={16} className="text-orange-500" /> Recargar Mensajes
                     </h4>
-                    <p className="text-xs text-slate-500 mb-4 font-medium">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-medium">
                         Tus recargas extras <span className="text-orange-600 font-bold">JAMÁS vencen</span> y se acumulan mes a mes.
                     </p>
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
-                            <p className="font-bold text-slate-700 text-sm">+2,000 msgs</p>
+                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 dark:bg-slate-700 rounded-xl border border-slate-100 dark:border-slate-600">
+                            <p className="font-bold text-slate-700 dark:text-slate-200 text-sm">+2,000 msgs</p>
                             <Button size="sm" className="bg-orange-500 hover:bg-orange-600 text-white rounded-full px-4 w-full" onClick={() => openWompiCheckout(businessId, 'ADDON_2K', 8000000)}>$80.000 COP</Button>
                         </div>
-                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
-                            <p className="font-bold text-slate-700 text-sm">+5,000 msgs</p>
+                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 dark:bg-slate-700 rounded-xl border border-slate-100 dark:border-slate-600">
+                            <p className="font-bold text-slate-700 dark:text-slate-200 text-sm">+5,000 msgs</p>
                             <Button size="sm" className="bg-purple-500 hover:bg-purple-600 text-white rounded-full px-4 w-full" onClick={() => openWompiCheckout(businessId, 'ADDON_5K', 14000000)}>$140.000 COP</Button>
                         </div>
                     </div>
@@ -52,15 +52,15 @@ export default function PricingSection({ businessId, currentPlan }) {
                         2,000 mensajes/mes · IA avanzada activa.
                     </p>
                 </div>
-                <div className="rounded-2xl border border-purple-200 bg-purple-50 p-5">
+                <div className="rounded-2xl border border-purple-200 dark:border-purple-800/40 bg-purple-50 dark:bg-purple-900/20 p-5">
                     <div className="flex items-center justify-between">
                         <div>
-                            <p className="font-bold text-purple-900 text-sm flex items-center gap-2"><Crown size={16} /> Upgrade a Enterprise</p>
-                            <p className="text-xs text-purple-600 mt-1">5,000 mensajes/mes · Soporte VIP</p>
+                            <p className="font-bold text-purple-900 dark:text-purple-200 text-sm flex items-center gap-2"><Crown size={16} /> Upgrade a Enterprise</p>
+                            <p className="text-xs text-purple-600 dark:text-purple-400 mt-1">5,000 mensajes/mes · Soporte VIP</p>
                             <div className="flex items-center gap-2 mt-2">
-                                <span className="text-xl font-bold text-purple-700">$200.000</span>
+                                <span className="text-xl font-bold text-purple-700 dark:text-purple-300">$200.000</span>
                                 <span className="text-xs text-slate-400 line-through">$280.000</span>
-                                <span className="text-[9px] font-bold bg-purple-200 text-purple-700 px-1.5 py-0.5 rounded-full">OFERTA LANZAMIENTO</span>
+                                <span className="text-[9px] font-bold bg-purple-200 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded-full">OFERTA LANZAMIENTO</span>
                             </div>
                         </div>
                         <Button
@@ -73,20 +73,20 @@ export default function PricingSection({ businessId, currentPlan }) {
                     </div>
                 </div>
                 {/* Recargar Saldo */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <h4 className="font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
+                    <h4 className="font-bold text-slate-800 dark:text-white text-sm mb-1 flex items-center gap-2">
                         <Rocket size={16} className="text-orange-500" /> Recargar Mensajes
                     </h4>
-                    <p className="text-xs text-slate-500 mb-4 font-medium">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-medium">
                         Tus recargas extras <span className="text-orange-600 font-bold">JAMÁS vencen</span> y se acumulan mes a mes.
                     </p>
                     <div className="grid grid-cols-2 gap-3">
-                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
-                            <p className="font-bold text-slate-700 text-sm">+2,000 msgs</p>
+                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 dark:bg-slate-700 rounded-xl border border-slate-100 dark:border-slate-600">
+                            <p className="font-bold text-slate-700 dark:text-slate-200 text-sm">+2,000 msgs</p>
                             <Button size="sm" className="bg-orange-500 hover:bg-orange-600 text-white rounded-full px-4 w-full" onClick={() => openWompiCheckout(businessId, 'ADDON_2K', 8000000)}>$80.000 COP</Button>
                         </div>
-                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
-                            <p className="font-bold text-slate-700 text-sm">+5,000 msgs</p>
+                        <div className="flex flex-col items-center gap-2 p-3 bg-slate-50 dark:bg-slate-700 rounded-xl border border-slate-100 dark:border-slate-600">
+                            <p className="font-bold text-slate-700 dark:text-slate-200 text-sm">+5,000 msgs</p>
                             <Button size="sm" className="bg-purple-500 hover:bg-purple-600 text-white rounded-full px-4 w-full" onClick={() => openWompiCheckout(businessId, 'ADDON_5K', 14000000)}>$140.000 COP</Button>
                         </div>
                     </div>
@@ -133,10 +133,10 @@ export default function PricingSection({ businessId, currentPlan }) {
                             <ul className="space-y-4 mb-8 flex-1">
                                 {[
                                     '1 Negocio',
-                                    'Menú o Catálogo Digital Básico',
+                                    'Hasta 15 Productos en Catálogo',
                                     '100 Conversaciones IA al mes',
                                     'Acceso al Panel de Control Reclutador',
-                                    'Enlace Inteligente para Compartir',
+                                    'Chatbot con Marca de Agua Dilo',
                                     'Soporte por Email',
                                 ].map((item, i) => (
                                     <li key={i} className="flex items-center gap-3 text-sm text-slate-400 group-hover:text-slate-300 transition-colors">
@@ -189,8 +189,9 @@ export default function PricingSection({ businessId, currentPlan }) {
                                     { text: 'URLs Únicas para tu Negocio', bold: false },
                                     { text: 'Chatbot Embebido para tu Web', bold: false },
                                     { text: 'Tablero Operativo (Órdenes/Citas)', bold: false },
-                                    { text: 'Mapas de Ubicación Inteligente para Domicilios', bold: false },
-                                    { text: 'Sin Marca de Agua de DILO', bold: false },
+                                    { text: 'Imágenes en Catálogo de Productos', bold: false },
+                                    { text: 'Catálogo de Productos Ilimitado', bold: false },
+                                    { text: 'Marca Propia (Sin Logo ni Colores de DILO)', bold: false },
                                 ].map((item, i) => (
                                     <li key={i} className="flex items-center gap-3 text-sm text-slate-200">
                                         <div className="w-5 h-5 rounded-full bg-orange-500/20 flex items-center justify-center shrink-0">
@@ -230,9 +231,9 @@ export default function PricingSection({ businessId, currentPlan }) {
                                 {[
                                     { text: 'Todo lo del plan PRO, más:', bold: true },
                                     { text: '5,000 Conversaciones IA por mes', bold: true },
-                                    { text: 'Múltiples Categorías de Productos', bold: false },
+                                    { text: 'Catálogo de Productos Ilimitado', bold: false },
+                                    { text: 'Marca Propia (Sin Logo ni Colores de DILO)', bold: false },
                                     { text: 'Reglas de Negocio Ilimitadas para la IA', bold: false },
-                                    { text: 'Analytics Gráficos del Negocio', bold: false },
                                     { text: 'Soporte Prioritario', bold: false },
                                 ].map((item, i) => (
                                     <li key={i} className="flex items-center gap-3 text-sm text-slate-400 group-hover:text-slate-300 transition-colors">

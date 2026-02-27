@@ -10,13 +10,13 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
 
     const isBooking = order.order_type === 'BOOKING';
     const statusColors = {
-        'PENDIENTE': 'bg-slate-100 text-slate-600',
-        'CONFIRMADO': 'bg-blue-100 text-blue-700',
-        'PREPARANDO': 'bg-orange-100 text-orange-700',
-        'COCINANDO': 'bg-orange-100 text-orange-700',
-        'ENTREGADO': 'bg-green-100 text-green-700',
-        'COMPLETADO': 'bg-green-100 text-green-700',
-        'CANCELADO': 'bg-red-100 text-red-700',
+        'PENDIENTE': 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400',
+        'CONFIRMADO': 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400',
+        'PREPARANDO': 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-400',
+        'COCINANDO': 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-400',
+        'ENTREGADO': 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400',
+        'COMPLETADO': 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400',
+        'CANCELADO': 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400',
     };
 
     const currentStatusColor = statusColors[order.status] || 'bg-slate-100 text-slate-600';

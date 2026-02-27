@@ -233,7 +233,7 @@ export default function EmbedChat() {
                         {products.length > 0 ? (
                             <ProductGrid
                                 products={products}
-                                brandColor={brandColor}
+                                brandColor={planTier === 'FREE' ? '#F97316' : brandColor}
                                 darkMode={embedDarkMode}
                                 apiUrl={import.meta.env.VITE_API_URL}
                                 onOrder={(orderText) => {

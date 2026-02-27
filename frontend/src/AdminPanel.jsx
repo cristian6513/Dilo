@@ -68,6 +68,8 @@ export default function AdminPanel() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [productImageFile, setProductImageFile] = useState(null);
   const [productImagePreview, setProductImagePreview] = useState(null);
+  const [logoFile, setLogoFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState(null);
   const [productToDelete, setProductToDelete] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [orderToDelete, setOrderToDelete] = useState(null);
@@ -584,6 +586,8 @@ export default function AdminPanel() {
         currency_code: biz.currency_code || 'COP',
         currency_symbol: biz.currency_symbol || '$'
       });
+      setLogoFile(null);
+      setLogoPreview(null);
       setIsEditBusinessOpen(true);
     } else {
       iziToast.error({ title: 'Error', message: 'No se encontró el negocio seleccionado', position: 'topRight' });
@@ -606,8 +610,23 @@ export default function AdminPanel() {
     }
 
     try {
-      const res = await axios.put(`${import.meta.env.VITE_API_URL}/api/businesses/${selectedBizId}`, editBizData);
-      setBusinesses(prev => prev.map(b => b.id === selectedBizId ? { ...b, ...editBizData } : b));
+      let finalLogoUrl = editBizData.logo_url;
+      if (logoFile) {
+        const formData = new FormData();
+        formData.append('logo', logoFile);
+        const imgRes = await axios.post(
+          `${import.meta.env.VITE_API_URL}/api/businesses/${selectedBizId}/logo`,
+          formData,
+          { headers: { 'Content-Type': 'multipart/form-data' } }
+        );
+        finalLogoUrl = imgRes.data.logo_url;
+        setLogoFile(null);
+        setLogoPreview(null);
+      }
+      const payload = { ...editBizData, logo_url: finalLogoUrl };
+      await axios.put(`${import.meta.env.VITE_API_URL}/api/businesses/${selectedBizId}`, payload);
+      setBusinesses(prev => prev.map(b => b.id === selectedBizId ? { ...b, ...payload } : b));
+      setEditBizData(prev => ({ ...prev, logo_url: finalLogoUrl }));
       setIsEditBusinessOpen(false);
       iziToast.success({ title: 'Actualizado', message: 'Información del negocio actualizada.', position: 'topRight' });
     } catch (err) {
@@ -826,7 +845,7 @@ export default function AdminPanel() {
           const originalExtraForUI = extraMessages + Math.max(0, used - limit);
           const totalLimit = limit + originalExtraForUI;
           const usagePercent = Math.min((used / totalLimit) * 100, 100);
-          const expiresAt = biz.plan_expires_at ? new Date(biz.plan_expires_at) : null;
+          const expiresAt = biz.plan_expires_at ? new Date(biz.plan_expires_at.replace(' ', 'T')) : null;
           const daysLeft = expiresAt ? Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24)) : null;
 
           return (
@@ -1479,22 +1498,22 @@ export default function AdminPanel() {
 
               {/* Reviews Feed */}
               <div className="space-y-4">
-                <h3 className="font-bold text-lg text-slate-700">Historial Reciente</h3>
+                <h3 className="font-bold text-lg text-slate-700 dark:text-slate-200">Historial Reciente</h3>
                 {reviews.length === 0 ? (
-                  <div className="text-center py-10 text-slate-400 bg-white rounded-xl border border-slate-100">
+                  <div className="text-center py-10 text-slate-400 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700">
                     <span className="material-symbols-outlined text-4xl mb-2">reviews</span>
                     <p>Aún no tienes reseñas.</p>
                   </div>
                 ) : (
                   reviews.map(r => (
-                    <div key={r.id} className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm flex flex-col gap-3">
+                    <div key={r.id} className="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-100 dark:border-slate-700 shadow-sm flex flex-col gap-3">
                       <div className="flex justify-between items-start">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold uppercase">
+                          <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300 font-bold uppercase">
                             {r.user.charAt(0)}
                           </div>
                           <div>
-                            <h4 className="font-bold text-slate-800">{r.user}</h4>
+                            <h4 className="font-bold text-slate-800 dark:text-white">{r.user}</h4>
                             <p className="text-xs text-slate-400">{r.date}</p>
                           </div>
                         </div>
@@ -1505,9 +1524,9 @@ export default function AdminPanel() {
                         </div>
                       </div>
                       {r.comment && (
-                        <p className="text-slate-600 italic">"{r.comment}"</p>
+                        <p className="text-slate-600 dark:text-slate-400 italic">"{r.comment}"</p>
                       )}
-                      <div className="text-xs text-slate-400 bg-slate-50 p-2 rounded">
+                      <div className="text-xs text-slate-400 bg-slate-50 dark:bg-slate-700/50 p-2 rounded">
                         🛍️ Orden: {r.order_items}
                       </div>
                     </div>
@@ -1565,7 +1584,7 @@ export default function AdminPanel() {
                         title="Haz clic para editar el nombre o categoría"
                       >
                         {businesses.find(b => b.id == selectedBizId)?.name || "Tu Negocio"}
-                        <div className="bg-slate-100 p-2 rounded-full group-hover:bg-blue-50 transition-colors">
+                        <div className="bg-slate-100 dark:bg-slate-700 p-2 rounded-full group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 transition-colors">
                           <Settings size={20} className="text-slate-400 group-hover:text-blue-600" />
                         </div>
                       </h2>
@@ -1586,9 +1605,9 @@ export default function AdminPanel() {
                             <th className="px-4 py-3 text-right w-[150px]">Acciones</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                           {products.map(product => (
-                            <tr key={product.id} className="hover:bg-slate-50/50 group product-row-premium">
+                            <tr key={product.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 group product-row-premium">
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
                                   {product.image_url ? (
@@ -1678,24 +1697,24 @@ export default function AdminPanel() {
 
             return (
               <div className="max-w-6xl mx-auto space-y-6">
-                <header className="pb-4 border-b border-slate-200">
-                  <h2 className="text-3xl font-bold text-slate-800 tracking-tight">Agenda de Citas</h2>
-                  <p className="text-slate-500">Visualiza las reservas confirmadas de tus servicios.</p>
+                <header className="pb-4 border-b border-slate-200 dark:border-slate-700">
+                  <h2 className="text-3xl font-bold text-slate-800 dark:text-white tracking-tight">Agenda de Citas</h2>
+                  <p className="text-slate-500 dark:text-slate-400">Visualiza las reservas confirmadas de tus servicios.</p>
                 </header>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   {/* Calendar Grid */}
-                  <div className="lg:col-span-2 bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
+                  <div className="lg:col-span-2 bg-white dark:bg-slate-800 rounded-xl shadow border border-slate-200 dark:border-slate-700 overflow-hidden">
                     {/* Month Navigation */}
-                    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
+                    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
                       <button
                         onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
-                        className="p-2 hover:bg-slate-200 rounded-lg transition-colors"
+                        className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
                       >
-                        <ChevronLeft size={20} className="text-slate-600" />
+                        <ChevronLeft size={20} className="text-slate-600 dark:text-slate-400" />
                       </button>
                       <div className="text-center">
-                        <h3 className="text-lg font-bold text-slate-800">{monthNames[month]} {year}</h3>
+                        <h3 className="text-lg font-bold text-slate-800 dark:text-white">{monthNames[month]} {year}</h3>
                         <p className="text-xs text-slate-400">{bookings.filter(b => {
                           try {
                             const d = new Date((b.booking_date || (b.date || '').replace(' ', 'T')));
@@ -1705,14 +1724,14 @@ export default function AdminPanel() {
                       </div>
                       <button
                         onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
-                        className="p-2 hover:bg-slate-200 rounded-lg transition-colors"
+                        className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
                       >
-                        <ChevronRight size={20} className="text-slate-600" />
+                        <ChevronRight size={20} className="text-slate-600 dark:text-slate-400" />
                       </button>
                     </div>
 
                     {/* Day Names Header */}
-                    <div className="grid grid-cols-7 border-b border-slate-100">
+                    <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-700">
                       {dayNames.map(d => (
                         <div key={d} className="text-center py-2 text-xs font-bold text-slate-400 uppercase">{d}</div>
                       ))}
@@ -1722,7 +1741,7 @@ export default function AdminPanel() {
                     <div className="grid grid-cols-7">
                       {/* Empty cells for offset */}
                       {Array.from({ length: firstDay }).map((_, i) => (
-                        <div key={`empty-${i}`} className="h-20 md:h-24 border-b border-r border-slate-50 bg-slate-25"></div>
+                        <div key={`empty-${i}`} className="h-20 md:h-24 border-b border-r border-slate-50 dark:border-slate-700/50 bg-slate-50/30 dark:bg-slate-900/20"></div>
                       ))}
 
                       {Array.from({ length: daysInMonth }).map((_, i) => {
@@ -1736,14 +1755,14 @@ export default function AdminPanel() {
                             key={day}
                             onClick={() => setSelectedCalendarDay(isSelected ? null : day)}
                             className={cn(
-                              "h-20 md:h-24 border-b border-r border-slate-100 p-1.5 text-left flex flex-col transition-all relative group",
-                              isSelected ? "bg-orange-50 ring-2 ring-orange-400 ring-inset z-10" : "hover:bg-slate-50",
-                              isToday(day) && !isSelected && "bg-blue-50/50"
+                              "h-20 md:h-24 border-b border-r border-slate-100 dark:border-slate-700 p-1.5 text-left flex flex-col transition-all relative group",
+                              isSelected ? "bg-orange-50 dark:bg-orange-900/30 ring-2 ring-orange-400 ring-inset z-10" : "hover:bg-slate-50 dark:hover:bg-slate-700/50",
+                              isToday(day) && !isSelected && "bg-blue-50/50 dark:bg-blue-900/20"
                             )}
                           >
                             <span className={cn(
                               "text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full",
-                              isToday(day) ? "bg-blue-600 text-white" : "text-slate-600",
+                              isToday(day) ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-400",
                               isSelected && !isToday(day) && "text-orange-700"
                             )}>
                               {day}
@@ -1780,8 +1799,8 @@ export default function AdminPanel() {
                   </div>
 
                   {/* Detail Panel */}
-                  <div className="bg-white rounded-xl shadow border border-slate-200 p-5 flex flex-col">
-                    <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                  <div className="bg-white dark:bg-slate-800 rounded-xl shadow border border-slate-200 dark:border-slate-700 p-5 flex flex-col">
+                    <h3 className="font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
                       <Clock size={18} className="text-orange-500" />
                       {selectedCalendarDay
                         ? `${selectedCalendarDay} de ${monthNames[month]}`
@@ -1803,10 +1822,10 @@ export default function AdminPanel() {
                     ) : (
                       <div className="space-y-3 overflow-y-auto flex-1">
                         {selectedDayBookings.map(booking => (
-                          <div key={booking.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-2">
+                          <div key={booking.id} className="p-3 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-100 dark:border-slate-700 space-y-2">
                             <div className="flex items-start justify-between">
                               <div>
-                                <p className="font-bold text-slate-800 text-sm">{booking.user_name || 'Cliente'}</p>
+                                <p className="font-bold text-slate-800 dark:text-white text-sm">{booking.user_name || 'Cliente'}</p>
                                 <p className="text-xs text-slate-400">
                                   {(() => { try { return new Date((booking.booking_date || (booking.date || '').replace(' ', 'T'))).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }); } catch { return '--:--'; } })()}
                                 </p>
@@ -1814,7 +1833,7 @@ export default function AdminPanel() {
                               <div className="flex items-center gap-2">
                                 <button
                                   onClick={() => setSelectedOrder(booking)}
-                                  className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
                                   title="Ver Detalles"
                                 >
                                   <Eye size={16} />
@@ -1833,14 +1852,14 @@ export default function AdminPanel() {
                     )}
 
                     {/* Quick Stats */}
-                    <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-3">
-                      <div className="text-center p-2 bg-blue-50 rounded-lg">
-                        <p className="text-lg font-bold text-blue-700">{bookings.filter(b => { try { const d = new Date((b.date || '').replace(' ', 'T')); return d.getFullYear() === year && d.getMonth() === month; } catch { return false; } }).length}</p>
-                        <p className="text-[10px] text-blue-500 font-medium">Este Mes</p>
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 grid grid-cols-2 gap-3">
+                      <div className="text-center p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                        <p className="text-lg font-bold text-blue-700 dark:text-blue-400">{bookings.filter(b => { try { const d = new Date((b.date || '').replace(' ', 'T')); return d.getFullYear() === year && d.getMonth() === month; } catch { return false; } }).length}</p>
+                        <p className="text-[10px] text-blue-500 dark:text-blue-400 font-medium">Este Mes</p>
                       </div>
-                      <div className="text-center p-2 bg-green-50 rounded-lg">
-                        <p className="text-lg font-bold text-green-700">{bookings.filter(b => b.status === 'CONFIRMADO').length}</p>
-                        <p className="text-[10px] text-green-500 font-medium">Confirmadas</p>
+                      <div className="text-center p-2 bg-green-50 dark:bg-green-900/30 rounded-lg">
+                        <p className="text-lg font-bold text-green-700 dark:text-green-400">{bookings.filter(b => b.status === 'CONFIRMADO').length}</p>
+                        <p className="text-[10px] text-green-500 dark:text-green-400 font-medium">Confirmadas</p>
                       </div>
                     </div>
                   </div>
@@ -1861,16 +1880,16 @@ export default function AdminPanel() {
 
               <div className="grid md:grid-cols-2 gap-6">
                 {/* DIRECT LINK */}
-                <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <Card className="border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow">
                   <CardHeader>
-                    <CardTitle className="text-lg text-slate-800 flex items-center gap-2">
+                    <CardTitle className="text-lg text-slate-800 dark:text-white flex items-center gap-2">
                       <span className="material-symbols-outlined text-green-600">link</span> Link Directo
                     </CardTitle>
                     <CardDescription>Tu página pública alojada en Dilo.</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="flex gap-2">
-                      <Input readOnly value={getDirectLink()} className="bg-slate-50 text-slate-600 font-mono text-xs" />
+                      <Input readOnly value={getDirectLink()} className="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 font-mono text-xs" />
                       <Button variant="outline" onClick={() => { navigator.clipboard.writeText(getDirectLink()); iziToast.success({ title: 'Copiado', message: 'Link copiado' }); }}>
                         <Copy size={16} />
                       </Button>
@@ -1882,15 +1901,15 @@ export default function AdminPanel() {
                 </Card>
 
                 {/* QR CODE */}
-                <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <Card className="border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow">
                   <CardHeader>
-                    <CardTitle className="text-lg text-slate-800 flex items-center gap-2">
+                    <CardTitle className="text-lg text-slate-800 dark:text-white flex items-center gap-2">
                       <span className="material-symbols-outlined text-purple-600">qr_code_2</span> Código QR
                     </CardTitle>
                     <CardDescription>Para mesas, mostrador o volantes.</CardDescription>
                   </CardHeader>
                   <CardContent className="flex flex-col items-center">
-                    <div className="qr-print-area bg-white p-4 rounded-xl border border-slate-100 shadow-sm mb-4">
+                    <div className="qr-print-area bg-white dark:bg-slate-700 p-4 rounded-xl border border-slate-100 dark:border-slate-600 shadow-sm mb-4">
                       {selectedBizId && (
                         <QRCode
                           value={getDirectLink()}
@@ -1997,12 +2016,12 @@ export default function AdminPanel() {
         {
           activeTab === 'notifications' && (
             <div className="max-w-4xl mx-auto space-y-6">
-              <header className="pb-4 border-b border-slate-200 flex justify-between items-center">
+              <header className="pb-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
                 <div>
-                  <h2 className="text-3xl font-bold text-slate-800 tracking-tight flex items-center gap-3">
+                  <h2 className="text-3xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-3">
                     <Bell size={28} className="text-blue-500" /> Notificaciones
                   </h2>
-                  <p className="text-slate-500 mt-1">Anuncios y novedades de Dilo</p>
+                  <p className="text-slate-500 dark:text-slate-400 mt-1">Anuncios y novedades de Dilo</p>
                 </div>
 
                 {dismissedBroadcasts.length > 0 && (
@@ -2014,7 +2033,7 @@ export default function AdminPanel() {
                       localStorage.removeItem('dilo_dismissed_broadcasts');
                       iziToast.info({ title: 'Historial', message: 'Notificaciones restauradas' });
                     }}
-                    className="text-slate-500 hover:text-slate-800"
+                    className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
                   >
                     <Eye size={16} className="mr-2" /> Ver historial oculto
                   </Button>
@@ -2023,25 +2042,25 @@ export default function AdminPanel() {
 
               {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length === 0 ? (
                 <div className="text-center py-16">
-                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-100 mb-4">
+                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 mb-4">
                     <Bell size={28} className="text-slate-400" />
                   </div>
-                  <h3 className="text-lg font-semibold text-slate-600">Sin notificaciones</h3>
+                  <h3 className="text-lg font-semibold text-slate-600 dark:text-slate-300">Sin notificaciones</h3>
                   <p className="text-sm text-slate-400 mt-1">Cuando haya anuncios nuevos aparecerán aquí</p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).map(bc => (
-                    <Card key={bc.id} className="border-blue-100 bg-gradient-to-r from-blue-50/80 to-white shadow-sm hover:shadow-md transition-shadow overflow-hidden">
+                    <Card key={bc.id} className="border-blue-100 dark:border-blue-900/30 bg-gradient-to-r from-blue-50/80 to-white dark:from-blue-900/20 dark:to-slate-800 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
                       <CardContent className="p-5">
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex items-start gap-4 flex-1 min-w-0">
-                            <div className="shrink-0 w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center mt-0.5">
+                            <div className="shrink-0 w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center mt-0.5">
                               <span className="text-lg">📢</span>
                             </div>
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-bold text-slate-800 text-base">{bc.title}</h3>
-                              <p className="text-slate-600 text-sm mt-1 leading-relaxed">{bc.message}</p>
+                              <h3 className="font-bold text-slate-800 dark:text-white text-base">{bc.title}</h3>
+                              <p className="text-slate-600 dark:text-slate-400 text-sm mt-1 leading-relaxed">{bc.message}</p>
                               <div className="flex items-center gap-3 mt-3">
                                 {bc.action_url && (
                                   <a href={bc.action_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline">
@@ -2058,7 +2077,7 @@ export default function AdminPanel() {
                           </div>
                           <button
                             onClick={() => setDismissedBroadcasts(prev => [...prev, bc.id])}
-                            className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                            className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                             title="Descartar"
                           >
                             <X size={16} />
@@ -2583,6 +2602,21 @@ export default function AdminPanel() {
                     </div>
                   </div>
 
+                  {/* Lock notice for FREE plan */}
+                  {(() => {
+                    const _biz = businesses.find(b => b.id == selectedBizId);
+                    const _tier = _biz?.plan_tier || 'FREE';
+                    const _exp = _biz?.plan_expires_at;
+                    const _active = !_exp || new Date(_exp.replace(' ', 'T')) > new Date();
+                    const _locked = _tier === 'FREE' || !_active;
+                    return _locked ? (
+                      <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 rounded-lg p-4 text-center">
+                        <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">🔒 Requiere plan PRO o ENTERPRISE</p>
+                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Los cambios de logo y color no se guardarán en el plan gratuito. Actualiza para activar tu marca propia.</p>
+                      </div>
+                    ) : null;
+                  })()}
+
                   {/* Color Picker */}
                   <div className="space-y-3">
                     <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Color Principal</label>
@@ -2630,15 +2664,57 @@ export default function AdminPanel() {
                     </div>
                   </div>
 
-                  {/* Logo URL */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">URL del Logo</label>
-                    <Input
-                      value={editBizData.logo_url || ''}
-                      onChange={(e) => setEditBizData({ ...editBizData, logo_url: e.target.value })}
-                      placeholder="https://tu-dominio.com/logo.png"
-                    />
-                    <p className="text-xs text-slate-400">Se mostrará en el header del chat (recomendado: cuadrado, mín. 64x64px)</p>
+                  {/* Logo Upload */}
+                  <div className="space-y-3">
+                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Logo del negocio</label>
+
+                    {/* File Upload Zone */}
+                    <div className="flex items-center gap-4">
+                      <label className="cursor-pointer group relative">
+                        <div className="w-20 h-20 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden hover:border-primary transition-colors">
+                          {logoPreview || editBizData.logo_url ? (
+                            <img
+                              src={logoPreview || editBizData.logo_url}
+                              alt="Logo"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Camera size={24} className="text-slate-400 group-hover:text-primary transition-colors" />
+                          )}
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              setLogoFile(file);
+                              setLogoPreview(URL.createObjectURL(file));
+                            }
+                          }}
+                        />
+                      </label>
+                      <div className="text-xs text-slate-400 space-y-1">
+                        <p>Haz clic para subir</p>
+                        <p>PNG, JPG o WebP · máx. 2MB</p>
+                        <p>Recomendado: cuadrado 256×256px</p>
+                      </div>
+                    </div>
+
+                    {/* URL alternative */}
+                    <div className="space-y-1">
+                      <p className="text-xs text-slate-400">O usa una URL externa:</p>
+                      <Input
+                        value={editBizData.logo_url || ''}
+                        onChange={(e) => {
+                          setEditBizData({ ...editBizData, logo_url: e.target.value });
+                          setLogoPreview(null);
+                          setLogoFile(null);
+                        }}
+                        placeholder="https://tu-dominio.com/logo.png"
+                      />
+                    </div>
                   </div>
 
                   {/* Live Preview */}
@@ -2756,7 +2832,7 @@ export default function AdminPanel() {
             <div className="flex gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Icono</label>
-                <div className="w-16 h-16 rounded-xl bg-slate-100 border-2 border-slate-200 flex items-center justify-center text-3xl">
+                <div className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center text-3xl">
                   {editingProduct?.icon || '📦'}
                 </div>
               </div>
@@ -2771,15 +2847,15 @@ export default function AdminPanel() {
             </div>
             <div className="space-y-2">
               <label className="text-xs font-semibold text-slate-500 uppercase">Elige un emoji</label>
-              <div className="grid grid-cols-10 gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-100 max-h-28 overflow-y-auto">
+              <div className="grid grid-cols-10 gap-1.5 p-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 max-h-28 overflow-y-auto">
                 {EMOJI_PRESETS.map(emoji => (
                   <button
                     key={emoji}
                     type="button"
                     onClick={() => setEditingProduct({ ...editingProduct, icon: emoji })}
                     className={cn(
-                      "text-xl w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white hover:shadow-sm hover:scale-110 transition-all",
-                      (editingProduct?.icon || '📦') === emoji ? "bg-white shadow-sm ring-2 ring-blue-400 scale-110" : ""
+                      "text-xl w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm hover:scale-110 transition-all",
+                      (editingProduct?.icon || '📦') === emoji ? "bg-white dark:bg-slate-700 shadow-sm ring-2 ring-blue-400 scale-110" : ""
                     )}
                   >
                     {emoji}
@@ -2873,14 +2949,14 @@ export default function AdminPanel() {
         title="Importar Menú con IA"
         description={
           <div className="space-y-4 py-4">
-            <div className="flex gap-2 p-1 bg-slate-100 rounded-lg">
+            <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
               <button
                 onClick={() => setMagicImportType('text')}
-                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'text' ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700")}
+                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'text' ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
               >Texto / Pegar</button>
               <button
                 onClick={() => setMagicImportType('pdf')}
-                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'pdf' ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700")}
+                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'pdf' ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
               >Subir PDF</button>
             </div>
 
@@ -2888,24 +2964,24 @@ export default function AdminPanel() {
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase text-slate-400">Pega tu menú aquí</label>
                 <textarea
-                  className="w-full h-32 p-3 text-sm border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none resize-none"
+                  className="w-full h-32 p-3 text-sm border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none resize-none bg-white dark:bg-slate-800 dark:border-slate-600 dark:text-white dark:placeholder:text-slate-500"
                   placeholder="Ej: Hamburguesa $15.000, Perro Caliente $12.000..."
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                 />
               </div>
             ) : (
-              <div className="border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center text-center hover:bg-slate-50 transition-colors relative">
+              <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-8 flex flex-col items-center text-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors relative">
                 <input
                   type="file"
                   accept=".pdf"
                   onChange={(e) => setImportFile(e.target.files[0])}
                   className="absolute inset-0 opacity-0 cursor-pointer"
                 />
-                <div className="w-12 h-12 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mb-3">
+                <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 dark:text-indigo-400 rounded-full flex items-center justify-center mb-3">
                   <Bot size={24} />
                 </div>
-                <p className="font-medium text-slate-700">{importFile ? importFile.name : "Sube tu Menú en PDF"}</p>
+                <p className="font-medium text-slate-700 dark:text-slate-200">{importFile ? importFile.name : "Sube tu Menú en PDF"}</p>
                 <p className="text-xs text-slate-400 mt-1">La IA extraerá productos y precios.</p>
               </div>
             )}
@@ -2940,7 +3016,7 @@ export default function AdminPanel() {
                 value={supportSubject}
                 onChange={(e) => setSupportSubject(e.target.value)}
                 placeholder="Ej. Error al cargar productos"
-                className="bg-gray-800 border-gray-700 text-white"
+                className="bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
               />
             </div>
             <div>
@@ -2950,7 +3026,7 @@ export default function AdminPanel() {
                 onChange={(e) => setSupportMessage(e.target.value)}
                 placeholder="Describe el problema con detalle..."
                 rows={4}
-                className="w-full rounded-lg px-3 py-2 bg-gray-800 border border-gray-700 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                className="w-full rounded-lg px-3 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
               />
             </div>
           </div>

@@ -503,7 +503,7 @@ function Dashboard() {
                 currentReviews.map(r => (
                   <div key={r.id} className="bg-slate-50 p-3 rounded-xl border border-slate-100/50">
                     <div className="flex justify-between items-start mb-1">
-                      <span className="font-bold text-slate-700 text-sm">{r.user}</span>
+                      <span className="font-bold text-slate-700 dark:text-slate-200 text-sm">{r.user}</span>
                       <div className="flex text-yellow-500 text-xs">
                         {[1, 2, 3, 4, 5].map(s => <span key={s}>{s <= r.rating ? '★' : '☆'}</span>)}
                       </div>
@@ -511,7 +511,7 @@ function Dashboard() {
                     <p className="text-xs text-slate-500 italic mb-2">"{r.comment || 'Sin comentario'}"</p>
                     <div className="text-[10px] text-slate-400 flex justify-between">
                       <span>{r.date}</span>
-                      <span className="bg-white px-1.5 py-0.5 rounded border border-slate-100">{r.order_items}</span>
+                      <span className="bg-white dark:bg-slate-700 px-1.5 py-0.5 rounded border border-slate-100 dark:border-slate-600">{r.order_items}</span>
                     </div>
                   </div>
                 ))
@@ -646,14 +646,14 @@ function Dashboard() {
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 relative pb-24 font-display">
-        <header className="bg-white sticky top-0 z-40 px-6 py-4 shadow-sm flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-slate-800">Mis Pedidos</h1>
-          <div className="flex bg-slate-100 p-1 rounded-lg">
-            <button onClick={() => setActiveTab('active')} className={cn("px-4 py-1.5 rounded-md text-sm font-semibold transition-all", activeTab === 'active' ? "bg-white shadow text-primary" : "text-slate-500")}>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 relative pb-24 font-display">
+        <header className="bg-white dark:bg-slate-900 sticky top-0 z-40 px-6 py-4 shadow-sm dark:border-b dark:border-slate-800 flex items-center justify-between">
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Mis Pedidos</h1>
+          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+            <button onClick={() => setActiveTab('active')} className={cn("px-4 py-1.5 rounded-md text-sm font-semibold transition-all", activeTab === 'active' ? "bg-white dark:bg-slate-700 shadow text-primary" : "text-slate-500 dark:text-slate-400")}>
               En Curso
             </button>
-            <button onClick={() => setActiveTab('history')} className={cn("px-4 py-1.5 rounded-md text-sm font-semibold transition-all", activeTab === 'history' ? "bg-white shadow text-primary" : "text-slate-500")}>
+            <button onClick={() => setActiveTab('history')} className={cn("px-4 py-1.5 rounded-md text-sm font-semibold transition-all", activeTab === 'history' ? "bg-white dark:bg-slate-700 shadow text-primary" : "text-slate-500 dark:text-slate-400")}>
               Historial
             </button>
           </div>
@@ -677,7 +677,7 @@ function Dashboard() {
                 <CardContent className="p-5">
                   <div className="flex justify-between items-start mb-3">
                     <div>
-                      <h3 className="font-bold text-lg text-slate-800">{order.business}</h3>
+                      <h3 className="font-bold text-lg text-slate-800 dark:text-white">{order.business}</h3>
                       <p className="text-xs text-slate-500 flex items-center gap-1">
                         {order.type === 'BOOKING' ? <Clock size={12} /> : <Store size={12} />}
                         {order.booking_date ? new Date(order.booking_date).toLocaleString() : new Date(order.date).toLocaleString()}
@@ -691,7 +691,7 @@ function Dashboard() {
                     )}>{order.status}</Badge>
                   </div>
 
-                  <div className="text-sm text-slate-600 mb-2 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                  <div className="text-sm text-slate-600 dark:text-slate-400 mb-2 bg-slate-50 dark:bg-slate-800 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
                     {order.items}
                   </div>
                   {order.notes && (
@@ -844,7 +844,7 @@ function Dashboard() {
 
         <div className="p-6 -mt-8 relative z-20 space-y-6">
           <Card className="shadow-lg border-none overflow-hidden">
-            <CardHeader className="bg-white border-b border-slate-50 pb-4">
+            <CardHeader className="bg-white dark:bg-slate-800 border-b border-slate-50 dark:border-slate-700 pb-4">
               <CardTitle className="text-lg flex justify-between items-center">
                 Datos Personales
                 <Button size="sm" variant="ghost" className="text-primary hover:bg-primary/5" onClick={() => setIsEditing(!isEditing)}>
@@ -859,7 +859,7 @@ function Dashboard() {
                   disabled={!isEditing}
                   value={userData.name}
                   onChange={e => setUserData({ ...userData, name: e.target.value })}
-                  className="mt-1 bg-slate-50"
+                  className="mt-1 bg-slate-50 dark:bg-slate-800"
                 />
               </div>
               <div>
@@ -869,7 +869,7 @@ function Dashboard() {
                   value={userData.phone || ''}
                   onChange={e => setUserData({ ...userData, phone: e.target.value })}
                   placeholder="Ej: 3001234567"
-                  className="mt-1 bg-slate-50"
+                  className="mt-1 bg-slate-50 dark:bg-slate-800"
                 />
               </div>
               <div>
@@ -879,7 +879,7 @@ function Dashboard() {
                   disabled={!isEditing}
                   placeholder="********"
                   onChange={e => setUserData({ ...userData, password: e.target.value })}
-                  className="mt-1 bg-slate-50"
+                  className="mt-1 bg-slate-50 dark:bg-slate-800"
                 />
               </div>
               {isEditing && (
@@ -890,12 +890,12 @@ function Dashboard() {
 
           <Card className="shadow-lg border-none">
             <CardContent className="p-0">
-              <div className="p-4 hover:bg-slate-50 cursor-pointer border-b border-slate-100 flex items-center gap-4 transition-colors opacity-70" onClick={() => iziToast.info({ title: 'Próximamente', message: 'Estamos trabajando en esta función.', position: 'topRight' })}>
-                <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500"><MapPin size={20} /></div>
+              <div className="p-4 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer border-b border-slate-100 dark:border-slate-700 flex items-center gap-4 transition-colors opacity-70" onClick={() => iziToast.info({ title: 'Próximamente', message: 'Estamos trabajando en esta función.', position: 'topRight' })}>
+                <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-300"><MapPin size={20} /></div>
                 <div className="flex-1">
-                  <h4 className="font-bold text-slate-800 flex items-center gap-2">
+                  <h4 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
                     Direcciones Guardadas
-                    <span className="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full uppercase tracking-wide">Próximamente</span>
+                    <span className="text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full uppercase tracking-wide">Próximamente</span>
                   </h4>
                   <p className="text-xs text-slate-400">Gestiona tus lugares frecuentes (Casa, Trabajo...)</p>
                 </div>
@@ -913,7 +913,8 @@ function Dashboard() {
                 description="¿Estás seguro de que quieres salir de la aplicación?"
                 confirmText="Sí, cerrar sesión"
                 onConfirm={() => {
-                  localStorage.clear();
+                  localStorage.removeItem('token');
+                  localStorage.removeItem('role');
                   window.location.href = '/login';
                 }}
               />

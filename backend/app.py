@@ -214,6 +214,7 @@ class Product(db.Model):
     description = db.Column(db.String(200), nullable=True)
     icon = db.Column(db.String(10), default='📦')
     image_url = db.Column(db.String(500), nullable=True)
+    is_visible = db.Column(db.Boolean, default=True)
 
 
 class Order(db.Model):
@@ -373,6 +374,7 @@ with app.app_context():
     # Products
     safe_migrate("ALTER TABLE products ADD COLUMN icon VARCHAR(10) DEFAULT '📦'")
     safe_migrate("ALTER TABLE products ADD COLUMN image_url VARCHAR(500)")
+    safe_migrate("ALTER TABLE products ADD COLUMN is_visible BOOLEAN DEFAULT TRUE")
     safe_migrate("ALTER TABLE orders ADD COLUMN customer_name VARCHAR(100)")
     safe_migrate("ALTER TABLE orders ADD COLUMN customer_phone VARCHAR(20)")
     safe_migrate("ALTER TABLE orders ADD COLUMN notes TEXT")
@@ -642,6 +644,8 @@ def get_businesses():
         total_reviews = stats.count
 
         b_dict = b.to_dict()
+        b_dict.pop('raw_context', None)  # SECURITY: Never expose knowledge base publicly
+        b_dict.pop('owner_id', None)     # SECURITY: Never expose owner ID publicly
         b_dict['average_rating'] = avg_rating
         b_dict['review_count'] = total_reviews
         result.append(b_dict)
@@ -677,8 +681,21 @@ def get_public_products(business_id):
     if not business:
         return jsonify({"error": "Negocio no encontrado"}), 404
     products = Product.query.filter_by(business_id=business_id).all()
+    
+    # Hide images for FREE plan to incentivize upgrade (handles lazy DB updates & nulls)
+    default_tier = business.plan_tier or 'FREE'
+    is_free = default_tier == 'FREE' or (
+        business.plan_expires_at and datetime.utcnow() > business.plan_expires_at
+    )
+
     return jsonify([
-        {'id': p.id, 'name': p.name, 'price': p.price, 'icon': p.icon or '📦', 'image_url': p.image_url}
+        {
+            'id': p.id, 
+            'name': p.name, 
+            'price': p.price, 
+            'icon': p.icon or '📦', 
+            'image_url': None if is_free else p.image_url
+        }
         for p in products
     ])
 
@@ -705,9 +722,14 @@ def setup_business():
 
     # Freemium limit: 1 business per free user
     existing_count = Business.query.filter_by(owner_id=current_user['id']).count()
-    
-    user = db.session.get(User, current_user['id'])
-    USER_IS_PRO = user.is_pro
+
+    # SECURITY: user.is_pro is never reset when plan expires, so check for an active paid business instead
+    has_active_paid_biz = Business.query.filter(
+        Business.owner_id == current_user['id'],
+        Business.plan_tier.in_(['PRO', 'ENTERPRISE']),
+        db.or_(Business.plan_expires_at == None, Business.plan_expires_at > datetime.utcnow())
+    ).first()
+    USER_IS_PRO = has_active_paid_biz is not None
 
     if existing_count >= 1 and not USER_IS_PRO:
         return jsonify({
@@ -854,17 +876,19 @@ def setup_business():
             
             for prod in manual_products:
                 try:
-                    price_clean = float(str(prod.get('price', 0)).replace(',', '').replace('.', ''))
+                    _raw_price = prod.get('price', 0)
+                    price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
                     new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
                     db.session.add(new_product)
                 except: continue
-        
+
         elif len(menu_text) > 10:
             try:
                 products_list = parse_products_with_ai(menu_text)
                 for prod in products_list:
                     try:
-                        price_clean = float(str(prod.get('price', 0)).replace(',', '').replace('.', ''))
+                        _raw_price = prod.get('price', 0)
+                        price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
                         new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
                         db.session.add(new_product)
                     except: continue
@@ -1094,6 +1118,13 @@ def create_product(business_id):
     if business.owner_id != current_user['id']:
         return jsonify({"error": "No autorizado"}), 403
 
+    # Enforce product limits based on plan
+    plan = business.plan_tier or 'FREE'
+    if plan == 'FREE':
+        current_product_count = Product.query.filter_by(business_id=business_id).count()
+        if current_product_count >= 15:
+            return jsonify({"error": "Límite del plan Starter alcanzado (15 productos máximo). Actualiza a PRO para productos ilimitados."}), 403
+
     data = request.json
     name = data.get('name', 'Nuevo Producto')
     price = data.get('price', 0)
@@ -1145,7 +1176,7 @@ def update_product(product_id):
         product.is_visible = bool(data['is_visible'])
     
     db.session.commit()
-    return jsonify({"message": "Producto actualizado", "product": {'id': product.id, 'name': product.name, 'price': product.price, 'description': product.description, 'icon': product.icon or '📦', 'image_url': product.image_url}})
+    return jsonify({"message": "Producto actualizado", "product": {'id': product.id, 'name': product.name, 'price': product.price, 'description': product.description, 'icon': product.icon or '📦', 'image_url': product.image_url, 'is_visible': product.is_visible}})
 
 @app.route('/api/products/<int:product_id>/image', methods=['POST'])
 @jwt_required()
@@ -1189,6 +1220,48 @@ def upload_product_image(product_id):
 
     return jsonify({"message": "Imagen subida", "image_url": product.image_url})
 
+@app.route('/api/businesses/<int:business_id>/logo', methods=['POST'])
+@jwt_required()
+def upload_business_logo(business_id):
+    current_user = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+    if business.owner_id != current_user['id'] and current_user['role'] != 'SUPER_ADMIN':
+        return jsonify({"error": "No autorizado"}), 403
+
+    # Logo upload is a PRO/ENTERPRISE feature
+    _logo_plan = business.plan_tier or 'FREE'
+    _logo_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.utcnow()
+    if _logo_plan not in ('PRO', 'ENTERPRISE') or not _logo_plan_active:
+        return jsonify({"error": "El logo personalizado requiere plan PRO o ENTERPRISE"}), 403
+
+    if request.content_length and request.content_length > 2 * 1024 * 1024:
+        return jsonify({"error": "La imagen es demasiado pesada. El límite es 2MB."}), 413
+
+    if 'logo' not in request.files:
+        return jsonify({"error": "No se envió imagen"}), 400
+
+    file = request.files['logo']
+    if file.filename == '':
+        return jsonify({"error": "Archivo vacío"}), 400
+
+    allowed = {'png', 'jpg', 'jpeg', 'webp'}
+    ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+    if ext not in allowed:
+        return jsonify({"error": "Formato no permitido. Usa: png, jpg, webp"}), 400
+
+    upload_dir = os.path.join(app.root_path, 'static', 'business_logos')
+    os.makedirs(upload_dir, exist_ok=True)
+    filename = f"biz_{business_id}_{uuid.uuid4().hex[:8]}.{ext}"
+    filepath = os.path.join(upload_dir, filename)
+    file.save(filepath)
+
+    business.logo_url = f"/static/business_logos/{filename}"
+    db.session.commit()
+
+    return jsonify({"message": "Logo subido", "logo_url": business.logo_url})
+
 @app.route('/api/products/<int:product_id>', methods=['DELETE'])
 @jwt_required()
 def delete_product(product_id):
@@ -1215,8 +1288,17 @@ def magic_import_products(business_id):
     if not business: return jsonify({"error": "Negocio no encontrado"}), 404
     if business.owner_id != current_user['id']: return jsonify({"error": "No autorizado"}), 403
 
+    # Enforce product limit before mass import (same rule as individual creation)
+    plan = business.plan_tier or 'FREE'
+    is_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.utcnow()
+    is_free = plan == 'FREE' or not is_plan_active
+    current_product_count = Product.query.filter_by(business_id=business_id).count()
+    if is_free and current_product_count >= 15:
+        return jsonify({"error": "Límite del plan Starter alcanzado (15 productos). Actualiza a PRO para importar más."}), 403
+    max_to_import = (15 - current_product_count) if is_free else None
+
     menu_text = request.form.get('text', '')
-    
+
 
     if 'file' in request.files:
         file = request.files['file']
@@ -1232,15 +1314,21 @@ def magic_import_products(business_id):
     
     created_count = 0
     for prod in products_data:
+        if max_to_import is not None and created_count >= max_to_import:
+            break
         try:
-            price_clean = float(str(prod.get('price', 0)).replace(',', '').replace('.', ''))
+            _raw_price = prod.get('price', 0)
+            price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
             new_product = Product(business_id=business_id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
             db.session.add(new_product)
             created_count += 1
         except: continue
 
     db.session.commit()
-    return jsonify({"message": f"Se importaron {created_count} productos", "count": created_count})
+    msg = f"Se importaron {created_count} productos"
+    if max_to_import is not None and created_count == max_to_import:
+        msg += f". Límite del plan Starter alcanzado (15 máx). Actualiza a PRO para más."
+    return jsonify({"message": msg, "count": created_count})
 
 
 @app.route('/api/profile', methods=['GET', 'PUT'])
@@ -1403,8 +1491,17 @@ def update_business(business_id):
     
 
     if 'context_text' in data: business.raw_context = data['context_text']
-    if 'brand_color' in data: business.brand_color = data['brand_color']
-    if 'logo_url' in data: business.logo_url = data['logo_url']
+
+    # Brand customization (logo & color) is a PRO/ENTERPRISE feature
+    _plan = business.plan_tier or 'FREE'
+    _plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.utcnow()
+    _is_paid = _plan in ('PRO', 'ENTERPRISE') and _plan_active
+    if 'brand_color' in data:
+        if _is_paid:
+            business.brand_color = data['brand_color']
+    if 'logo_url' in data:
+        if _is_paid:
+            business.logo_url = data['logo_url']
     
     # i18n Updates
     if 'timezone' in data: business.timezone = data['timezone']
@@ -2476,6 +2573,19 @@ def wompi_webhook():
 
             plan_or_addon = match.group(1) # 'PRO', 'ENTERPRISE', 'ADDON_2K'
             business_id = int(match.group(2))
+
+            # SECURITY: Validate payment amount matches expected price to prevent plan fraud
+            EXPECTED_AMOUNTS = {
+                'PRO': 11600000,       # $116.000 COP
+                'ENTERPRISE': 20000000, # $200.000 COP
+                'ADDON_2K': 8000000,   # $80.000 COP
+                'ADDON_5K': 14000000,  # $140.000 COP
+            }
+            amount_in_cents = int(transaction.get('amount_in_cents', 0))
+            expected_amount = EXPECTED_AMOUNTS.get(plan_or_addon)
+            if expected_amount and amount_in_cents < expected_amount:
+                logger.warning(f"⚠️ [Wompi] Monto inválido para {plan_or_addon}: esperado {expected_amount}, recibido {amount_in_cents}")
+                return jsonify({"error": "Invalid payment amount"}), 400
 
             business = db.session.get(Business, business_id)
             if not business:

@@ -1,0 +1,89 @@
+{
+    "name": "dilo",
+    "display_name": "DILO — Comercio por IA",
+    "version": "1.0.0",
+    "description": "AI-to-App interface for DILO. Discover restaurants, health services, and hotels. Browse menus, place orders, and book appointments — all via natural language through an AI agent.",
+    "author": "DILO Team",
+    "homepage": "https://solodilo.cloud",
+    "api_base_url": "https://solodilo.cloud/api",
+    "categories": [
+        "commerce",
+        "food",
+        "health",
+        "hospitality",
+        "booking"
+    ],
+    "language": "es",
+    "region": "LATAM",
+    "auth": {
+        "type": "none",
+        "description": "Public endpoints require no authentication. JWT is optional for personalized responses."
+    },
+    "endpoints": [
+        {
+            "method": "GET",
+            "path": "/businesses",
+            "description": "List all businesses with ratings and location data",
+            "auth_required": false,
+            "returns": "Array of business objects with average_rating and review_count"
+        },
+        {
+            "method": "GET",
+            "path": "/business/{id}",
+            "description": "Get basic info for a specific business (name, category, brand)",
+            "auth_required": false,
+            "returns": "Business object with id, name, category, brand_color, logo_url"
+        },
+        {
+            "method": "POST",
+            "path": "/chat",
+            "description": "Send a natural language message to a business AI. Handles orders, bookings, menu queries, and general questions.",
+            "auth_required": false,
+            "rate_limit": "10/minute",
+            "body": {
+                "business_id": "integer (required)",
+                "message": "string (required) — natural language in Spanish",
+                "history": "array (optional) — conversation history [{role, content}]"
+            },
+            "returns": "Object with reply (string), products (array), options (array), limit_reached (boolean)"
+        },
+        {
+            "method": "POST",
+            "path": "/voice",
+            "description": "Transcribe audio to text using OpenAI Whisper",
+            "auth_required": false,
+            "body": "multipart/form-data with 'file' field (audio/webm, mp3, wav)",
+            "returns": "Object with text (string)"
+        }
+    ],
+    "capabilities": [
+        "browse_businesses",
+        "view_menus",
+        "place_orders",
+        "book_appointments",
+        "voice_input",
+        "natural_language_transactions"
+    ],
+    "business_categories": {
+        "RESTAURANTE": "Restaurants and food delivery",
+        "SALUD": "Health and wellness services",
+        "HOTEL": "Hotels and lodging",
+        "CITAS": "General appointment-based businesses"
+    },
+    "rate_limits": {
+        "chat": "10 requests/minute per IP",
+        "free_tier": "500 conversations total (trial, no monthly reset)",
+        "basic_tier": "500 conversations/month per business",
+        "pro_tier": "2000 conversations/month per business",
+        "enterprise_tier": "5000 conversations/month per business"
+    },
+    "cli": {
+        "entrypoint": "scripts/dilo.sh",
+        "commands": [
+            "list",
+            "get",
+            "chat",
+            "voice"
+        ]
+    }
+}

@@ -14,20 +14,19 @@ export default {
                 background: "hsl(var(--background))",
                 foreground: "hsl(var(--foreground))",
                 primary: {
-                    DEFAULT: '#ff5024', // Dilo Primary
-                    dark: '#cc320b',
+                    DEFAULT: '#FF4D1C', // Dilo Brand — único, unificado
+                    dark: '#CC2E00',
                     foreground: '#FFFFFF'
                 },
                 "background-light": "#f8f6f5",
-                "background-dark": "#1a100e",
+                "background-dark": "#0D111F",
                 "glass-light": "rgba(255, 255, 255, 0.7)",
                 "glass-dark": "rgba(30, 20, 18, 0.6)",
                 // Admin Theme (Blue)
                 "admin-primary": "#2b8cee",
-                "admin-bg-light": "#e0f2fe", // Light Blue 50-100ish
-                "admin-bg-dark": "#0B1116", // Deepest Navy/Black
-                "admin-surface": "#151F2B", // Card Navy
-                "admin-surface": "#151F2B", // Card Navy
+                "admin-bg-light": "#e0f2fe",
+                "admin-bg-dark": "#0B1116",
+                "admin-surface": "#151F2B",
                 "admin-surface-highlight": "#1E293B",
                 // Kanban / Neon Theme
                 "surface-dark": "#161b2c",
@@ -66,8 +65,9 @@ export default {
                 },
             },
             fontFamily: {
-                "display": ["Space Grotesk", "sans-serif"],
-                "body": ["Noto Sans", "sans-serif"],
+                "display": ["Syne", "sans-serif"],
+                "body": ["DM Sans", "sans-serif"],
+                "sans": ["DM Sans", "sans-serif"],
             },
             borderRadius: {
                 lg: "1.5rem",

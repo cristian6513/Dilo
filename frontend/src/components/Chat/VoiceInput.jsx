@@ -5,7 +5,7 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
     return (
         <div className="absolute bottom-0 left-0 w-full z-30">
             {/* Floating Glass Input Bar */}
-            <div className="absolute bottom-6 left-4 right-4 h-16 rounded-full bg-white/65 dark:bg-[#1e1412]/70 backdrop-blur-md shadow-glass flex items-center px-2 justify-between border border-white/40 dark:border-white/10 z-20">
+            <div className="absolute bottom-6 left-4 right-4 h-16 rounded-full bg-white/65 dark:bg-[#0D111F]/80 backdrop-blur-md shadow-glass flex items-center px-2 justify-between border border-white/40 dark:border-white/10 z-20">
 
                 {showLocationButton && (
                     <button
@@ -68,7 +68,7 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
             )}
 
             {/* Gradient Fade at bottom to blend mesh */}
-            <div className="absolute bottom-0 w-full h-32 bg-gradient-to-t from-[#f8f6f5] dark:from-[#1a100d] via-[#f8f6f5]/50 dark:via-[#1a100d]/50 to-transparent pointer-events-none z-10"></div>
+            <div className="absolute bottom-0 w-full h-32 bg-gradient-to-t from-[#f8f6f5] dark:from-[#0D111F] via-[#f8f6f5]/50 dark:via-[#0D111F]/50 to-transparent pointer-events-none z-10"></div>
         </div>
     );
 };

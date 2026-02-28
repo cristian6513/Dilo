@@ -28,9 +28,9 @@ export default function UseCasesSection() {
             title: 'Servicios Profesionales',
             description: 'Agenda citas, captura requisitos de clientes, y califica leads automáticamente.',
             benefits: ['Agendamiento fácil', 'Calificación de leads', 'Ahorro de tiempo'],
-            color: 'from-purple-400 to-pink-500',
-            iconBg: 'bg-purple-500/10',
-            iconColor: 'text-purple-400'
+            color: 'from-blue-400 to-indigo-500',
+            iconBg: 'bg-blue-500/10',
+            iconColor: 'text-blue-400'
         },
         {
             icon: ShoppingCart,
@@ -46,13 +46,13 @@ export default function UseCasesSection() {
     return (
         <section id="use-cases" className="py-24 bg-[#020817] relative overflow-hidden">
             {/* Background Glow */}
-            <div className="absolute top-1/2 right-0 w-[600px] h-[600px] bg-purple-500/5 rounded-full blur-[150px]" />
+            <div className="absolute top-1/2 right-0 w-[600px] h-[600px] bg-blue-500/5 rounded-full blur-[150px]" />
 
             <div className="max-w-7xl mx-auto px-6 relative z-10">
                 {/* Header */}
                 <ScrollReveal>
                     <div className="text-center mb-16">
-                        <Badge variant="outline" className="border-purple-500/30 text-purple-400 py-1 px-3 bg-purple-500/10 mb-4">
+                        <Badge variant="outline" className="border-primary/30 text-primary py-1 px-3 bg-primary/10 mb-4">
                             🎯 Soluciones Ideales Para...
                         </Badge>
                         <h2 className="text-4xl md:text-6xl font-bold mb-4 text-white">

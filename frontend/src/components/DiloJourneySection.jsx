@@ -11,9 +11,9 @@ const panels = [
         title: "INICIANDO SISTEMA DILO",
         subtitle: "Tu copiloto de IA está listo para operar.",
         img: "/Dilo_saludando.webp",
-        theme: "cyan",
-        icon: <Zap className="w-6 h-6 text-cyan-400" />,
-        bgPattern: "radial-gradient(circle at 50% 50%, rgba(6,182,212,0.15) 0%, transparent 50%)",
+        theme: "orange",
+        icon: <Zap className="w-6 h-6 text-orange-400" />,
+        bgPattern: "radial-gradient(circle at 50% 50%, rgba(255,77,28,0.12) 0%, transparent 50%)",
     },
     {
         id: 2,
@@ -70,7 +70,7 @@ export default function DiloJourneySection() {
         <div ref={componentRef} className="relative w-full h-screen overflow-hidden bg-[#03040B] text-white">
             {/* Background Tech Mesh */}
             <div className="absolute inset-0 pointer-events-none opacity-20"
-                style={{ backgroundImage: 'linear-gradient(rgba(6,182,212,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.1) 1px, transparent 1px)', backgroundSize: '40px 40px' }}>
+                style={{ backgroundImage: 'linear-gradient(rgba(255,77,28,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,77,28,0.07) 1px, transparent 1px)', backgroundSize: '40px 40px' }}>
             </div>
 
             {/* Horizontal Track */}
@@ -90,7 +90,7 @@ export default function DiloJourneySection() {
                   ${panel.theme === 'orange' ? 'border-orange-500/50 bg-orange-500/10 text-orange-400' :
                                         panel.theme === 'blue' ? 'border-blue-500/50 bg-blue-500/10 text-blue-400' :
                                             panel.theme === 'emerald' ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400' :
-                                                'border-cyan-500/50 bg-cyan-500/10 text-cyan-400'}`}>
+                                                'border-orange-500/50 bg-orange-500/10 text-orange-400'}`}>
                                     {panel.icon}
                                     <span className="text-xs font-mono tracking-widest uppercase">System Log 0{panel.id}</span>
                                 </div>
@@ -100,7 +100,7 @@ export default function DiloJourneySection() {
                                         panel.theme === 'orange' ? 'text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-600' :
                                             panel.theme === 'blue' ? 'text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-600' :
                                                 panel.theme === 'emerald' ? 'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-600' :
-                                                    'text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600'
+                                                    'text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-600'
                                     }>
                                         {panel.title}
                                     </span>
@@ -115,7 +115,7 @@ export default function DiloJourneySection() {
                   ${panel.theme === 'orange' ? 'bg-orange-500' :
                                         panel.theme === 'blue' ? 'bg-blue-500' :
                                             panel.theme === 'emerald' ? 'bg-emerald-500' :
-                                                'bg-cyan-500'} 
+                                                'bg-orange-500'}
                   ${i % 2 === 1 ? 'ml-auto' : ''}`}
                                 />
                             </div>
@@ -128,7 +128,7 @@ export default function DiloJourneySection() {
                     ${panel.theme === 'orange' ? 'bg-orange-500' :
                                             panel.theme === 'blue' ? 'bg-blue-500' :
                                                 panel.theme === 'emerald' ? 'bg-emerald-500' :
-                                                    'bg-cyan-500'}`}
+                                                    'bg-orange-500'}`}
                                     />
                                     <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-slate-900/50 backdrop-blur-sm p-2">
                                         {/* Corner accents */}
@@ -154,8 +154,8 @@ export default function DiloJourneySection() {
 
             {/* Scroll indicator - decorative */}
             <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 opacity-50 mix-blend-screen">
-                <span className="text-[10px] tracking-[0.2em] uppercase text-cyan-500 animate-pulse">Scroll to Visualize</span>
-                <div className="w-[1px] h-12 bg-gradient-to-b from-cyan-500 to-transparent"></div>
+                <span className="text-[10px] tracking-[0.2em] uppercase text-orange-400 animate-pulse">Scroll to Visualize</span>
+                <div className="w-[1px] h-12 bg-gradient-to-b from-orange-400 to-transparent"></div>
             </div>
         </div>
     );

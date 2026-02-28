@@ -43,10 +43,10 @@ const categoryConfig = {
         icon: Bed,
         pendingTitle: 'Nuevas Reservas',
         doingTitle: 'Huéspedes (In-House)',
-        doingColor: 'text-purple-500',
-        doingBg: 'bg-purple-500/10',
-        doingBorder: 'border-l-purple-500',
-        doingShadow: '#a855f7',
+        doingColor: 'text-blue-500',
+        doingBg: 'bg-blue-500/10',
+        doingBorder: 'border-l-blue-500',
+        doingShadow: '#3b82f6',
         actionBtn: '🛎️ Check-In',
         nextBtn: '👋 Check-Out',
         doneTitle: 'Historial'
@@ -55,10 +55,10 @@ const categoryConfig = {
         icon: Briefcase,
         pendingTitle: 'Turnos Pendientes',
         doingTitle: 'En Proceso',
-        doingColor: 'text-pink-500',
-        doingBg: 'bg-pink-500/10',
-        doingBorder: 'border-l-pink-500',
-        doingShadow: '#ec4899',
+        doingColor: 'text-amber-500',
+        doingBg: 'bg-amber-500/10',
+        doingBorder: 'border-l-amber-500',
+        doingShadow: '#f59e0b',
         actionBtn: '✂️ Iniciar',
         nextBtn: '✨ Terminar',
         doneTitle: 'Completados'
@@ -148,7 +148,7 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
 
                                         {/* TIPO DE PEDIDO / EXTRA INFO */}
                                         {order.order_type === 'BOOKING' && (
-                                            <p className="text-xs italic text-purple-600 font-medium bg-purple-50 px-2 py-0.5 rounded w-fit mb-1">
+                                            <p className="text-xs italic text-blue-600 font-medium bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 px-2 py-0.5 rounded w-fit mb-1">
                                                 📅 {new Date(order.booking_date).toLocaleDateString()}
                                             </p>
                                         )}

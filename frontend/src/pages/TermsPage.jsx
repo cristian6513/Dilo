@@ -36,7 +36,7 @@ export default function TermsPage() {
                     {/* CLÁUSULA 1: PROPIEDAD INTELECTUAL */}
                     <section className="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
                         <div className="flex items-center gap-3 mb-4">
-                            <div className="p-2 bg-purple-100 text-purple-600 rounded-lg"><Copyright size={24} /></div>
+                            <div className="p-2 bg-primary/10 text-primary rounded-lg"><Copyright size={24} /></div>
                             <h2 className="text-xl font-bold text-slate-800">1. Propiedad Intelectual y Licencia</h2>
                         </div>
                         <div className="prose prose-slate text-sm text-slate-600">
@@ -110,7 +110,7 @@ export default function TermsPage() {
                     {/* NUEVA SECCIÓN 5: PRIVACIDAD (Sugerida en el feedback) */}
                     <section className="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
                         <div className="flex items-center gap-3 mb-4">
-                            <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg"><Shield size={24} /></div>
+                            <div className="p-2 bg-blue-100 text-blue-600 rounded-lg"><Shield size={24} /></div>
                             <h2 className="text-xl font-bold text-slate-800">5. Privacidad y Datos</h2>
                         </div>
                         <div className="prose prose-slate text-sm text-slate-600">

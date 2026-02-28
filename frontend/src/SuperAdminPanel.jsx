@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { SimpleDialog } from "@/components/ui/simple-dialog"
 import { Input } from "@/components/ui/input"
 import MapComponent from './components/MapComponent'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -49,6 +50,34 @@ function SuperAdminPanel() {
   const [showEditUserModal, setShowEditUserModal] = useState(false);
   const [editUserRaw, setEditUserRaw] = useState(null);
   const [editUserForm, setEditUserForm] = useState({ plan: 'FREE', days: 30 });
+
+  // Search/filter state
+  const [bizSearch, setBizSearch] = useState('');
+  const [bizPlanFilter, setBizPlanFilter] = useState('ALL');
+  const [userSearch, setUserSearch] = useState('');
+
+  // Quick plan edit for business
+  const [bizPlanForm, setBizPlanForm] = useState({ plan: 'FREE', days: 30 });
+
+  const handleUpdateBizPlan = async (bizId) => {
+    try {
+      const token = localStorage.getItem('token');
+      // Find owner user id for this business
+      const biz = businesses.find(b => b.id === bizId);
+      const ownerUser = users.find(u => u.email === biz?.owner);
+      if (!ownerUser) { iziToast.warning({ title: 'Error', message: 'No se encontró el usuario dueño' }); return; }
+      await axios.put(`${API_URL}/api/super-admin/users/${ownerUser.id}/plan`,
+        { plan: bizPlanForm.plan, days: Number(bizPlanForm.days) },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      iziToast.success({ title: 'Listo', message: `Plan actualizado a ${bizPlanForm.plan}` });
+      setShowEditModal(false);
+      fetchBusinesses();
+      fetchUsers();
+    } catch (err) {
+      iziToast.error({ title: 'Error', message: err.response?.data?.error || 'No se pudo actualizar el plan' });
+    }
+  };
 
   // Avoid re-fetching on every tab change
   const hasFetched = useRef(false);
@@ -210,6 +239,7 @@ function SuperAdminPanel() {
   const handleEditClick = (biz) => {
     setSelectedBusiness(biz)
     setEditForm({ name: biz.name, category: biz.category, location: biz.location })
+    setBizPlanForm({ plan: biz.plan_tier || 'FREE', days: 30 })
     setShowEditModal(true)
   }
 
@@ -319,10 +349,16 @@ function SuperAdminPanel() {
   };
 
   return (
-    <div className="dark bg-admin-bg-dark font-display min-h-screen relative flex flex-col overflow-hidden text-white">
+    <div className="dark bg-admin-bg-dark min-h-screen relative flex flex-col overflow-hidden text-white">
       {/* Top App Bar */}
       <div className="flex items-center justify-between p-4 pb-2 bg-admin-bg-light dark:bg-admin-bg-dark border-b border-gray-200 dark:border-gray-800 sticky top-0 z-50">
-        <div className="w-12" />
+        <button
+          onClick={() => { fetchBusinesses(); fetchUsers(); iziToast.info({ title: 'Actualizado', message: 'Datos recargados', position: 'topRight', timeout: 1500 }); }}
+          className="flex size-10 items-center justify-center rounded-full hover:bg-gray-800 transition-colors"
+          title="Recargar datos"
+        >
+          <span className="material-symbols-outlined text-gray-400 text-[22px]">refresh</span>
+        </button>
         <h2 className="text-lg font-bold leading-tight tracking-[-0.015em] flex-1 text-center text-slate-900 dark:text-white">
           Dilo Control Center
         </h2>
@@ -339,13 +375,25 @@ function SuperAdminPanel() {
         {/* --- OVERVIEW TAB --- */}
         {activeTab === 'overview' && (() => {
           const totalConversations = businesses.reduce((sum, b) => sum + (b.conversations_count || 0), 0);
-          const paidBusinesses = businesses.filter(b => b.plan_tier === 'PRO' || b.plan_tier === 'ENTERPRISE').length;
           const freeBusinesses = businesses.filter(b => !b.plan_tier || b.plan_tier === 'FREE').length;
+          const basicBusinesses = businesses.filter(b => b.plan_tier === 'BASIC').length;
+          const proBusinesses = businesses.filter(b => b.plan_tier === 'PRO').length;
+          const enterpriseBusinesses = businesses.filter(b => b.plan_tier === 'ENTERPRISE').length;
+          const paidBusinesses = basicBusinesses + proBusinesses + enterpriseBusinesses;
+          const mrr = basicBusinesses * 59000 + proBusinesses * 116000 + enterpriseBusinesses * 200000;
           const activeBots = businesses.filter(b => b.is_bot_active).length;
           const bannedUsers = users.filter(u => !u.is_active).length;
           const proUsers = users.filter(u => u.is_pro).length;
           const topBusinesses = [...businesses].sort((a, b) => (b.conversations_count || 0) - (a.conversations_count || 0)).slice(0, 5);
-          const recentUsers = [...users].slice(-5).reverse();
+          const recentUsers = [...users]
+            .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+            .slice(0, 5);
+
+          const categoryLabels = { RESTAURANTE: '🍴 Restaurante', SALUD: '🏥 Salud', HOSPEDAJE: '🏨 Hospedaje', SERVICIOS: '🔧 Servicios', OTRO: '📦 Otro' };
+          const categoryData = Object.entries(
+            businesses.reduce((acc, b) => { const c = b.category || 'OTRO'; acc[c] = (acc[c] || 0) + 1; return acc; }, {})
+          ).map(([cat, count]) => ({ name: categoryLabels[cat] || cat, count }))
+            .sort((a, b) => b.count - a.count);
 
           return (
             <>
@@ -372,7 +420,7 @@ function SuperAdminPanel() {
               </div>
 
               {/* KPI Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 px-4">
                 <div className="flex flex-col gap-1.5 rounded-xl p-4 bg-admin-surface border border-gray-800 relative overflow-hidden">
                   <div className="absolute -top-4 -right-4 w-16 h-16 bg-blue-500/10 rounded-full blur-lg"></div>
                   <span className="material-symbols-outlined text-blue-400 text-[20px]">storefront</span>
@@ -380,8 +428,8 @@ function SuperAdminPanel() {
                   <p className="text-white text-2xl font-bold">{businesses.length}</p>
                 </div>
                 <div className="flex flex-col gap-1.5 rounded-xl p-4 bg-admin-surface border border-gray-800 relative overflow-hidden">
-                  <div className="absolute -top-4 -right-4 w-16 h-16 bg-purple-500/10 rounded-full blur-lg"></div>
-                  <span className="material-symbols-outlined text-purple-400 text-[20px]">group</span>
+                  <div className="absolute -top-4 -right-4 w-16 h-16 bg-blue-500/10 rounded-full blur-lg"></div>
+                  <span className="material-symbols-outlined text-blue-400 text-[20px]">group</span>
                   <p className="text-gray-400 text-[11px] font-medium uppercase tracking-wider">Usuarios</p>
                   <p className="text-white text-2xl font-bold">{users.length}</p>
                 </div>
@@ -397,6 +445,13 @@ function SuperAdminPanel() {
                   <p className="text-gray-400 text-[11px] font-medium uppercase tracking-wider">De Pago</p>
                   <p className="text-white text-2xl font-bold">{paidBusinesses}</p>
                 </div>
+                <div className="flex flex-col gap-1.5 rounded-xl p-4 bg-admin-surface border border-green-900/40 relative overflow-hidden col-span-2 sm:col-span-1">
+                  <div className="absolute -top-4 -right-4 w-16 h-16 bg-green-500/10 rounded-full blur-lg"></div>
+                  <span className="material-symbols-outlined text-green-400 text-[20px]">payments</span>
+                  <p className="text-gray-400 text-[11px] font-medium uppercase tracking-wider">MRR</p>
+                  <p className="text-green-400 text-2xl font-bold">${(mrr / 1000).toFixed(0)}K</p>
+                  <p className="text-gray-500 text-[10px]">${mrr.toLocaleString()} COP/mes</p>
+                </div>
               </div>
 
               {/* Plan Distribution + Bot Status */}
@@ -404,27 +459,25 @@ function SuperAdminPanel() {
                 {/* Plan Distribution */}
                 <div className="bg-admin-surface rounded-xl p-4 border border-gray-800">
                   <p className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-3">Distribución de Planes</p>
-                  <div className="space-y-3">
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-gray-300 font-medium">Starter (Gratis)</span>
-                        <span className="text-gray-400 font-mono">{freeBusinesses}</span>
+                  <div className="space-y-2.5">
+                    {[
+                      { label: 'Trial (Gratis)', count: freeBusinesses, color: 'bg-slate-500' },
+                      { label: 'Básico', count: basicBusinesses, color: 'bg-blue-500' },
+                      { label: 'PRO', count: proBusinesses, color: 'bg-yellow-500' },
+                      { label: 'Enterprise', count: enterpriseBusinesses, color: 'bg-purple-500' },
+                    ].map(({ label, count, color }) => (
+                      <div key={label}>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-gray-300 font-medium">{label}</span>
+                          <span className="text-gray-400 font-mono">{count}</span>
+                        </div>
+                        <div className="w-full bg-gray-800 rounded-full h-1.5">
+                          <div className={`${color} h-1.5 rounded-full transition-all`} style={{ width: `${businesses.length ? (count / businesses.length * 100) : 0}%` }}></div>
+                        </div>
                       </div>
-                      <div className="w-full bg-gray-800 rounded-full h-2">
-                        <div className="bg-slate-500 h-2 rounded-full transition-all" style={{ width: `${businesses.length ? (freeBusinesses / businesses.length * 100) : 0}%` }}></div>
-                      </div>
-                    </div>
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-yellow-400 font-medium">⭐ PRO / Enterprise</span>
-                        <span className="text-gray-400 font-mono">{paidBusinesses}</span>
-                      </div>
-                      <div className="w-full bg-gray-800 rounded-full h-2">
-                        <div className="bg-yellow-500 h-2 rounded-full transition-all" style={{ width: `${businesses.length ? (paidBusinesses / businesses.length * 100) : 0}%` }}></div>
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                  <p className="text-gray-500 text-[10px] mt-3">Tasa de conversión: {businesses.length ? Math.round(paidBusinesses / businesses.length * 100) : 0}%</p>
+                  <p className="text-gray-500 text-[10px] mt-3">Conversión a pago: {businesses.length ? Math.round(paidBusinesses / businesses.length * 100) : 0}%</p>
                 </div>
 
                 {/* System Health */}
@@ -456,7 +509,28 @@ function SuperAdminPanel() {
                 </div>
               </div>
 
-              {/* Top Businesses */}
+              {/* Category Distribution */}
+              {categoryData.length > 0 && (
+                <div className="px-4">
+                  <div className="bg-admin-surface rounded-xl p-4 border border-gray-800">
+                    <p className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-3">Negocios por Categoría</p>
+                    <ResponsiveContainer width="100%" height={categoryData.length * 36}>
+                      <BarChart layout="vertical" data={categoryData} margin={{ top: 0, right: 36, left: 0, bottom: 0 }}>
+                        <XAxis type="number" hide />
+                        <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={120} />
+                        <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', fontSize: '12px', color: '#e2e8f0' }} formatter={v => [`${v} negocios`]} />
+                        <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={18} fill="#3b82f6">
+                          {categoryData.map((_, i) => (
+                            <Cell key={i} fill={['#3b82f6','#10b981','#f59e0b','#8b5cf6','#ef4444'][i % 5]} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
+
+              {/* Top Businesses — horizontal bar chart */}
               <div className="px-4">
                 <div className="bg-admin-surface rounded-xl border border-gray-800 overflow-hidden">
                   <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
@@ -472,27 +546,38 @@ function SuperAdminPanel() {
                       <p className="text-xs">Sin negocios aún</p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-gray-800/50">
-                      {topBusinesses.map((biz, idx) => (
-                        <div key={biz.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/30 transition-colors cursor-pointer" onClick={() => handleEditClick(biz)}>
-                          <div className="flex items-center gap-3">
-                            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${idx === 0 ? 'bg-yellow-500/20 text-yellow-400' : idx === 1 ? 'bg-gray-500/20 text-gray-300' : idx === 2 ? 'bg-orange-500/20 text-orange-400' : 'bg-gray-800 text-gray-500'}`}>
-                              {idx + 1}
-                            </span>
-                            <div>
-                              <p className="text-white text-sm font-semibold">{biz.name}</p>
-                              <div className="flex items-center gap-2">
-                                <span className="text-gray-400 text-[10px]">{biz.category}</span>
-                                <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${biz.plan_tier === 'PRO' ? 'bg-yellow-500/20 text-yellow-400' : biz.plan_tier === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-700 text-gray-400'}`}>{biz.plan_tier || 'FREE'}</span>
-                              </div>
-                            </div>
+                    <div className="px-2 py-3">
+                      <ResponsiveContainer width="100%" height={topBusinesses.length * 44}>
+                        <BarChart
+                          layout="vertical"
+                          data={[...topBusinesses].reverse().map(b => ({ name: b.name.length > 18 ? b.name.slice(0, 18) + '…' : b.name, chats: b.conversations_count || 0, tier: b.plan_tier || 'FREE' }))}
+                          margin={{ top: 0, right: 40, left: 0, bottom: 0 }}
+                        >
+                          <XAxis type="number" hide />
+                          <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={110} />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', fontSize: '12px', color: '#e2e8f0' }}
+                            formatter={(value, _, props) => [`${value.toLocaleString()} chats`, props.payload.tier]}
+                          />
+                          <Bar dataKey="chats" radius={[0, 4, 4, 0]} maxBarSize={20}>
+                            {[...topBusinesses].reverse().map((biz, idx) => (
+                              <Cell key={biz.id} fill={
+                                biz.plan_tier === 'ENTERPRISE' ? '#8b5cf6' :
+                                biz.plan_tier === 'PRO' ? '#f59e0b' :
+                                biz.plan_tier === 'BASIC' ? '#3b82f6' : '#475569'
+                              } />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                      <div className="flex items-center gap-4 px-2 mt-1">
+                        {[['#475569','Trial'],['#3b82f6','Básico'],['#f59e0b','PRO'],['#8b5cf6','Enterprise']].map(([color, label]) => (
+                          <div key={label} className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: color }}></span>
+                            <span className="text-gray-500 text-[10px]">{label}</span>
                           </div>
-                          <div className="text-right">
-                            <p className="text-white text-sm font-bold">{(biz.conversations_count || 0).toLocaleString()}</p>
-                            <p className="text-gray-500 text-[10px]">chats</p>
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -503,7 +588,7 @@ function SuperAdminPanel() {
                 <div className="bg-admin-surface rounded-xl border border-gray-800 overflow-hidden">
                   <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
                     <p className="text-white font-bold text-sm flex items-center gap-2">
-                      <span className="material-symbols-outlined text-[18px] text-purple-400">person_add</span>
+                      <span className="material-symbols-outlined text-[18px] text-blue-400">person_add</span>
                       Últimos Usuarios
                     </p>
                     <button onClick={() => setActiveTab('users')} className="text-admin-primary text-xs font-bold hover:underline">Ver Todos</button>
@@ -524,13 +609,18 @@ function SuperAdminPanel() {
                             <div>
                               <p className="text-white text-sm font-medium">{user.name || 'Sin Nombre'}</p>
                               <p className="text-gray-500 text-[10px]">{user.email}</p>
+                              {user.created_at && (
+                                <p className="text-gray-600 text-[9px]">
+                                  Registrado: {new Date(user.created_at.replace(' ', 'T')).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${user.plan_tier === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : user.is_pro ? 'bg-yellow-500/20 text-yellow-400' : 'bg-gray-700 text-gray-400'}`}>
-                              {user.plan_tier === 'ENTERPRISE' ? 'ENTERPRISE' : user.is_pro ? 'PRO' : 'FREE'}
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${user.plan_tier === 'ENTERPRISE' ? 'bg-purple-500/20 text-purple-400' : user.plan_tier === 'PRO' ? 'bg-yellow-500/20 text-yellow-400' : user.plan_tier === 'BASIC' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-700 text-gray-400'}`}>
+                              {user.plan_tier || 'FREE'}
                             </span>
-                            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${user.role === 'ADMIN' ? 'bg-purple-500/20 text-purple-400' : 'bg-gray-700 text-gray-400'}`}>
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${user.role === 'ADMIN' ? 'bg-primary/20 text-primary' : 'bg-gray-700 text-gray-400'}`}>
                               {user.role}
                             </span>
                           </div>
@@ -547,29 +637,55 @@ function SuperAdminPanel() {
         {/* --- BUSINESSES TAB --- */}
         {activeTab === 'businesses' && (
           <div className="flex flex-col px-4 gap-3">
-            <h2 className="text-2xl font-bold mt-4 mb-2">Gestión de Negocios</h2>
+            <h2 className="text-2xl font-bold mt-4 mb-1">Gestión de Negocios</h2>
+
+            {/* Search + Filter */}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={bizSearch}
+                onChange={e => setBizSearch(e.target.value)}
+                placeholder="Buscar por nombre o dueño..."
+                className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-admin-primary"
+              />
+              <select
+                value={bizPlanFilter}
+                onChange={e => setBizPlanFilter(e.target.value)}
+                className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-admin-primary"
+              >
+                <option value="ALL">Todos</option>
+                <option value="FREE">Trial</option>
+                <option value="BASIC">Básico</option>
+                <option value="PRO">PRO</option>
+                <option value="ENTERPRISE">Enterprise</option>
+              </select>
+            </div>
+            <p className="text-gray-500 text-xs">{businesses.filter(b => {
+              const q = bizSearch.toLowerCase();
+              const matchSearch = !q || b.name.toLowerCase().includes(q) || (b.owner || '').toLowerCase().includes(q);
+              const matchPlan = bizPlanFilter === 'ALL' || (b.plan_tier || 'FREE') === bizPlanFilter;
+              return matchSearch && matchPlan;
+            }).length} de {businesses.length} negocios</p>
 
             {loading ? (
               <p className="text-center text-gray-500 py-4">Cargando datos...</p>
             ) : (
-              businesses.map((biz) => {
+              businesses.filter(b => {
+                const q = bizSearch.toLowerCase();
+                const matchSearch = !q || b.name.toLowerCase().includes(q) || (b.owner || '').toLowerCase().includes(q);
+                const matchPlan = bizPlanFilter === 'ALL' || (b.plan_tier || 'FREE') === bizPlanFilter;
+                return matchSearch && matchPlan;
+              }).map((biz) => {
                 let daysRemaining = null;
                 let daysLabel = "";
-                if (biz.plan_tier !== 'FREE' && biz.plan_expires_at) {
+                if (biz.plan_tier && biz.plan_tier !== 'FREE' && biz.plan_expires_at) {
                   const expireDate = new Date(biz.plan_expires_at.replace(' ', 'T'));
                   const today = new Date();
                   const diffTime = expireDate - today;
                   daysRemaining = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
                   daysLabel = "Días de Plan";
-                } else if (biz.plan_tier === 'FREE' || !biz.plan_tier) {
-                  // For FREE, calculate days until 30-day cycle reset based on created_at
-                  const createdDate = biz.created_at && biz.created_at !== "N/A" ? new Date(biz.created_at) : new Date();
-                  const today = new Date();
-                  const diffTime = Math.max(0, today - createdDate);
-                  const daysSinceCreation = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-                  daysRemaining = 30 - (daysSinceCreation % 30);
-                  daysLabel = "Reinicio de msjs";
                 }
+                // FREE trial never resets — no countdown shown
 
                 return (
                   <div key={biz.id} className="flex items-center justify-between bg-white dark:bg-admin-surface p-4 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm hover:border-admin-primary/50 transition-colors cursor-pointer group">
@@ -581,7 +697,7 @@ function SuperAdminPanel() {
                         <p className="text-slate-900 dark:text-white font-bold leading-snug group-hover:text-admin-primary transition-colors">{biz.name}</p>
                         <div className="flex items-center gap-2 mt-0.5">
                           <p className="text-slate-500 dark:text-gray-400 text-xs">{biz.category || 'Sin Categoría'}</p>
-                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${biz.plan_tier === 'PRO' ? 'bg-yellow-500/20 text-yellow-400' : biz.plan_tier === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-700 text-gray-400'}`}>
+                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${biz.plan_tier === 'PRO' ? 'bg-yellow-500/20 text-yellow-400' : biz.plan_tier === 'ENTERPRISE' ? 'bg-purple-500/20 text-purple-400' : biz.plan_tier === 'BASIC' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-700 text-gray-400'}`}>
                             {biz.plan_tier || 'FREE'}
                           </span>
                           {daysRemaining !== null && (
@@ -613,9 +729,17 @@ function SuperAdminPanel() {
         {/* --- USERS TAB --- */}
         {activeTab === 'users' && (
           <div className="px-4 py-6">
-            <h2 className="text-2xl font-bold mb-4">Usuarios Registrados</h2>
+            <h2 className="text-2xl font-bold mb-3">Usuarios Registrados</h2>
+            <input
+              type="text"
+              value={userSearch}
+              onChange={e => setUserSearch(e.target.value)}
+              placeholder="Buscar por nombre o email..."
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-admin-primary mb-3"
+            />
+            <p className="text-gray-500 text-xs mb-3">{users.filter(u => !userSearch || u.name?.toLowerCase().includes(userSearch.toLowerCase()) || u.email?.toLowerCase().includes(userSearch.toLowerCase())).length} de {users.length} usuarios</p>
             <div className="flex flex-col gap-3">
-              {users.map((user) => (
+              {users.filter(u => !userSearch || u.name?.toLowerCase().includes(userSearch.toLowerCase()) || u.email?.toLowerCase().includes(userSearch.toLowerCase())).map((user) => (
                 <div key={user.id} className="flex items-center justify-between bg-white dark:bg-admin-surface p-4 rounded-xl border border-gray-200 dark:border-gray-800">
                   <div className="flex items-center gap-4">
                     <div className="bg-slate-700 size-10 rounded-full flex items-center justify-center text-white font-bold">
@@ -627,7 +751,7 @@ function SuperAdminPanel() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    <span className={`text-[10px] px-2 py-1 rounded-full font-bold ${user.role === 'ADMIN' ? 'bg-purple-500/20 text-purple-400' : 'bg-slate-700 text-slate-300'}`}>
+                    <span className={`text-[10px] px-2 py-1 rounded-full font-bold ${user.role === 'ADMIN' ? 'bg-primary/20 text-primary' : 'bg-slate-700 text-slate-300'}`}>
                       {user.role}
                     </span>
                     <div className="flex gap-1">
@@ -647,8 +771,8 @@ function SuperAdminPanel() {
                         title="Editar Suscripción"
                       >
                         <span className="flex items-center gap-1">
-                          <span className={`text-[10px] font-bold ${user.plan_tier === 'PRO' ? 'text-yellow-400' : user.plan_tier === 'ENTERPRISE' ? 'text-blue-400' : 'text-slate-400'}`}>
-                            {user.plan_tier || (user.is_pro ? 'PRO' : 'FREE')}
+                          <span className={`text-[10px] font-bold ${user.plan_tier === 'ENTERPRISE' ? 'text-purple-400' : user.plan_tier === 'PRO' ? 'text-yellow-400' : user.plan_tier === 'BASIC' ? 'text-blue-400' : 'text-slate-400'}`}>
+                            {user.plan_tier || 'FREE'}
                           </span>
                           {user.days_remaining !== null && (
                             <span className={`text-[9px] px-1 rounded ${user.days_remaining > 5 ? 'bg-green-900/40 text-green-400' : 'bg-red-900/40 text-red-400'}`}>
@@ -700,7 +824,8 @@ function SuperAdminPanel() {
                     value={editUserForm.plan}
                     onChange={(e) => setEditUserForm({ ...editUserForm, plan: e.target.value })}
                   >
-                    <option value="FREE">FREE</option>
+                    <option value="FREE">FREE (Trial)</option>
+                    <option value="BASIC">BASIC</option>
                     <option value="PRO">PRO</option>
                     <option value="ENTERPRISE">ENTERPRISE</option>
                   </select>
@@ -802,11 +927,12 @@ function SuperAdminPanel() {
                 placeholder="Título del anuncio"
                 className="bg-gray-800 border-gray-700 text-white"
               />
-              <Input
+              <textarea
                 value={newBroadcast.message}
                 onChange={(e) => setNewBroadcast(prev => ({ ...prev, message: e.target.value }))}
-                placeholder="Mensaje para los usuarios"
-                className="bg-gray-800 border-gray-700 text-white"
+                placeholder="Mensaje para los usuarios (soporta múltiples líneas)"
+                rows={4}
+                className="w-full bg-gray-800 border border-gray-700 rounded-md p-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-admin-primary resize-none"
               />
               <Input
                 value={newBroadcast.action_url}
@@ -867,7 +993,7 @@ function SuperAdminPanel() {
           <div className="px-4 pt-6 space-y-4">
             <div className="flex justify-between items-end">
               <div>
-                <p className="text-indigo-400 text-sm font-medium tracking-wider uppercase mb-1">Centro de Ayuda</p>
+                <p className="text-blue-400 text-sm font-medium tracking-wider uppercase mb-1">Centro de Ayuda</p>
                 <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">Tickets de Soporte</h1>
               </div>
               <div className="flex items-center gap-2">
@@ -962,13 +1088,16 @@ function SuperAdminPanel() {
         </button>
         <button
           onClick={() => { setActiveTab('broadcasts'); fetchBroadcasts(); }}
-          className={`flex flex-col items-center justify-center w-16 h-14 gap-1 ${activeTab === 'broadcasts' ? 'text-admin-primary' : 'text-gray-400'}`}>
+          className={`flex flex-col items-center justify-center w-16 h-14 gap-1 relative ${activeTab === 'broadcasts' ? 'text-admin-primary' : 'text-gray-400'}`}>
           <span className="material-symbols-outlined text-[24px]">campaign</span>
           <span className="text-[10px] font-medium">Broadcast</span>
+          {broadcasts.filter(b => b.is_active).length > 0 && (
+            <span className="absolute top-1 right-2 w-2 h-2 bg-green-500 rounded-full"></span>
+          )}
         </button>
         <button
           onClick={() => { setActiveTab('support'); fetchTickets(); }}
-          className={`flex flex-col items-center justify-center w-16 h-14 gap-1 relative ${activeTab === 'support' ? 'text-indigo-400' : 'text-gray-400'}`}>
+          className={`flex flex-col items-center justify-center w-16 h-14 gap-1 relative ${activeTab === 'support' ? 'text-admin-primary' : 'text-gray-400'}`}>
           <span className="material-symbols-outlined text-[24px]">confirmation_number</span>
           <span className="text-[10px] font-medium">Soporte</span>
           {tickets.filter(t => t.status === 'OPEN').length > 0 && (
@@ -999,10 +1128,17 @@ function SuperAdminPanel() {
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Categoría</label>
-              <Input
+              <select
+                className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md p-2 text-sm text-slate-900 dark:text-white"
                 value={editForm.category}
                 onChange={(e) => setEditForm(prev => ({ ...prev, category: e.target.value }))}
-              />
+              >
+                <option value="RESTAURANTE">🍴 Restaurante</option>
+                <option value="SALUD">🏥 Salud</option>
+                <option value="HOSPEDAJE">🏨 Hospedaje</option>
+                <option value="SERVICIOS">🔧 Servicios</option>
+                <option value="OTRO">📦 Otro</option>
+              </select>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Ubicación</label>
@@ -1012,9 +1148,37 @@ function SuperAdminPanel() {
                 height="200px"
               />
             </div>
+            <div className="pt-3 border-t border-gray-700 space-y-3">
+              <p className="text-sm font-semibold text-white">Plan de Suscripción</p>
+              <div className="flex gap-2">
+                <select
+                  className="flex-1 bg-slate-800 border border-slate-700 rounded-md p-2 text-sm text-white"
+                  value={bizPlanForm.plan}
+                  onChange={e => setBizPlanForm(prev => ({ ...prev, plan: e.target.value }))}
+                >
+                  <option value="FREE">FREE (Trial)</option>
+                  <option value="BASIC">BASIC</option>
+                  <option value="PRO">PRO</option>
+                  <option value="ENTERPRISE">ENTERPRISE</option>
+                </select>
+                <input
+                  type="number"
+                  className="w-20 bg-slate-800 border border-slate-700 rounded-md p-2 text-sm text-white text-center"
+                  value={bizPlanForm.days}
+                  onChange={e => setBizPlanForm(prev => ({ ...prev, days: e.target.value }))}
+                  placeholder="días"
+                />
+              </div>
+              <button
+                onClick={() => handleUpdateBizPlan(selectedBusiness?.id)}
+                className="w-full bg-yellow-600 hover:bg-yellow-500 text-white text-sm font-bold py-2 rounded-lg transition-colors"
+              >
+                Actualizar Plan ({bizPlanForm.plan} · {bizPlanForm.days}d)
+              </button>
+            </div>
           </div>
         }
-        confirmText="Guardar Cambios"
+        confirmText="Guardar Nombre/Categoría"
         onConfirm={handleUpdateBusiness}
       />
 

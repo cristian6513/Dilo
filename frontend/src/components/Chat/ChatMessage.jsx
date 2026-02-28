@@ -19,7 +19,7 @@ const ChatMessage = ({ role, content, delay = 0 }) => {
                         className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10 shadow-lg border-2 border-white/50 dark:border-white/10 bg-white"
                         style={{ backgroundImage: 'url("/mascot.png")' }}
                     ></div>
-                    <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-white dark:border-[#1a100d] rounded-full"></div>
+                    <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-white dark:border-[#0D111F] rounded-full"></div>
                 </div>
             )}
 
@@ -29,10 +29,10 @@ const ChatMessage = ({ role, content, delay = 0 }) => {
         </span> */}
 
                 <div className={cn(
-                    "p-4 shadow-3d",
+                    "p-4",
                     isBot
-                        ? "bg-white/65 dark:bg-[#1e1412]/70 backdrop-blur-xl border border-white/40 dark:border-white/5 rounded-2xl rounded-bl-sm text-[#181210] dark:text-gray-100"
-                        : "bg-gradient-to-br from-primary to-[#ff7850] backdrop-blur-md border border-white/20 rounded-2xl rounded-br-sm text-white relative overflow-hidden group"
+                        ? "bg-white/70 dark:bg-[#0D111F]/80 backdrop-blur-xl border border-white/40 dark:border-white/10 rounded-2xl rounded-bl-sm text-[#181210] dark:text-gray-100 shadow-sm"
+                        : "bg-gradient-to-br from-primary to-[#ff7850] shadow-[0_4px_16px_rgba(255,77,28,0.25)] rounded-2xl rounded-br-sm text-white relative overflow-hidden group"
                 )}>
                     {/* User bubble shiny effect */}
                     {!isBot && <div className="absolute inset-0 bg-gradient-to-tr from-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>}

@@ -5,7 +5,7 @@ const ChatHeader = ({ title, onBack, onMenu }) => {
         <header className="flex items-center px-6 py-4 justify-between z-20">
             <button
                 onClick={onBack}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/65 dark:bg-[#1e1412]/70 backdrop-blur-md border border-white/40 dark:border-white/5 text-[#181210] dark:text-white transition-transform active:scale-95 shadow-glass"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/65 dark:bg-[#0D111F]/80 backdrop-blur-md border border-white/40 dark:border-white/5 text-[#181210] dark:text-white transition-transform active:scale-95 shadow-glass"
             >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>arrow_back</span>
             </button>
@@ -17,7 +17,7 @@ const ChatHeader = ({ title, onBack, onMenu }) => {
 
             <button
                 onClick={onMenu}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/65 dark:bg-[#1e1412]/70 backdrop-blur-md border border-white/40 dark:border-white/5 text-[#181210] dark:text-white transition-transform active:scale-95 shadow-glass"
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/65 dark:bg-[#0D111F]/80 backdrop-blur-md border border-white/40 dark:border-white/5 text-[#181210] dark:text-white transition-transform active:scale-95 shadow-glass"
             >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>more_vert</span>
             </button>

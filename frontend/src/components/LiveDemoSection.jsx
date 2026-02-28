@@ -14,7 +14,7 @@ export default function LiveDemoSection() {
     return (
         <section id="demo" className="py-24 bg-gradient-to-b from-[#020817] to-[#0a0f1e] relative overflow-hidden">
             {/* Background Elements */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[1000px] bg-cyan-500/5 rounded-full blur-[150px]" />
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[1000px] bg-primary/5 rounded-full blur-[150px]" />
 
             <div className="max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-12 items-center">
 
@@ -58,12 +58,12 @@ export default function LiveDemoSection() {
                 {/* Interactive Demo Card */}
                 <ScrollReveal delay={0.2}>
                     <TiltCard
-                        className="demo-content glass-pro p-1 rounded-3xl border-2 border-cyan-500/20 relative overflow-hidden"
+                        className="demo-content glass-pro p-1 rounded-3xl border-2 border-primary/20 relative overflow-hidden"
                         onMouseEnter={() => setIsHovered(true)}
                         onMouseLeave={() => setIsHovered(false)}
                     >
                         {/* Hover Glow */}
-                        <div className={`absolute inset-0 bg-gradient-to-br from-cyan-500/10 to-blue-500/10 transition-opacity duration-500 ${isHovered ? 'opacity-100' : 'opacity-0'}`} />
+                        <div className={`absolute inset-0 bg-gradient-to-br from-primary/10 to-blue-500/10 transition-opacity duration-500 ${isHovered ? 'opacity-100' : 'opacity-0'}`} />
 
                         <div className="relative z-10">
                             <div className="bg-[#0f172a] rounded-[22px] overflow-hidden flex flex-col h-[500px]">

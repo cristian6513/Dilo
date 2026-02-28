@@ -6,7 +6,7 @@
 
 - **Target Market**: Small businesses in Latin America (Spanish-first UI)
 - **Core Value**: Upload a PDF menu/catalog or type rules → get a smart AI assistant that takes orders, books appointments, and answers questions
-- **Monetization**: Freemium → PRO ($116.000 COP/mo, 2000 msgs) → ENTERPRISE ($200.000 COP/mo, 5000 msgs) + addon recharges (2K=$80.000 COP, 5K=$140.000 COP)
+- **Monetization**: Freemium → BASIC ($59.000 COP/mo, 500 msgs) → PRO ($116.000 COP/mo, 2000 msgs) → ENTERPRISE ($200.000 COP/mo, 5000 msgs) + addon recharges (2K=$80.000 COP, 5K=$140.000 COP)
 - **Payment Gateway**: Wompi (Colombia) with webhook processing
 - **AI Model**: OpenAI GPT-4o-mini with function calling (tool_calls)
 
@@ -73,7 +73,7 @@
 ### Business
 - `id`, `owner_id` (FK → User), `name`, `category`, `plan_tier`
 - **Categories**: `RESTAURANTE`, `SALUD`, `SERVICIOS`, `HOSPEDAJE`, `CITAS`, `OTRO`
-- **Plan tiers**: `FREE` (100 msgs), `PRO` (2000 msgs), `ENTERPRISE` (5000 msgs)
+- **Plan tiers**: `FREE` (500 msgs trial, nunca recarga), `BASIC` (500 msgs/mes), `PRO` (2000 msgs/mes), `ENTERPRISE` (5000 msgs/mes)
 - `raw_context`: free-text business rules/info the AI uses
 - `conversations_count`: increments per AI message, checked against plan limit
 - `extra_messages`: integer, stores purchased addon capacity (e.g. +2000, +5000)
@@ -258,7 +258,7 @@
 The chat endpoint (`/api/chat`) implements a sophisticated AI pipeline:
 
 1. **Input**: `business_id`, `message`, optional `lat/lng` (user location), optional JWT
-2. **Plan check**: Enforce conversation limits per plan tier (FREE: 100, PRO: 2000, ENTERPRISE: 5000)
+2. **Plan check**: Enforce conversation limits per plan tier (FREE: 500 total trial, BASIC: 500/mes, PRO: 2000/mes, ENTERPRISE: 5000/mes)
 3. **RAG retrieval**: Embed user message → cosine similarity search on `knowledge_base` → top 5 chunks
 4. **System prompt generation**: Includes business name, category, schedule, products, RAG context, current date/time in business timezone
 5. **Tool definitions** (function calling):

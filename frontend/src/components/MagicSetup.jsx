@@ -114,7 +114,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
     };
 
     return (
-        <div className="flex flex-col flex-grow w-full max-w-md mx-auto relative px-5 pb-28 z-10 font-display" >
+        <div className="flex flex-col flex-grow w-full max-w-md mx-auto relative px-5 pb-28 z-10" >
 
             <div className="relative flex flex-col items-center mb-8 mt-2">
                 <h2 className="text-text-main tracking-tight text-[28px] font-bold leading-tight text-center pt-4">

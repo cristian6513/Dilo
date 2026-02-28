@@ -14,18 +14,18 @@ export default function DiloMascot({ alt }) {
 
             {/* Cyan Glow Effect — simplified on mobile via CSS */}
             <div className="absolute inset-0 flex items-center justify-center mascot-effects">
-                {/* Glow principal cyan — single pulse on mobile */}
-                <div className="absolute w-[120%] h-[120%] bg-cyan-500/30 rounded-full blur-[100px] md:animate-pulse" style={{ animationDuration: '4s' }} />
-                <div className="hidden md:block absolute w-[100%] h-[100%] bg-blue-500/20 rounded-full blur-[80px] animate-pulse" style={{ animationDuration: '3s', animationDelay: '1s' }} />
+                {/* Glow principal brand — single pulse on mobile */}
+                <div className="absolute w-[120%] h-[120%] bg-orange-500/20 rounded-full blur-[100px] md:animate-pulse" style={{ animationDuration: '4s' }} />
+                <div className="hidden md:block absolute w-[100%] h-[100%] bg-orange-400/10 rounded-full blur-[80px] animate-pulse" style={{ animationDuration: '3s', animationDelay: '1s' }} />
 
                 {/* Anillo de luz — disabled on mobile */}
-                <div className="hidden md:block absolute w-[90%] h-[90%] rounded-full border-2 border-cyan-400/20 animate-ping" style={{ animationDuration: '3s' }} />
+                <div className="hidden md:block absolute w-[90%] h-[90%] rounded-full border-2 border-orange-400/20 animate-ping" style={{ animationDuration: '3s' }} />
             </div>
 
             {/* Floating Icons — hidden on mobile for performance */}
             <div className="hidden md:block absolute top-[15%] right-[10%] animate-float-slow opacity-40">
-                <div className="w-10 h-10 rounded-full bg-cyan-500/10 backdrop-blur-sm border border-cyan-400/20 flex items-center justify-center">
-                    <Sparkles size={18} className="text-cyan-400" />
+                <div className="w-10 h-10 rounded-full bg-orange-500/10 backdrop-blur-sm border border-orange-400/20 flex items-center justify-center">
+                    <Sparkles size={18} className="text-orange-400" />
                 </div>
             </div>
             <div className="hidden md:block absolute bottom-[25%] left-[5%] animate-float-slow opacity-40" style={{ animationDelay: '1s' }}>
@@ -34,8 +34,8 @@ export default function DiloMascot({ alt }) {
                 </div>
             </div>
             <div className="hidden md:block absolute top-[45%] right-[0%] animate-float-slow opacity-40" style={{ animationDelay: '2s' }}>
-                <div className="w-10 h-10 rounded-full bg-purple-500/10 backdrop-blur-sm border border-purple-400/20 flex items-center justify-center">
-                    <MessageSquare size={18} className="text-purple-400" />
+                <div className="w-10 h-10 rounded-full bg-blue-500/10 backdrop-blur-sm border border-blue-400/20 flex items-center justify-center">
+                    <MessageSquare size={18} className="text-blue-400" />
                 </div>
             </div>
 
@@ -46,7 +46,7 @@ export default function DiloMascot({ alt }) {
                     }`}
                 style={{
                     animation: 'float-slow 6s ease-in-out infinite',
-                    filter: 'drop-shadow(0 30px 80px rgba(6, 182, 212, 0.6))',
+                    filter: 'drop-shadow(0 30px 80px rgba(255, 77, 28, 0.45))',
                 }}
             >
                 {/* Mascot Image */}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import iziToast from 'izitoast';
-import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon } from 'lucide-react';
+import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import QRCodeLib from "react-qr-code";
 const QRCode = QRCodeLib.default || QRCodeLib;
@@ -701,7 +701,7 @@ export default function AdminPanel() {
   };
 
   return (
-    <div className={cn("min-h-screen flex font-sans transition-colors duration-300", isDarkMode ? "bg-[#0a0c14]" : "bg-slate-50")}>
+    <div className={cn("min-h-screen flex font-sans transition-colors duration-300", isDarkMode ? "grain-overlay bg-admin-bg-dark" : "bg-slate-50")}>
 
       {/* MOBILE HEADER */}
       <div className="md:hidden bg-secondary text-white p-4 flex justify-between items-center fixed top-0 left-0 right-0 z-50">
@@ -732,83 +732,143 @@ export default function AdminPanel() {
             <Building2 size={24} className="text-white" />
           </div>
           <div>
-            <h1 className="font-bold text-lg tracking-tight">Dilo Admin</h1>
+            <h1 className="font-display font-bold text-lg tracking-tight">Dilo Admin</h1>
             <button onClick={openEditProfileModal} className="text-xs text-white/50 hover:text-white underline">Editar mi Perfil</button>
           </div>
         </div>
 
-        <div className="p-4 space-y-6 flex-1">
+        <div className="p-4 space-y-6 flex-1 overflow-y-auto">
           {/* Business Selector */}
           <div>
             <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-2 block">Tu Negocio</label>
             <select
               value={selectedBizId || ''}
               onChange={e => setSelectedBizId(e.target.value)}
-              className="w-full bg-white/5 border border-white/10 rounded-md p-2 text-sm focus:ring-primary focus:bg-white/10 transition-all outline-none"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary/40 focus:bg-white/8 transition-all appearance-none cursor-pointer"
             >
-              {businesses.map(b => <option key={b.id} value={b.id} className="text-slate-900">{b.name}</option>)}
+              {businesses.map(b => <option key={b.id} value={b.id} className="text-slate-900 bg-white">{b.name}</option>)}
             </select>
           </div>
 
           {/* Navigation */}
-          <nav className="space-y-1">
-            <Button
-              variant="ghost"
-              className={cn("w-full justify-start gap-3", activeTab === 'dashboard' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
-              onClick={() => switchTab('dashboard')}
-            >
-              <LayoutDashboard size={18} /> Dashboard
-            </Button>
-            <Button
-              variant="ghost"
-              className={cn("w-full justify-start gap-3", activeTab === 'orders' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
-              onClick={() => switchTab('orders')}
-            >
-              <ClipboardList size={18} /> Pedidos Activos
-            </Button>
-            <Button
-              variant="ghost"
-              className={cn("w-full justify-start gap-3", activeTab === 'reviews' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
-              onClick={() => switchTab('reviews')}
-            >
-              <span className="material-symbols-outlined text-[18px]">grade</span> Reseñas
-            </Button>
-            <Button
-              variant="ghost"
-              className={cn("w-full justify-start gap-3", activeTab === 'setup' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
-              onClick={() => switchTab('setup')}
-            >
-              <Settings size={18} /> Configuración IA
-            </Button>
-            <Button
-              variant="ghost"
-              className={cn("w-full justify-start gap-3", activeTab === 'calendar' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
-              onClick={() => switchTab('calendar')}
-            >
-              <Clock size={18} /> Calendario / Citas
-            </Button>
-            <Button
-              variant="ghost"
-              className={cn("w-full justify-start gap-3", activeTab === 'export' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
-              onClick={() => switchTab('export')}
-            >
-              <Code size={18} /> Integrar Chatbot
-            </Button>
-            <Button
-              variant="ghost"
-              className={cn("w-full justify-start gap-3 relative", activeTab === 'notifications' ? "bg-white/10 text-white" : "text-white/60 hover:text-white hover:bg-white/5")}
-              onClick={() => switchTab('notifications')}
-            >
-              <Bell size={18} /> Notificaciones
-              {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length > 0 && (
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center">
-                  <span className="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative flex items-center justify-center h-5 w-5 rounded-full bg-red-500 text-white text-[10px] font-bold">
-                    {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length}
+          <nav className="space-y-5">
+
+            {/* --- Principal --- */}
+            <div className="space-y-0.5">
+              <Button
+                variant="ghost"
+                className={cn(
+                  "w-full justify-start gap-3 rounded-lg transition-all",
+                  activeTab === 'dashboard'
+                    ? "border-l-2 border-primary bg-primary/10 text-white pl-[calc(0.75rem-2px)]"
+                    : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                )}
+                onClick={() => switchTab('dashboard')}
+              >
+                <LayoutDashboard size={17} /> Dashboard
+              </Button>
+            </div>
+
+            {/* --- Operaciones --- */}
+            <div className="space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-white/25 px-3 pb-1">Operaciones</p>
+              <Button
+                variant="ghost"
+                className={cn(
+                  "w-full justify-start gap-3 rounded-lg transition-all",
+                  activeTab === 'orders'
+                    ? "border-l-2 border-primary bg-primary/10 text-white pl-[calc(0.75rem-2px)]"
+                    : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                )}
+                onClick={() => switchTab('orders')}
+              >
+                <ClipboardList size={17} /> Pedidos Activos
+              </Button>
+              <Button
+                variant="ghost"
+                className={cn(
+                  "w-full justify-start gap-3 rounded-lg transition-all",
+                  activeTab === 'calendar'
+                    ? "border-l-2 border-primary bg-primary/10 text-white pl-[calc(0.75rem-2px)]"
+                    : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                )}
+                onClick={() => switchTab('calendar')}
+              >
+                <Clock size={17} /> Calendario / Citas
+              </Button>
+            </div>
+
+            {/* --- Clientes --- */}
+            <div className="space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-white/25 px-3 pb-1">Clientes</p>
+              <Button
+                variant="ghost"
+                className={cn(
+                  "w-full justify-start gap-3 rounded-lg transition-all",
+                  activeTab === 'reviews'
+                    ? "border-l-2 border-primary bg-primary/10 text-white pl-[calc(0.75rem-2px)]"
+                    : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                )}
+                onClick={() => switchTab('reviews')}
+              >
+                <span className="material-symbols-outlined text-[17px]">grade</span> Reseñas
+              </Button>
+            </div>
+
+            {/* --- Negocio --- */}
+            <div className="space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-white/25 px-3 pb-1">Negocio</p>
+              <Button
+                variant="ghost"
+                className={cn(
+                  "w-full justify-start gap-3 rounded-lg transition-all",
+                  activeTab === 'setup'
+                    ? "border-l-2 border-primary bg-primary/10 text-white pl-[calc(0.75rem-2px)]"
+                    : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                )}
+                onClick={() => switchTab('setup')}
+              >
+                <Settings size={17} /> Configuración IA
+              </Button>
+              <Button
+                variant="ghost"
+                className={cn(
+                  "w-full justify-start gap-3 rounded-lg transition-all",
+                  activeTab === 'export'
+                    ? "border-l-2 border-primary bg-primary/10 text-white pl-[calc(0.75rem-2px)]"
+                    : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                )}
+                onClick={() => switchTab('export')}
+              >
+                <Code size={17} /> Integrar Chatbot
+              </Button>
+            </div>
+
+            {/* --- Sistema --- */}
+            <div className="space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-white/25 px-3 pb-1">Sistema</p>
+              <Button
+                variant="ghost"
+                className={cn(
+                  "w-full justify-start gap-3 rounded-lg relative transition-all",
+                  activeTab === 'notifications'
+                    ? "border-l-2 border-primary bg-primary/10 text-white pl-[calc(0.75rem-2px)]"
+                    : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                )}
+                onClick={() => switchTab('notifications')}
+              >
+                <Bell size={17} /> Notificaciones
+                {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length > 0 && (
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center">
+                    <span className="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative flex items-center justify-center h-5 w-5 rounded-full bg-red-500 text-white text-[10px] font-bold">
+                      {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length}
+                    </span>
                   </span>
-                </span>
-              )}
-            </Button>
+                )}
+              </Button>
+            </div>
+
           </nav>
         </div>
 
@@ -831,15 +891,16 @@ export default function AdminPanel() {
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className={cn("flex-1 p-8 overflow-y-auto mt-16 md:mt-0 transition-colors duration-300", isDarkMode ? "bg-[#0a0c14] text-white" : "bg-slate-50")}>
+      <main className={cn("flex-1 p-8 overflow-y-auto mt-16 md:mt-0 transition-colors duration-300", isDarkMode ? "bg-admin-bg-dark text-white" : "bg-slate-50")}>
 
         {/* === ALERT BANNERS === */}
         {(() => {
           const biz = businesses.find(b => b.id == selectedBizId);
           if (!biz) return null;
           const isPro = biz.plan_tier === 'PRO';
+          const isBasic = biz.plan_tier === 'BASIC';
           const isEnterprise = biz.plan_tier === 'ENTERPRISE';
-          const limit = isEnterprise ? 5000 : isPro ? 2000 : 100;
+          const limit = isEnterprise ? 5000 : isPro ? 2000 : 500;
           const extraMessages = biz.extra_messages || 0;
           const used = metrics.conversations_used || 0;
           const originalExtraForUI = extraMessages + Math.max(0, used - limit);
@@ -851,16 +912,16 @@ export default function AdminPanel() {
           return (
             <div className="max-w-6xl mx-auto space-y-2 mb-4">
               {/* Paid Plan Expiration Warning */}
-              {(isPro || isEnterprise) && daysLeft !== null && daysLeft <= 5 && daysLeft > 0 && (
+              {(isBasic || isPro || isEnterprise) && daysLeft !== null && daysLeft <= 5 && daysLeft > 0 && (
                 <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-red-50 text-red-800 border-red-200 border text-sm dark:bg-red-900/20 dark:border-red-800 dark:text-red-400">
                   <span className="text-lg">🔴</span>
-                  <span className="font-medium">Tu plan {isEnterprise ? 'ENTERPRISE' : 'PRO'} vence en {daysLeft} día{daysLeft !== 1 ? 's' : ''}. Renueva para no perder acceso a la IA avanzada.</span>
+                  <span className="font-medium">Tu plan {isEnterprise ? 'ENTERPRISE' : isPro ? 'PRO' : 'BÁSICO'} vence en {daysLeft} día{daysLeft !== 1 ? 's' : ''}. Renueva para no perder acceso a la IA avanzada.</span>
                 </div>
               )}
-              {(isPro || isEnterprise) && daysLeft !== null && daysLeft <= 0 && (
+              {(isBasic || isPro || isEnterprise) && daysLeft !== null && daysLeft <= 0 && (
                 <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-red-100 border border-red-300 text-red-900 text-sm dark:bg-red-900/40 dark:border-red-800 dark:text-red-300">
                   <span className="text-lg">⛔</span>
-                  <span className="font-medium">Tu plan {isEnterprise ? 'ENTERPRISE' : 'PRO'} ha expirado. Tu negocio bajó a Starter.</span>
+                  <span className="font-medium">Tu plan {isEnterprise ? 'ENTERPRISE' : isPro ? 'PRO' : 'BÁSICO'} ha expirado. Tu negocio bajó a Trial.</span>
                 </div>
               )}
               {/* Usage Warning (>80%) */}
@@ -898,8 +959,9 @@ export default function AdminPanel() {
         {activeTab === 'dashboard' && (() => {
           const biz = businesses.find(b => b.id == selectedBizId);
           const isPro = biz?.plan_tier === 'PRO';
+          const isBasic = biz?.plan_tier === 'BASIC';
           const isEnterprise = biz?.plan_tier === 'ENTERPRISE';
-          const limit = isEnterprise ? 5000 : isPro ? 2000 : 100;
+          const limit = isEnterprise ? 5000 : isPro ? 2000 : 500;
           const extraMessages = biz?.extra_messages || 0;
           const used = metrics.conversations_used || 0;
           const originalExtraForUI = extraMessages + Math.max(0, used - limit);
@@ -970,11 +1032,11 @@ export default function AdminPanel() {
                       </div>
 
                       <div className={cn("rounded-xl border p-5 shadow-sm relative overflow-hidden group kpi-card kpi-card-purple cursor-default", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
-                        <div className="absolute -top-6 -right-6 w-20 h-20 bg-purple-500/10 rounded-full blur-lg group-hover:bg-purple-500/20 transition-colors"></div>
+                        <div className="absolute -top-6 -right-6 w-20 h-20 bg-primary/10 rounded-full blur-lg group-hover:bg-primary/20 transition-colors"></div>
                         <div className="flex items-center justify-between mb-3">
                           <span className={cn("text-xs font-semibold uppercase tracking-wider", isDarkMode ? "text-slate-500" : "text-slate-400")}>IA Chats</span>
-                          <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
-                            <Bot size={16} className="text-purple-600" />
+                          <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                            <Bot size={16} className="text-primary" />
                           </div>
                         </div>
                         <p className={cn("text-2xl font-bold", isDarkMode ? "text-white" : "text-slate-800")}>
@@ -982,7 +1044,7 @@ export default function AdminPanel() {
                         </p>
                         <div className={cn("w-full rounded-full h-1.5 mt-2", isDarkMode ? "bg-slate-700" : "bg-slate-100")}>
                           <div
-                            className={cn("h-1.5 rounded-full transition-all", usagePercent > 80 ? "bg-red-500" : usagePercent > 50 ? "bg-orange-500" : "bg-purple-500")}
+                            className={cn("h-1.5 rounded-full transition-all", usagePercent > 80 ? "bg-red-500" : usagePercent > 50 ? "bg-orange-500" : "bg-primary")}
                             style={{ width: `${usagePercent}%` }}
                           ></div>
                         </div>
@@ -994,17 +1056,24 @@ export default function AdminPanel() {
                           ? (isDarkMode ? "bg-indigo-900/20 border-indigo-700/40" : "bg-gradient-to-br from-indigo-50 to-blue-50 border-indigo-200")
                           : isPro
                             ? (isDarkMode ? "bg-yellow-900/20 border-yellow-700/40" : "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200")
-                            : (isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")
+                            : isBasic
+                              ? (isDarkMode ? "bg-blue-900/20 border-blue-700/40" : "bg-gradient-to-br from-blue-50 to-sky-50 border-blue-200")
+                              : (isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")
                       )}>
                         <div className="flex items-center justify-between mb-3">
                           <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Plan</span>
-                          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", isEnterprise ? "bg-indigo-200" : isPro ? "bg-yellow-200" : "bg-slate-100")}>
-                            <Power size={16} className={isEnterprise ? "text-indigo-700" : isPro ? "text-yellow-700" : "text-slate-500"} />
+                          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", isEnterprise ? "bg-indigo-200" : isPro ? "bg-yellow-200" : isBasic ? "bg-blue-200" : "bg-slate-100")}>
+                            <Power size={16} className={isEnterprise ? "text-indigo-700" : isPro ? "text-yellow-700" : isBasic ? "text-blue-700" : "text-slate-500"} />
                           </div>
                         </div>
-                        <p className={cn("text-xl font-bold", isEnterprise ? "text-purple-800" : isPro ? "text-yellow-800" : "text-slate-800")}>
-                          {isEnterprise ? '👑 ENTERPRISE' : isPro ? '⭐ PRO' : 'Starter'}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          {isEnterprise && <Crown size={15} className="text-indigo-600 shrink-0" />}
+                          {isPro && <Zap size={15} className="text-amber-600 shrink-0" />}
+                          {isBasic && <Star size={15} className="text-blue-500 shrink-0" />}
+                          <p className={cn("text-xl font-bold", isEnterprise ? "text-indigo-800 dark:text-indigo-300" : isPro ? "text-amber-800 dark:text-amber-300" : isBasic ? "text-blue-800 dark:text-blue-300" : isDarkMode ? "text-slate-200" : "text-slate-800")}>
+                            {isEnterprise ? 'Enterprise' : isPro ? 'Pro' : isBasic ? 'Básico' : 'Trial'}
+                          </p>
+                        </div>
                         <p className="text-[11px] text-slate-500 font-medium mt-1">
                           {`${Math.max(limit - (metrics.conversations_used || 0), 0) + extraMessages} mensajes restantes`}
                           {extraMessages > 0 && <span className="text-green-600 font-bold ml-1">(+{extraMessages} acumulados)</span>}
@@ -1034,37 +1103,46 @@ export default function AdminPanel() {
                 const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
                 const peakHourStr = `${peakHour}:00 - ${peakHour + 1}:00`;
 
+                // Eficacia real: órdenes confirmadas / total órdenes (excluye leads cancelados)
+                const confirmedOrders = (orders || []).filter(o => o.status === 'CONFIRMADO' || o.status === 'COMPLETADO').length;
+                const totalOrders = (orders || []).filter(o => o.status !== 'CANCELADO').length;
+                const aiEfficacy = totalOrders > 0 ? Math.round((confirmedOrders / totalOrders) * 100) : null;
+
                 return (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl p-4 border border-indigo-100 relative overflow-hidden">
+                    <div className="bg-gradient-to-br from-blue-50 to-sky-50 dark:from-blue-950/40 dark:to-sky-950/40 rounded-xl p-4 border border-blue-100 dark:border-blue-800/30 relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-3 opacity-10"><Users size={48} /></div>
-                      <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-1">Retención de Clientes</h4>
+                      <h4 className="text-xs font-bold text-blue-500 dark:text-blue-400 uppercase tracking-wider mb-1">Retención de Clientes</h4>
                       <div className="flex items-end gap-2">
-                        <span className="text-3xl font-black text-indigo-900">{retentionRate}%</span>
-                        <span className="text-xs text-indigo-600 mb-1 font-medium">Recurrentes</span>
+                        <span className="text-3xl font-black text-blue-900 dark:text-blue-100">{retentionRate}%</span>
+                        <span className="text-xs text-blue-600 dark:text-blue-400 mb-1 font-medium">Recurrentes</span>
                       </div>
-                      <div className="w-full bg-indigo-200/50 h-1.5 rounded-full mt-3">
-                        <div className="bg-indigo-600 h-1.5 rounded-full" style={{ width: `${retentionRate}%` }}></div>
+                      <div className="w-full bg-blue-200/50 dark:bg-blue-800/30 h-1.5 rounded-full mt-3">
+                        <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${retentionRate}%` }}></div>
                       </div>
                     </div>
 
-                    <div className="bg-gradient-to-br from-purple-50 to-fuchsia-50 rounded-xl p-4 border border-purple-100 relative overflow-hidden">
+                    <div className="bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-800/60 dark:to-blue-950/40 rounded-xl p-4 border border-slate-100 dark:border-slate-700 relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-3 opacity-10"><Clock size={48} /></div>
-                      <h4 className="text-xs font-bold text-purple-400 uppercase tracking-wider mb-1">Hora Pico de Pedidos</h4>
+                      <h4 className="text-xs font-bold text-blue-500 dark:text-blue-400 uppercase tracking-wider mb-1">Hora Pico de Pedidos</h4>
                       <div className="flex items-end gap-2">
-                        <span className="text-3xl font-black text-purple-900">{orders.length > 0 ? peakHourStr : '--:--'}</span>
+                        <span className="text-3xl font-black text-slate-800 dark:text-white">{orders.length > 0 ? peakHourStr : '--:--'}</span>
                       </div>
-                      <p className="text-xs text-purple-600 mt-2 font-medium">Basado en {orders.length} órdenes</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 font-medium">Basado en {orders.length} órdenes</p>
                     </div>
 
-                    <div className="bg-gradient-to-br from-violet-50 to-purple-50 rounded-xl p-4 border border-violet-100 relative overflow-hidden">
+                    <div className="bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/40 dark:to-amber-950/40 rounded-xl p-4 border border-orange-100 dark:border-orange-800/30 relative overflow-hidden">
                       <div className="absolute top-0 right-0 p-3 opacity-10"><Sparkles size={48} /></div>
-                      <h4 className="text-xs font-bold text-violet-400 uppercase tracking-wider mb-1">Eficacia de la IA</h4>
+                      <h4 className="text-xs font-bold text-primary uppercase tracking-wider mb-1">Eficacia de la IA</h4>
                       <div className="flex items-end gap-2">
-                        <span className="text-3xl font-black text-violet-900">98.5%</span>
-                        <span className="text-xs text-violet-600 mb-1 font-medium">Resolución</span>
+                        <span className="text-3xl font-black text-orange-900 dark:text-orange-100">
+                          {aiEfficacy !== null ? `${aiEfficacy}%` : '--'}
+                        </span>
+                        <span className="text-xs text-primary mb-1 font-medium">Confirmados</span>
                       </div>
-                      <p className="text-xs text-violet-500/80 mt-2">Sin intervención humana</p>
+                      <p className="text-xs text-orange-600/80 dark:text-orange-400/80 mt-2">
+                        {totalOrders > 0 ? `${confirmedOrders} de ${totalOrders} pedidos confirmados` : 'Sin datos aún'}
+                      </p>
                     </div>
                   </div>
                 );
@@ -1106,13 +1184,13 @@ export default function AdminPanel() {
                   <div className={cn(
                     "rounded-xl border p-5 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-500",
                     isDarkMode
-                      ? "bg-gradient-to-br from-indigo-950/50 to-purple-950/50 border-purple-800/30"
-                      : "bg-gradient-to-br from-indigo-50 to-purple-50 border-indigo-100"
+                      ? "bg-gradient-to-br from-slate-800/50 to-slate-900/50 border-slate-700/50"
+                      : "bg-gradient-to-br from-slate-50 to-blue-50/30 border-slate-100"
                   )}>
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
-                        <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", isDarkMode ? "bg-purple-800/40" : "bg-indigo-100")}>
-                          <TrendingUp size={20} className={cn(isDarkMode ? "text-purple-300" : "text-indigo-600")} />
+                        <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", isDarkMode ? "bg-primary/20" : "bg-orange-100")}>
+                          <TrendingUp size={20} className="text-primary" />
                         </div>
                         <div>
                           <h4 className={cn("font-bold text-sm", isDarkMode ? "text-white" : "text-slate-800")}>Actividad Semanal</h4>
@@ -1130,50 +1208,50 @@ export default function AdminPanel() {
                         </div>
                       </div>
                     </div>
-                    <div className="h-[200px] w-full">
+                    {/* Pedidos chart */}
+                    <p className={cn("text-[10px] font-bold uppercase tracking-wider mb-1", isDarkMode ? "text-slate-500" : "text-slate-400")}>Pedidos <span className="font-normal normal-case">(unidades)</span></p>
+                    <div className="h-[110px] w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={days} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                        <AreaChart data={days} margin={{ top: 4, right: 10, left: -20, bottom: 0 }}>
                           <defs>
                             <linearGradient id="colorOrders" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                              <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                            </linearGradient>
-                            <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                              <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                              <stop offset="5%" stopColor="#FF4D1C" stopOpacity={0.25} />
+                              <stop offset="95%" stopColor="#FF4D1C" stopOpacity={0} />
                             </linearGradient>
                           </defs>
-                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#334155' : '#e2e8f0'} />
-                          <XAxis dataKey="label" tick={{ fontSize: 11, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
-                          <YAxis tick={{ fontSize: 11, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#334155' : '#e2e8f0'} vertical={false} />
+                          <XAxis dataKey="label" tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
+                          <YAxis tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} width={28} />
                           <Tooltip
-                            contentStyle={{
-                              backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-                              border: `1px solid ${isDarkMode ? '#334155' : '#e2e8f0'}`,
-                              borderRadius: '12px',
-                              boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
-                              fontSize: '12px',
-                              color: isDarkMode ? '#e2e8f0' : '#334155'
-                            }}
-                            formatter={(value, name) => [
-                              name === 'orders' ? value + ' pedidos' : '$' + value.toLocaleString(),
-                              name === 'orders' ? '📦 Pedidos' : '💰 Ingresos'
-                            ]}
+                            contentStyle={{ backgroundColor: isDarkMode ? '#1e293b' : '#fff', border: `1px solid ${isDarkMode ? '#334155' : '#e2e8f0'}`, borderRadius: '10px', fontSize: '12px', color: isDarkMode ? '#e2e8f0' : '#334155' }}
+                            formatter={(value) => [value + ' pedidos', '📦 Pedidos']}
                           />
-                          <Area type="monotone" dataKey="orders" stroke="#8b5cf6" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOrders)" />
-                          <Area type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRevenue)" />
+                          <Area type="monotone" dataKey="orders" stroke="#FF4D1C" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOrders)" dot={false} />
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="flex items-center gap-6 mt-3">
-                      <div className="flex items-center gap-2">
-                        <span className="w-3 h-1.5 rounded-full bg-violet-500"></span>
-                        <span className={cn("text-xs font-medium", isDarkMode ? "text-slate-400" : "text-slate-500")}>Pedidos</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="w-3 h-1.5 rounded-full bg-emerald-500"></span>
-                        <span className={cn("text-xs font-medium", isDarkMode ? "text-slate-400" : "text-slate-500")}>Ingresos</span>
-                      </div>
+                    {/* Ingresos chart */}
+                    <p className={cn("text-[10px] font-bold uppercase tracking-wider mb-1 mt-3", isDarkMode ? "text-slate-500" : "text-slate-400")}>Ingresos <span className="font-normal normal-case">(COP)</span></p>
+                    <div className="h-[110px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={days} margin={{ top: 4, right: 10, left: -20, bottom: 0 }}>
+                          <defs>
+                            <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
+                              <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#334155' : '#e2e8f0'} vertical={false} />
+                          <XAxis dataKey="label" tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
+                          <YAxis tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} width={42}
+                            tickFormatter={v => v >= 1000 ? `$${(v/1000).toFixed(0)}K` : `$${v}`} />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: isDarkMode ? '#1e293b' : '#fff', border: `1px solid ${isDarkMode ? '#334155' : '#e2e8f0'}`, borderRadius: '10px', fontSize: '12px', color: isDarkMode ? '#e2e8f0' : '#334155' }}
+                            formatter={(value) => ['$' + value.toLocaleString() + ' COP', '💰 Ingresos']}
+                          />
+                          <Area type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRevenue)" dot={false} />
+                        </AreaChart>
+                      </ResponsiveContainer>
                     </div>
                   </div>
                 );
@@ -1249,41 +1327,65 @@ export default function AdminPanel() {
                         Citas
                       </Button>
                       <Button variant="outline" className={cn("h-16 flex flex-col gap-1.5 text-xs", isDarkMode ? "hover:bg-white/5 border-slate-700" : "hover:bg-slate-50")} onClick={() => setActiveTab('export')}>
-                        <Code size={20} className="text-purple-500" />
+                        <Code size={20} className="text-primary" />
                         Widget
                       </Button>
                     </div>
                   </div>
 
-                  {(isPro || isEnterprise) ? (
+                  {(isBasic || isPro || isEnterprise) ? (
                     <div className={cn(
                       "rounded-xl p-5 border flex items-center gap-4",
-                      isEnterprise ? "bg-gradient-to-br from-purple-50 to-indigo-50 border-purple-200" : "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200"
+                      isEnterprise ? "bg-gradient-to-br from-purple-50 to-indigo-50 border-purple-200 dark:from-purple-900/20 dark:to-indigo-900/20 dark:border-purple-800/40"
+                        : isPro ? "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200 dark:from-yellow-900/20 dark:to-amber-900/20 dark:border-yellow-800/40"
+                        : "bg-gradient-to-br from-blue-50 to-sky-50 border-blue-200 dark:from-blue-900/20 dark:to-sky-900/20 dark:border-blue-800/40"
                     )}>
                       <div className={cn(
                         "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                        isEnterprise ? "bg-purple-200" : "bg-yellow-200"
+                        isEnterprise ? "bg-purple-200 dark:bg-purple-800/40" : isPro ? "bg-yellow-200 dark:bg-yellow-800/40" : "bg-blue-200 dark:bg-blue-800/40"
                       )}>
-                        <span className="text-lg">{isEnterprise ? '👑' : '⭐'}</span>
+                        {isEnterprise
+                          ? <Crown size={18} className="text-purple-700 dark:text-purple-300" />
+                          : isPro
+                            ? <Zap size={18} className="text-yellow-700 dark:text-yellow-300" />
+                            : <Star size={18} className="text-blue-700 dark:text-blue-300" />
+                        }
                       </div>
                       <div>
-                        <p className={cn("font-bold text-sm", isEnterprise ? "text-purple-800" : "text-yellow-800")}>
-                          {isEnterprise ? 'Plan ENTERPRISE' : 'Plan PRO Activo'}
+                        <p className={cn("font-bold text-sm", isEnterprise ? "text-purple-800 dark:text-purple-200" : isPro ? "text-yellow-800 dark:text-yellow-200" : "text-blue-800 dark:text-blue-200")}>
+                          {isEnterprise ? 'Plan Enterprise' : isPro ? 'Plan Pro Activo' : 'Plan Básico Activo'}
                         </p>
-                        <p className={cn("text-xs", isEnterprise ? "text-purple-700/70" : "text-yellow-700/70")}>
-                          {isEnterprise ? '5,000 conversaciones, soporte prioritario y API dedicada.' : 'IA avanzada, voz y 2,000 conversaciones.'}
+                        <p className={cn("text-xs", isEnterprise ? "text-purple-700/70 dark:text-purple-400" : isPro ? "text-yellow-700/70 dark:text-yellow-400" : "text-blue-700/70 dark:text-blue-400")}>
+                          {isEnterprise ? '5,000 conversaciones, soporte prioritario y API dedicada.' : isPro ? 'IA avanzada, voz y 2,000 conversaciones.' : 'IA conversacional activa · 500 msgs/mes.'}
                         </p>
                       </div>
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {/* Plan Pro */}
-                      <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-5 text-white shadow-xl">
-                        <h3 className="font-bold text-base mb-1.5 flex items-center gap-2">
-                          <Smartphone size={18} className="text-yellow-400" /> Plan Pro
+                      {/* Plan Básico */}
+                      <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl p-4 text-white shadow-xl border border-blue-500/20">
+                        <h3 className="font-bold text-sm mb-1 flex items-center gap-2">
+                          <Star size={15} className="text-blue-400" /> Plan Básico
                         </h3>
-                        <p className="text-slate-400 text-xs mb-4 leading-relaxed">
-                          Desbloquea IA avanzada que toma pedidos sola y entiende notas de voz complejas.
+                        <p className="text-slate-400 text-xs mb-3 leading-relaxed">
+                          500 msgs/mes con IA completa. Productos ilimitados.
+                        </p>
+                        <Button
+                          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm h-9"
+                          onClick={() => openWompiCheckout(selectedBizId, 'BASIC', 5900000)}
+                          disabled={!selectedBizId}
+                        >
+                          Activar Básico ($59.000 COP)
+                        </Button>
+                      </div>
+
+                      {/* Plan Pro */}
+                      <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-4 text-white shadow-xl">
+                        <h3 className="font-bold text-sm mb-1 flex items-center gap-2">
+                          <Zap size={15} className="text-yellow-400" /> Plan Pro
+                        </h3>
+                        <p className="text-slate-400 text-xs mb-3 leading-relaxed">
+                          2,000 msgs/mes · Marca propia · Imágenes en catálogo.
                         </p>
                         <Button
                           className="w-full bg-white text-slate-900 hover:bg-slate-200 font-bold text-sm h-9"
@@ -1295,17 +1397,17 @@ export default function AdminPanel() {
                       </div>
 
                       {/* Plan Enterprise */}
-                      <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-xl p-5 text-white shadow-xl border border-purple-500/30">
-                        <div className="flex items-center justify-between mb-1.5">
-                          <h3 className="font-bold text-base flex items-center gap-2">
-                            <Bot size={18} className="text-purple-400" /> Enterprise
+                      <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-xl p-4 text-white shadow-xl border border-purple-500/30">
+                        <div className="flex items-center justify-between mb-1">
+                          <h3 className="font-bold text-sm flex items-center gap-2">
+                            <Bot size={15} className="text-purple-400" /> Enterprise
                           </h3>
-                          <span className="bg-purple-500/20 text-purple-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          <span className="bg-purple-500/20 text-purple-300 text-[9px] font-bold px-2 py-0.5 rounded-full">
                             MÁXIMO PODER
                           </span>
                         </div>
-                        <p className="text-indigo-200 text-xs mb-4 leading-relaxed">
-                          5,000 conversaciones, soporte prioritario, analíticas avanzadas y más.
+                        <p className="text-indigo-200 text-xs mb-3 leading-relaxed">
+                          5,000 msgs/mes · Analíticas avanzadas · Soporte VIP.
                         </p>
                         <Button
                           className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm h-9 shadow-lg shadow-purple-900/50"
@@ -1331,7 +1433,7 @@ export default function AdminPanel() {
             return (
               <div key={tabKey} className="w-full flex-1 flex flex-col overflow-hidden admin-tab-enter">
                 {/* Toolbar Header (Inside view for focus) */}
-                <header className="px-6 py-4 bg-white dark:bg-[#0a0c14] border-b border-slate-200 dark:border-white/5 flex items-center justify-between shrink-0">
+                <header className="px-6 py-4 bg-white dark:bg-admin-bg-dark border-b border-slate-200 dark:border-white/5 flex items-center justify-between shrink-0">
                   <div>
                     <h2 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">
                       {businesses.find(b => b.id == selectedBizId)?.category === 'RESTAURANTE' ? 'Operaciones de Cocina' : 'Gestión de Servicios'}
@@ -1419,7 +1521,7 @@ export default function AdminPanel() {
                   </div>
                 </header>
 
-                <div className="flex-1 bg-background-light dark:bg-[#0a0c14] overflow-hidden">
+                <div className="flex-1 bg-background-light dark:bg-admin-bg-dark overflow-hidden">
                   <OperationsBoard
                     category={businesses.find(b => b.id == selectedBizId)?.category || 'RESTAURANTE'}
                     onViewDetails={(order) => setSelectedOrder(order)}
@@ -1500,9 +1602,12 @@ export default function AdminPanel() {
               <div className="space-y-4">
                 <h3 className="font-bold text-lg text-slate-700 dark:text-slate-200">Historial Reciente</h3>
                 {reviews.length === 0 ? (
-                  <div className="text-center py-10 text-slate-400 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700">
-                    <span className="material-symbols-outlined text-4xl mb-2">reviews</span>
-                    <p>Aún no tienes reseñas.</p>
+                  <div className="text-center py-14 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 flex flex-col items-center gap-3">
+                    <img src="/mascot.png" alt="Dilo" className="w-16 h-16 opacity-50 empty-state-mascot" width="64" height="64" loading="lazy" />
+                    <div>
+                      <p className="font-semibold text-slate-600 dark:text-slate-300 text-sm">Aún sin reseñas</p>
+                      <p className="text-xs text-slate-400 mt-1 max-w-[200px] mx-auto leading-relaxed">Cuando tus clientes califiquen su experiencia, aparecerán aquí.</p>
+                    </div>
                   </div>
                 ) : (
                   reviews.map(r => (
@@ -1904,7 +2009,7 @@ export default function AdminPanel() {
                 <Card className="border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow">
                   <CardHeader>
                     <CardTitle className="text-lg text-slate-800 dark:text-white flex items-center gap-2">
-                      <span className="material-symbols-outlined text-purple-600">qr_code_2</span> Código QR
+                      <span className="material-symbols-outlined text-primary">qr_code_2</span> Código QR
                     </CardTitle>
                     <CardDescription>Para mesas, mostrador o volantes.</CardDescription>
                   </CardHeader>
@@ -2041,12 +2146,12 @@ export default function AdminPanel() {
               </header>
 
               {broadcasts.filter(b => !dismissedBroadcasts.includes(b.id)).length === 0 ? (
-                <div className="text-center py-16">
-                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 mb-4">
-                    <Bell size={28} className="text-slate-400" />
+                <div className="text-center py-20 flex flex-col items-center gap-3">
+                  <img src="/mascot.png" alt="Dilo" className="w-16 h-16 opacity-40 empty-state-mascot" width="64" height="64" loading="lazy" />
+                  <div>
+                    <h3 className="font-semibold text-slate-600 dark:text-slate-300 text-sm">Todo tranquilo</h3>
+                    <p className="text-xs text-slate-400 mt-1">Sin notificaciones nuevas por ahora.</p>
                   </div>
-                  <h3 className="text-lg font-semibold text-slate-600 dark:text-slate-300">Sin notificaciones</h3>
-                  <p className="text-sm text-slate-400 mt-1">Cuando haya anuncios nuevos aparecerán aquí</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -2159,7 +2264,7 @@ export default function AdminPanel() {
               { key: 'rules', label: 'Reglas', icon: <Bot size={14} />, color: 'text-blue-600' },
               { key: 'schedule', label: 'Horarios', icon: <Clock size={14} />, color: 'text-green-600' },
               { key: 'products', label: 'Menú', icon: <Utensils size={14} />, color: 'text-orange-600' },
-              { key: 'brand', label: 'Marca', icon: <Palette size={14} />, color: 'text-purple-600' },
+              { key: 'brand', label: 'Marca', icon: <Palette size={14} />, color: 'text-primary' },
             ].map(tab => (
               <button
                 key={tab.key}
@@ -2218,7 +2323,7 @@ export default function AdminPanel() {
               </button>
               <button
                 onClick={() => setActiveEditTab('brand')}
-                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'brand' ? "bg-white dark:bg-slate-700 text-purple-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
+                className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'brand' ? "bg-white dark:bg-slate-700 text-primary shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
               >
                 <Palette size={16} /> Marca / Colores
               </button>
@@ -2591,11 +2696,11 @@ export default function AdminPanel() {
               {/* TAB: BRAND */}
               {activeEditTab === 'brand' && (
                 <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
-                  <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-800/40 rounded-lg p-4 flex gap-3">
-                    <div className="p-2 bg-purple-100/50 dark:bg-purple-800/30 rounded-lg h-fit"><Palette className="text-purple-600 dark:text-purple-400" size={20} /></div>
+                  <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-800/40 rounded-lg p-4 flex gap-3">
+                    <div className="p-2 bg-orange-100/50 dark:bg-orange-800/30 rounded-lg h-fit"><Palette className="text-primary" size={20} /></div>
                     <div>
-                      <h4 className="font-bold text-purple-900 dark:text-purple-300 text-sm">Personalización de Marca</h4>
-                      <p className="text-xs text-purple-700/80 dark:text-purple-400/80 mt-1 leading-relaxed">
+                      <h4 className="font-bold text-orange-900 dark:text-orange-200 text-sm">Personalización de Marca</h4>
+                      <p className="text-xs text-orange-700/80 dark:text-orange-400/80 mt-1 leading-relaxed">
                         Personaliza los colores y el logo de tu chatbot. Los clientes verán tu marca en lugar de Dilo.
                         <br /><span className="font-semibold">Solo Plan PRO.</span> En el plan gratuito el chat lleva la marca Dilo.
                       </p>
@@ -2608,11 +2713,11 @@ export default function AdminPanel() {
                     const _tier = _biz?.plan_tier || 'FREE';
                     const _exp = _biz?.plan_expires_at;
                     const _active = !_exp || new Date(_exp.replace(' ', 'T')) > new Date();
-                    const _locked = _tier === 'FREE' || !_active;
+                    const _locked = _tier === 'FREE' || _tier === 'BASIC' || !_active;
                     return _locked ? (
                       <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 rounded-lg p-4 text-center">
-                        <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">🔒 Requiere plan PRO o ENTERPRISE</p>
-                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Los cambios de logo y color no se guardarán en el plan gratuito. Actualiza para activar tu marca propia.</p>
+                        <p className="text-sm font-semibold text-amber-800 dark:text-amber-200 flex items-center justify-center gap-1.5"><Lock size={13} /> Requiere plan PRO o ENTERPRISE</p>
+                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">La marca propia (logo y colores) está disponible desde el plan PRO. Actualiza para eliminar la marca DILO.</p>
                       </div>
                     ) : null;
                   })()}
@@ -2888,9 +2993,9 @@ export default function AdminPanel() {
               return (
                 <div className="space-y-2">
                   <label className="text-sm font-medium flex items-center gap-2">
-                    <Camera size={14} className="text-purple-500" />
+                    <Camera size={14} className="text-primary" />
                     Foto del Producto
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-300">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-primary dark:bg-primary/20 dark:text-orange-300">
                       {biz?.plan_tier}
                     </span>
                   </label>
@@ -2978,7 +3083,7 @@ export default function AdminPanel() {
                   onChange={(e) => setImportFile(e.target.files[0])}
                   className="absolute inset-0 opacity-0 cursor-pointer"
                 />
-                <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 dark:text-indigo-400 rounded-full flex items-center justify-center mb-3">
+                <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400 rounded-full flex items-center justify-center mb-3">
                   <Bot size={24} />
                 </div>
                 <p className="font-medium text-slate-700 dark:text-slate-200">{importFile ? importFile.name : "Sube tu Menú en PDF"}</p>
@@ -2994,7 +3099,7 @@ export default function AdminPanel() {
       {/* ===== FLOATING SUPPORT BUTTON ===== */}
       <button
         onClick={() => setIsSupportOpen(true)}
-        className="fixed bottom-24 right-5 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center hover:scale-110 hover:shadow-xl transition-all duration-200 group"
+        className="fixed bottom-24 right-5 z-50 w-14 h-14 rounded-full bg-gradient-to-br from-primary to-red-600 text-white shadow-lg shadow-primary/30 flex items-center justify-center hover:scale-110 hover:shadow-xl transition-all duration-200 group"
         title="¿Necesitas ayuda?"
       >
         <HelpCircle size={26} className="group-hover:rotate-12 transition-transform" />

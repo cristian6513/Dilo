@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 
 from flask import Flask, jsonify, request
 from sqlalchemy.sql import func
+from sqlalchemy.orm import joinedload, subqueryload
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -330,7 +331,7 @@ with app.app_context():
             with db.engine.connect() as conn:
                 conn.execute(text(sql))
                 conn.commit()
-                print(f"Migration OK: {sql}")
+                logger.info(f"✅ Migration OK: {sql[:80]}")
         except Exception:
             pass
 
@@ -430,7 +431,7 @@ def parse_products_with_ai(menu_text):
                 all_products.extend(chunk_products)
                 
         except Exception as e:
-            print(f"❌ ERROR EXTRACTING MENU CHUNK {i}: {str(e)}")
+            logger.warning(f"⚠️ [Setup] Error extrayendo chunk de menú #{i}: {e}")
             continue
 
     return all_products
@@ -595,7 +596,7 @@ def stripe_webhook():
             user = db.session.get(User, int(user_id))
             if user:
                 user.is_pro = True
-                print(f"✅ User {user.email} upgraded to PRO")
+                logger.info(f"✅ [Stripe] User {user.email} upgraded to PRO")
                 
                 # Update specific business if provided, or all businesses owned by user?
                 # For now, let's upgrade the user globally (simpler) or specific biz logic
@@ -631,18 +632,18 @@ def stripe_webhook():
 def get_businesses():
     """Public marketplace listing with ratings."""
     businesses = Business.query.all()
+
+    # Batch all rating aggregations in a single query to avoid N+1
+    rating_rows = db.session.query(
+        Review.business_id,
+        func.avg(Review.rating).label('average'),
+        func.count(Review.id).label('count')
+    ).group_by(Review.business_id).all()
+    rating_map = {r.business_id: (round(r.average, 1) if r.average else 0, r.count) for r in rating_rows}
+
     result = []
-    
     for b in businesses:
-
-        stats = db.session.query(
-            func.avg(Review.rating).label('average'),
-            func.count(Review.id).label('count')
-        ).filter(Review.business_id == b.id).first()
-        
-        avg_rating = round(stats.average, 1) if stats.average else 0
-        total_reviews = stats.count
-
+        avg_rating, total_reviews = rating_map.get(b.id, (0, 0))
         b_dict = b.to_dict()
         b_dict.pop('raw_context', None)  # SECURITY: Never expose knowledge base publicly
         b_dict.pop('owner_id', None)     # SECURITY: Never expose owner ID publicly
@@ -726,7 +727,7 @@ def setup_business():
     # SECURITY: user.is_pro is never reset when plan expires, so check for an active paid business instead
     has_active_paid_biz = Business.query.filter(
         Business.owner_id == current_user['id'],
-        Business.plan_tier.in_(['PRO', 'ENTERPRISE']),
+        Business.plan_tier.in_(['BASIC', 'PRO', 'ENTERPRISE']),
         db.or_(Business.plan_expires_at == None, Business.plan_expires_at > datetime.utcnow())
     ).first()
     USER_IS_PRO = has_active_paid_biz is not None
@@ -788,7 +789,8 @@ def setup_business():
                 extracted = ""
                 for page in pdf.pages: extracted += page.extract_text() + "\n"
                 menu_text += "\n" + extracted
-            except: pass
+            except Exception as e:
+                logger.warning(f"⚠️ [Setup] Legacy PDF parse error for '{file.filename}': {e}")
 
 
 
@@ -806,11 +808,16 @@ def setup_business():
         return jsonify({"error": "PDF Image Detected", "warnings": warnings}), 409
 
     try:
+        # Inherit the actual plan tier and expiry from the user's existing paid business
+        _inherited_tier = has_active_paid_biz.plan_tier if has_active_paid_biz else 'FREE'
+        _inherited_expires = has_active_paid_biz.plan_expires_at if has_active_paid_biz else None
+
         new_biz = Business(
             name=business_name,
             category=category,
             raw_context=rules_text,
-            plan_tier='FREE' if not USER_IS_PRO else 'PRO',
+            plan_tier=_inherited_tier,
+            plan_expires_at=_inherited_expires,
             is_bot_active=True,
             owner_id=current_user['id'],
             address=data.get('address'),
@@ -859,7 +866,7 @@ def setup_business():
                     )
                     db.session.add(kb_item)
                 except Exception as e:
-                    print(f"Embedding error: {e}")
+                    logger.warning(f"⚠️ [Embedding] Error generando embedding para chunk: {e}")
                     continue
             
 
@@ -871,16 +878,18 @@ def setup_business():
             if isinstance(manual_products, str):
                 try:
                     manual_products = json.loads(manual_products)
-                except:
+                except (ValueError, TypeError):
                     manual_products = []
-            
+
             for prod in manual_products:
                 try:
                     _raw_price = prod.get('price', 0)
                     price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
                     new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
                     db.session.add(new_product)
-                except: continue
+                except Exception as e:
+                    logger.warning(f"⚠️ [Setup] Producto manual omitido: {prod} — {e}")
+                    continue
 
         elif len(menu_text) > 10:
             try:
@@ -891,9 +900,11 @@ def setup_business():
                         price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
                         new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
                         db.session.add(new_product)
-                    except: continue
+                    except Exception as e:
+                        logger.warning(f"⚠️ [Setup] Producto omitido (datos inválidos): {prod} — {e}")
+                        continue
             except Exception as e:
-                print(f"Menu extraction error: {str(e)}")
+                logger.warning(f"⚠️ [Setup] Error extrayendo productos con IA: {e}")
 
 
 
@@ -919,12 +930,15 @@ def get_business_orders(business_id):
     if business.owner_id != current_user['id']:
         return jsonify({"error": "No tienes permiso para ver estos pedidos"}), 403
 
-    orders = Order.query.filter_by(business_id=business_id).order_by(Order.created_at.desc()).all()
+    # Paginate to avoid loading thousands of orders at once
+    limit = request.args.get('limit', 300, type=int)
+    limit = min(limit, 1000)  # Cap at 1000 max
+    orders = Order.query.filter_by(business_id=business_id).order_by(Order.created_at.desc()).limit(limit).all()
 
     # Convert dates to business timezone
     try:
         biz_tz = pytz.timezone(business.timezone or 'America/Bogota')
-    except:
+    except pytz.exceptions.UnknownTimeZoneError:
         biz_tz = pytz.timezone('America/Bogota')
 
     orders_list = []
@@ -1049,7 +1063,7 @@ def get_my_orders():
         # Convert to business timezone
         try:
             biz_tz = pytz.timezone(o.business.timezone or 'America/Bogota') if o.business else pytz.timezone('America/Bogota')
-        except:
+        except pytz.exceptions.UnknownTimeZoneError:
             biz_tz = pytz.timezone('America/Bogota')
 
         utc_dt = o.created_at.replace(tzinfo=pytz.utc) if o.created_at else None
@@ -1123,7 +1137,7 @@ def create_product(business_id):
     if plan == 'FREE':
         current_product_count = Product.query.filter_by(business_id=business_id).count()
         if current_product_count >= 15:
-            return jsonify({"error": "Límite del plan Starter alcanzado (15 productos máximo). Actualiza a PRO para productos ilimitados."}), 403
+            return jsonify({"error": "Límite del Trial Gratuito alcanzado (15 productos máximo). Actualiza a un plan de pago para productos ilimitados."}), 403
 
     data = request.json
     name = data.get('name', 'Nuevo Producto')
@@ -1294,7 +1308,7 @@ def magic_import_products(business_id):
     is_free = plan == 'FREE' or not is_plan_active
     current_product_count = Product.query.filter_by(business_id=business_id).count()
     if is_free and current_product_count >= 15:
-        return jsonify({"error": "Límite del plan Starter alcanzado (15 productos). Actualiza a PRO para importar más."}), 403
+        return jsonify({"error": "Límite del Trial Gratuito alcanzado (15 productos). Actualiza a un plan de pago para importar más."}), 403
     max_to_import = (15 - current_product_count) if is_free else None
 
     menu_text = request.form.get('text', '')
@@ -1322,12 +1336,14 @@ def magic_import_products(business_id):
             new_product = Product(business_id=business_id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
             db.session.add(new_product)
             created_count += 1
-        except: continue
+        except Exception as e:
+            logger.warning(f"⚠️ [Import] Producto omitido en bulk import: {prod.get('name')} — {e}")
+            continue
 
     db.session.commit()
     msg = f"Se importaron {created_count} productos"
     if max_to_import is not None and created_count == max_to_import:
-        msg += f". Límite del plan Starter alcanzado (15 máx). Actualiza a PRO para más."
+        msg += f". Límite del Trial Gratuito alcanzado (15 máx). Actualiza a un plan de pago para más."
     return jsonify({"message": msg, "count": created_count})
 
 
@@ -1551,12 +1567,15 @@ def get_business_reviews(business_id):
     total_reviews = stats.count
 
 
-    reviews_query = Review.query.filter_by(business_id=business_id).order_by(Review.created_at.desc()).limit(20).all()
-    
+    # Eager load user and order relationships to avoid N+1 queries
+    reviews_query = Review.query.filter_by(business_id=business_id)\
+        .options(joinedload(Review.user), joinedload(Review.order))\
+        .order_by(Review.created_at.desc()).limit(20).all()
+
     reviews_list = []
     for r in reviews_query:
         customer_name = r.user.name if r.user else "Usuario"
-        if not customer_name: customer_name = r.order.customer_name or "Anónimo"
+        if not customer_name: customer_name = (r.order.customer_name if r.order else None) or "Anónimo"
 
         reviews_list.append({
             'id': r.id,
@@ -1564,7 +1583,7 @@ def get_business_reviews(business_id):
             'rating': r.rating,
             'comment': r.comment,
             'date': r.created_at.strftime("%Y-%m-%d"),
-            'order_items': r.order.items_summary
+            'order_items': r.order.items_summary if r.order else None
         })
 
     return jsonify({
@@ -1661,7 +1680,7 @@ def chat():
     def format_schedule(schedule_json):
         if not schedule_json: return ""
         try:
-            sched = json.loads(schedule_json)
+            sched = schedule_json if isinstance(schedule_json, dict) else json.loads(schedule_json)
             lines = []
             
 
@@ -1698,8 +1717,9 @@ def chat():
                     else:
                         lines.append(f"- {day_es}: {times}")
             return "\n".join(lines)
-        except:
-            return str(schedule_json) # Fallback
+        except Exception as e:
+            logger.warning(f"⚠️ [Schedule] Error formateando horario: {e}")
+            return "Horarios no disponibles"  # Fallback limpio para la IA
 
     # --- HELPER: USER CONTEXT DETECTION ---
     def get_user_context():
@@ -1728,7 +1748,7 @@ def chat():
                             'email': real_user.email
                         }
             except Exception as e:
-                print(f"User Context Error: {e}")
+                logger.warning(f"⚠️ [UserContext] Error decodificando token de usuario: {e}")
         
         return user_context
 
@@ -1739,8 +1759,10 @@ def chat():
             tz = pytz.timezone(business_tz_name or 'America/Bogota')
             utc_now = datetime.utcnow().replace(tzinfo=pytz.utc)
             local_now = utc_now.astimezone(tz)
-        except:
-            local_now = datetime.utcnow() - timedelta(hours=5) # Fallback Bogota
+        except pytz.exceptions.UnknownTimeZoneError:
+            logger.warning(f"⚠️ [Timezone] Zona horaria desconocida '{business_tz_name}', usando Bogotá")
+            tz = pytz.timezone('America/Bogota')
+            local_now = datetime.utcnow().replace(tzinfo=pytz.utc).astimezone(tz)
 
         days_es = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
         months_es = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", 
@@ -1800,17 +1822,17 @@ HORARIOS DE ATENCIÓN:
    - Horarios, ubicación y normas del negocio.
    - El proceso de pedido/reserva.
 3. SI EL USUARIO PREGUNTA ALGO NO RELACIONADO (ej: deportes, física, noticias, clima, chistes, tareas):
-   - DEBES rechazar amablemente diciendo: "Lo siento, solo puedo ayudarte con información y pedidos de {business.name}."
+   - DEBES rechazar amablemente diciendo: "Lo siento, solo puedo ayudarte con información y servicios de {business.name}."
    - NO inventes información.
    - NO respondas preguntas de cultura general.
 4. BASA TUS RESPUESTAS ÚNICAMENTE EN LA INFORMACIÓN PROPORCIONADA AQUÍ. No uses conocimiento externo.
 
 CRÍTICO - HORARIOS:
-- NO agendes citas fuera de los horarios establecidos arriba.
-- NO crees pedidos ni órdenes fuera del horario de atención. Si el negocio está CERRADO ahora, NO uses la herramienta 'create_order'.
-- Si el día dice "Cerrado", rechaza la orden/cita para ese día amablemente (ofrece otro día).
-- Si el usuario pide una hora fuera del rango, rechaza la hora y ofrece horas disponibles.
-- Si estamos fuera de horario AHORA: puedes conversar, mostrar el menú y tomar pedidos/citas PARA EL FUTURO (mañana u otro día en horario hábil). Solo rechaza si piden para AHORA MISMO.
+- NO agendes citas ni proceses pedidos para AHORA MISMO si el negocio está CERRADO en este momento.
+- SÍ PUEDES tomar pedidos/citas para una fecha FUTURA dentro del horario (usa booking_date con la fecha futura).
+- Si el día de la cita/pedido dice "Cerrado", rechaza amablemente para ese día y ofrece el siguiente día hábil.
+- Si el usuario pide una hora fuera del rango del día, rechaza esa hora y ofrece alternativas disponibles.
+- Cuando estés CERRADO AHORA: puedes conversar y mostrar el menú/servicios. Solo rechaza si el cliente pide atención o entrega INMEDIATA.
 
 {data_collection_note}
 
@@ -1818,7 +1840,7 @@ CRÍTICO - POLÍTICA DE MODIFICACIONES:
 1. Una vez que has usado la herramienta 'create_order' y confirmado, ¡NO LO MODIFIQUES NI CANCELES!
 2. Si el usuario quiere cambiar después de confirmar:
    - Diles que deben contactar al negocio directamente.
-   - Número: {business.owner.phone or 'No disponible'}
+   - Número: {(business.owner.phone if business.owner else None) or 'No disponible'}
    - NO intentes crear una "cancelación" o nueva cita.
 """
 
@@ -1838,7 +1860,7 @@ FLUJO DE VENTA (Sigue estos pasos en orden):
    - Si el cliente pide para MAÑANA u otro día futuro: ¡SÍ PUEDES tomar el pedido! Solo asegúrate de anotar la fecha/hora en las 'notes' o 'booking_date'.
 1. 🎉 Saluda calurosamente y menciona la calificación si existe
 2. 📋 Muestra 3-4 productos destacados del menú
-3. 🛒 Toma el pedido completo (valida que existan en el inventario)
+3. 🛒 Toma el pedido completo (valida que los productos estén en el MENÚ DISPONIBLE arriba)
 4. 📍 Pregunta: "¿Es para comer aquí, recoger o domicilio?"
    - Si DOMICILIO: EXIGE al usuario que comparta su ubicación con el botón de mapa (📍) Y TAMBIÉN que escriba su dirección exacta (casa, apto, etc.). ¡Necesitas ambas cosas para validar la cobertura y gestionar el envío!
 5. 🥗 Pregunta sobre alergias o preferencias alimentarias
@@ -1846,8 +1868,8 @@ FLUJO DE VENTA (Sigue estos pasos en orden):
 7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información de los pasos 1 al 6, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
 8. ✅ Usa create_order INMEDIATAMENTE con:
    - type: "ORDER"
-   - items_summary: "Detalle completo del pedido"
-   - total_amount: precio total en números enteros
+   - items_summary: descripción real del pedido con cantidades (ej: "2x Hamburguesa + 1x Gaseosa")
+   - total_amount: precio total en número entero sin símbolos
    - delivery_address: si aplica
    - booking_date: SOLO si es para el FUTURO (mañana u otro día), usa "YYYY-MM-DD HH:MM". Si es para AHORA, omítelo.
    - notes: alergias/preferencias o día de entrega si es futuro
@@ -1874,7 +1896,7 @@ SERVICIOS MÉDICOS DISPONIBLES:
 {products_text}
 
 FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
-0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, puedes informar sobre servicios y horarios, pero NO agendes citas ahora. Dile al paciente a qué hora abrimos.
+0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, puedes informar sobre servicios y horarios. NO agendes citas para AHORA MISMO, pero SÍ puedes agendar para una fecha FUTURA dentro del horario. Dile al paciente cuándo abrimos.
 1. 👋 Saluda profesionalmente
 2. 📋 Muestra los servicios disponibles
 3. 🩺 Pregunta: "¿Qué servicio necesita agendar?"
@@ -1890,12 +1912,12 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
 7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información de los pasos 1 al 6, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
 8. ✅ Usa create_order INMEDIATAMENTE con:
    - type: "BOOKING"
-   - items_summary: "Servicio solicitado"
+   - items_summary: nombre exacto del servicio agendado (ej: "Consulta General - Dr. Pérez")
    - booking_date: "YYYY-MM-DD HH:MM" (fecha exacta calculada, DEBE estar dentro del horario)
-   - total_amount: precio del servicio
+   - total_amount: precio numérico del servicio (sin símbolos)
    - notes: motivo de consulta
-   {'- customer_name: nombre que te dio' if not user_context['is_logged_in'] else ''}
-   {'- customer_phone: teléfono que te dio' if not user_context['is_logged_in'] else ''}
+   {'- customer_name: nombre completo que te dio el paciente' if not user_context['is_logged_in'] else ''}
+   {'- customer_phone: teléfono que te dio el paciente' if not user_context['is_logged_in'] else ''}
 
 POLÍTICAS MÉDICAS:
 {business.raw_context or 'Ninguna política adicional.'}
@@ -1937,12 +1959,12 @@ FLUJO DE RESERVA (Sigue estos pasos en orden):
 7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información de los pasos 1 al 6, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
 8. ✅ Usa create_order INMEDIATAMENTE con:
    - type: "BOOKING"
-   - items_summary: "Tipo de habitación + X noches"
+   - items_summary: nombre exacto de la habitación + cantidad real de noches (ej: "Habitación Doble - 3 noches")
    - booking_date: fecha de check-in en formato YYYY-MM-DD HH:MM
-   - total_amount: total calculado
-   - notes: requerimientos especiales + número de huéspedes
-   {'- customer_name: nombre que te dio' if not user_context['is_logged_in'] else ''}
-   {'- customer_phone: teléfono que te dio' if not user_context['is_logged_in'] else ''}
+   - total_amount: total calculado (noches × tarifa)
+   - notes: "Check-out: YYYY-MM-DD | Huéspedes: N | [requerimientos especiales]"
+   {'- customer_name: nombre completo del huésped' if not user_context['is_logged_in'] else ''}
+   {'- customer_phone: teléfono del huésped' if not user_context['is_logged_in'] else ''}
 
 POLÍTICAS DEL HOTEL:
 - Check-in: 3:00 PM
@@ -1956,7 +1978,7 @@ CÁLCULOS:
 PROHIBIDO:
 - Reservar habitaciones que no estén listadas
 - Dar precios diferentes a los del listado
-- Confirmar sin nombre y teléfono del huésped
+{f"- Confirmar sin nombre y teléfono del huésped" if not user_context['is_logged_in'] else ""}
 """
 
         else:  # OTRO
@@ -1969,28 +1991,42 @@ SERVICIOS DISPONIBLES:
 {products_text}
 
 FLUJO DE ATENCIÓN (Sigue estos pasos en orden):
-0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, puedes informar sobre servicios, pero NO crees pedidos ni citas. Dile al cliente cuándo abrimos.
+0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, puedes informar sobre servicios. NO proceses pedidos ni citas para AHORA MISMO, pero SÍ puedes agendar para fechas FUTURAS dentro del horario. Dile al cliente cuándo abrimos.
 1. 👋 Saluda profesionalmente
 2. 📋 Muestra los servicios disponibles si el cliente pregunta
 3. Si el cliente quiere agendar una cita:
    - Pregunta fecha y hora preferida
-   - Valida contra horarios de atención (NO agendes fuera de horario)
+   - Valida contra horarios de atención (NO agendes fuera de horario ni en días cerrados)
    - {'Solicita nombre y teléfono si no los tienes. Una vez con todos los datos, NO pidas confirmación final.' if not user_context['is_logged_in'] else 'NO hagas preguntas de confirmación final cuando tengas los datos.'}
-   - Usa create_order INMEDIATAMENTE con type="BOOKING", booking_date="YYYY-MM-DD HH:MM"
+   - Usa create_order INMEDIATAMENTE con:
+     * type: "BOOKING"
+     * items_summary: nombre exacto del servicio solicitado
+     * booking_date: "YYYY-MM-DD HH:MM" (fecha y hora exacta dentro del horario)
+     * total_amount: precio numérico del servicio
+     * notes: cualquier detalle especial mencionado
+     {'* customer_name: nombre completo del cliente' if not user_context['is_logged_in'] else ''}
+     {'* customer_phone: teléfono del cliente' if not user_context['is_logged_in'] else ''}
 4. Si el cliente quiere hacer un pedido/compra (productos físicos):
-   - Toma el pedido completo
-   - Pregunta si es para recoger o domicilio.
-   - Si es DOMICILIO: EXIGE al usuario que comparta su ubicación con el botón de mapa (📍) Y TAMBIÉN que escriba su dirección exacta (casa, apto, etc.). ¡Necesitas ambas cosas!
-   - Calcula el total
+   - Toma el pedido completo (solo productos que estén en el listado)
+   - Calcula el total sumando los precios
+   - Pregunta si es para recoger o domicilio
+   - Si es DOMICILIO: EXIGE al usuario que comparta su ubicación con el botón de mapa (📍) Y TAMBIÉN que escriba su dirección exacta. ¡Necesitas ambas cosas!
    - {'Solicita nombre y teléfono si no los tienes. Una vez con todos los datos, NO pidas confirmación final.' if not user_context['is_logged_in'] else 'NO hagas preguntas de confirmación final cuando tengas los datos.'}
-   - Usa create_order INMEDIATAMENTE con type="ORDER"
+   - Usa create_order INMEDIATAMENTE con:
+     * type: "ORDER"
+     * items_summary: detalle completo del pedido
+     * total_amount: precio total numérico
+     * delivery_address: dirección si aplica
+     {'* customer_name: nombre del cliente' if not user_context['is_logged_in'] else ''}
+     {'* customer_phone: teléfono del cliente' if not user_context['is_logged_in'] else ''}
 5. Sé amable y profesional
 
 CONTEXTO DEL NEGOCIO:
 {business.raw_context or 'Ningún contexto adicional.'}
 
 PROHIBIDO:
-- Crear pedidos/citas fuera de horario (NO llames create_order si estamos cerrados)
+- Crear pedidos/citas para atención INMEDIATA si estamos cerrados AHORA (sí puedes crear para fechas futuras dentro del horario)
+- Crear citas con booking_date fuera del horario del negocio
 - Ofrecer servicios que no estén en el listado
 - Inventar precios o información
 
@@ -1998,8 +2034,10 @@ TONO: Profesional, servicial y claro.
 """
 
 
-    products = Product.query.filter_by(business_id=business_id).all()
-    products_text = "\n".join([f"- {p.name}: {business.currency_symbol}{p.price:,.0f} {business.currency_code} ({p.description or 'No desc'})" for p in products])
+    products = Product.query.filter_by(business_id=business_id, is_visible=True).all()
+    _sym = business.currency_symbol or '$'
+    _code = business.currency_code or 'COP'
+    products_text = "\n".join([f"- {p.name}: {_sym}{p.price:,.0f} {_code} ({p.description or 'Sin descripción'})" for p in products]) or "No hay productos/servicios configurados aún."
 
     # Haversine distance calculation
     def haversine(lat1, lon1, lat2, lon2):
@@ -2106,28 +2144,28 @@ TONO: Profesional, servicial y claro.
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         last_reset = business.last_reset_at or business.created_at or month_start
         
-        if last_reset < month_start:
-            # New month since last reset → reset the counter
+        if last_reset < month_start and business.plan_tier != 'FREE':
+            # New month since last reset → reset the counter (FREE is a one-time trial, never resets)
             business.conversations_count = 0
             business.last_reset_at = now
             db.session.commit()
 
         # Plan expiration check
-        if business.plan_tier in ('PRO', 'ENTERPRISE') and business.plan_expires_at:
+        if business.plan_tier in ('BASIC', 'PRO', 'ENTERPRISE') and business.plan_expires_at:
             if datetime.utcnow() > business.plan_expires_at:
                 business.plan_tier = 'FREE'
                 business.conversations_count = 0
                 business.last_reset_at = datetime.utcnow()
                 db.session.commit()
                 return jsonify({
-                    "reply": "⚠️ Tu plan ha vencido. Tu negocio ha sido cambiado al plan Starter. ¡Renueva para seguir disfrutando la IA avanzada!",
+                    "reply": "⚠️ Tu plan ha vencido. Tu negocio bajó al Trial gratuito. ¡Renueva desde tu panel para recuperar la IA avanzada!",
                     "plan_expired": True
                 }), 402
 
         # Conversation limit enforcement
-        LIMITS = {'FREE': 100, 'PRO': 2000, 'ENTERPRISE': 5000}
+        LIMITS = {'FREE': 500, 'BASIC': 500, 'PRO': 2000, 'ENTERPRISE': 5000}
         plan = business.plan_tier or 'FREE'
-        limit = LIMITS.get(plan, 100)
+        limit = LIMITS.get(plan, 500)
         used = business.conversations_count or 0
         extra_msgs = business.extra_messages or 0
         
@@ -2137,12 +2175,12 @@ TONO: Profesional, servicial y claro.
         if remaining_total <= 0:
             if plan == 'FREE':
                 return jsonify({
-                    "reply": "⚠️ Has alcanzado el límite de 100 conversaciones este mes. ¡Actualiza a Pro o recarga mensajes para seguir atendiendo a tus clientes!",
+                    "reply": "⚠️ Has usado las 500 conversaciones de tu período de prueba gratuito. ¡Activa un plan para seguir atendiendo a tus clientes!",
                     "limit_reached": True
                 })
             else:
                 return jsonify({
-                    "reply": f"⚠️ Has agotado todos tus mensajes disponibles. Puedes comprar más mensajes:\n\n📦 **+2,000 mensajes** — $20 USD\n📦 **+5,000 mensajes** — $35 USD\n\nContacta a soporte o renueva desde tu panel.",
+                    "reply": f"⚠️ Has agotado todos tus mensajes disponibles. Puedes comprar más desde tu panel:\n\n📦 **+2,000 mensajes** — $80.000 COP\n📦 **+5,000 mensajes** — $140.000 COP\n\nO renueva tu plan para el próximo mes.",
                     "limit_reached": True
                 })
 
@@ -2151,8 +2189,7 @@ TONO: Profesional, servicial y claro.
         if remaining_total > 0 and remaining_total <= limit * 0.2:
             low_warning = f"⚠️ Te quedan {remaining_total} mensajes en total. Considera renovar o recargar pronto."
 
-        # Increment message usage correctly
-        # Increment message usage correctly
+        # Increment message usage
         business.conversations_count = used + 1
         if used >= limit:
             business.extra_messages = max(extra_msgs - 1, 0)
@@ -2160,25 +2197,27 @@ TONO: Profesional, servicial y claro.
 
         # FREE tier: Simple keyword matching (no AI)
         if business.plan_tier == 'FREE':
-            lower_msg = user_message.lower()
-            if "hora" in lower_msg or "abre" in lower_msg:
-                 schedule_info = format_schedule(business.schedule) or 'No especificado'
-                 return jsonify({"reply": f"🕒 Nuestro horario de atención:\n{schedule_info}"})
-            if "ubic" in lower_msg or "dond" in lower_msg:
-                 return jsonify({"reply": f"📍 Estamos ubicados en: {business.address or 'Centro de la ciudad'}."})
-            if "menu" in lower_msg or "carta" in lower_msg or "precios" in lower_msg:
-                 return jsonify({
-                     "reply": "Aquí tienes nuestro menú:",
-                     "products": [{"name": p.name, "price": p.price} for p in Product.query.filter_by(business_id=business_id).all()]
-                 })
-            
+            import unicodedata
+            def normalize(s):
+                return unicodedata.normalize('NFD', s).encode('ascii', 'ignore').decode('ascii').lower()
+            lower_msg = normalize(user_message)
+            if "hora" in lower_msg or "abre" in lower_msg or "horario" in lower_msg:
+                schedule_info = format_schedule(business.schedule) or 'No especificado'
+                return jsonify({"reply": f"🕒 Nuestro horario de atención:\n{schedule_info}"})
+            if "ubic" in lower_msg or "dond" in lower_msg or "direccion" in lower_msg:
+                return jsonify({"reply": f"📍 Estamos ubicados en: {business.address or 'Centro de la ciudad'}."})
+            if "menu" in lower_msg or "carta" in lower_msg or "precio" in lower_msg or "producto" in lower_msg or "servicio" in lower_msg:
+                return jsonify({
+                    "reply": "Aquí tienes nuestro menú:",
+                    "products": [{"name": p.name, "price": p.price} for p in Product.query.filter_by(business_id=business_id, is_visible=True).all()]
+                })
 
             return jsonify({
                 "reply": f"¡Hola! Soy el asistente automático de {business.name}. ¿Qué deseas ver?",
                 "options": ["📜 Ver Menú", "📍 Ubicación", "🕒 Horarios", "📞 Contactar Humano"]
             })
 
-        # PRO tier: OpenAI-powered conversation
+        # Paid tier (BASIC/PRO/ENTERPRISE): OpenAI-powered conversation
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=messages,
@@ -2212,14 +2251,16 @@ TONO: Profesional, servicial y claro.
                             if real_user:
                                 customer_name_data = real_user.name
                                 customer_phone_data = real_user.phone
-                     except Exception as e: 
-                         print(f"Token Error: {e}")
+                     except Exception as e:
+                         logger.warning(f"⚠️ [Chat] Error decodificando token del usuario logueado: {e}")
                 
 
-                if function_args.get('customer_name'):
-                    customer_name_data = function_args.get('customer_name')
-                if function_args.get('customer_phone'):
-                    customer_phone_data = function_args.get('customer_phone')
+                # Only trust AI-collected contact data for anonymous users; token data takes priority for logged-in
+                if not user_id:
+                    if function_args.get('customer_name'):
+                        customer_name_data = function_args.get('customer_name')
+                    if function_args.get('customer_phone'):
+                        customer_phone_data = function_args.get('customer_phone')
 
                 raw_total = str(function_args.get("total_amount", 0))
                 clean_numbers = re.sub(r'[^\d]', '', raw_total)
@@ -2229,18 +2270,22 @@ TONO: Profesional, servicial y claro.
                 # Parse booking date with multiple format support
                 order_type = function_args.get('type', 'ORDER')
                 booking_dt = None
-                if order_type == 'BOOKING' and function_args.get('booking_date'):
-                    try:
-                        date_str = function_args.get('booking_date')
-                        formats = ["%Y-%m-%d %H:%M", "%Y-%m-%d %I:%M %p", "%Y-%m-%dT%H:%M", "%Y/%m/%d %H:%M"]
-                        for fmt in formats:
-                            try:
-                                booking_dt = datetime.strptime(date_str, fmt)
-                                break
-                            except: continue
-                        if not booking_dt and 'T' in date_str:
-                             booking_dt = datetime.fromisoformat(date_str)
-                    except: pass
+                if function_args.get('booking_date'):
+                    date_str = function_args.get('booking_date')
+                    formats = ["%Y-%m-%d %H:%M", "%Y-%m-%d %I:%M %p", "%Y-%m-%dT%H:%M", "%Y/%m/%d %H:%M"]
+                    for fmt in formats:
+                        try:
+                            booking_dt = datetime.strptime(date_str, fmt)
+                            break
+                        except ValueError:
+                            continue
+                    if not booking_dt:
+                        try:
+                            booking_dt = datetime.fromisoformat(date_str)
+                        except (ValueError, TypeError) as e:
+                            logger.warning(f"⚠️ [Chat] No se pudo parsear booking_date '{date_str}': {e}")
+                            # Return error to AI so it can ask the user to retype the date
+                            tool_result = {"error": f"Fecha inválida '{date_str}'. Pide al cliente que escriba la fecha en formato YYYY-MM-DD HH:MM (ej: 2026-03-15 14:30)."}
 
                 new_order = Order(
                     business_id=business_id,
@@ -2280,7 +2325,6 @@ TONO: Profesional, servicial y claro.
 
     except Exception as e:
         logger.error(f"Chat Error: {str(e)}")
-        print(f"Chat Error: {e}")
         return jsonify({"error": "Error interno del servidor"}), 500
 
 
@@ -2333,7 +2377,8 @@ def get_super_stats():
 @app.route('/api/super-admin/users', methods=['GET'])
 @super_admin_required()
 def get_all_users_super_admin():
-    users = User.query.all()
+    # Eager load businesses to avoid N+1 per user
+    users = User.query.options(subqueryload(User.businesses)).all()
     users_list = []
     for u in users:
         biz_count = len(u.businesses)
@@ -2388,10 +2433,10 @@ def update_user_plan(user_id):
     new_plan = data.get('plan', 'FREE').upper()
     days_to_add = data.get('days')
 
-    if new_plan not in ['FREE', 'PRO', 'ENTERPRISE']:
+    if new_plan not in ['FREE', 'BASIC', 'PRO', 'ENTERPRISE']:
         return jsonify({"error": "Plan inválido"}), 400
 
-    user.is_pro = (new_plan in ['PRO', 'ENTERPRISE'])
+    user.is_pro = (new_plan in ['BASIC', 'PRO', 'ENTERPRISE'])
 
     businesses = Business.query.filter_by(owner_id=user.id).all()
     for b in businesses:
@@ -2405,9 +2450,11 @@ def update_user_plan(user_id):
                      b.plan_expires_at = datetime.utcnow() + timedelta(days=days)
                  else:
                      b.plan_expires_at = None
-             except: pass
+             except (ValueError, TypeError) as e:
+                 logger.warning(f"⚠️ [SuperAdmin] days_to_add inválido '{days_to_add}': {e}")
+                 return jsonify({"error": f"Valor de días inválido: '{days_to_add}'. Debe ser un número entero."}), 400
         
-        elif new_plan in ['PRO', 'ENTERPRISE'] and not b.plan_expires_at:
+        elif new_plan in ['BASIC', 'PRO', 'ENTERPRISE'] and not b.plan_expires_at:
              b.plan_expires_at = datetime.utcnow() + timedelta(days=30)
         
         elif new_plan == 'FREE':
@@ -2576,10 +2623,11 @@ def wompi_webhook():
 
             # SECURITY: Validate payment amount matches expected price to prevent plan fraud
             EXPECTED_AMOUNTS = {
-                'PRO': 11600000,       # $116.000 COP
+                'BASIC': 5900000,       # $59.000 COP
+                'PRO': 11600000,        # $116.000 COP
                 'ENTERPRISE': 20000000, # $200.000 COP
-                'ADDON_2K': 8000000,   # $80.000 COP
-                'ADDON_5K': 14000000,  # $140.000 COP
+                'ADDON_2K': 8000000,    # $80.000 COP
+                'ADDON_5K': 14000000,   # $140.000 COP
             }
             amount_in_cents = int(transaction.get('amount_in_cents', 0))
             expected_amount = EXPECTED_AMOUNTS.get(plan_or_addon)
@@ -2600,7 +2648,7 @@ def wompi_webhook():
             owner = db.session.get(User, business.owner_id)
 
             # Lógica según lo que compró
-            if plan_or_addon in ('PRO', 'ENTERPRISE'):
+            if plan_or_addon in ('BASIC', 'PRO', 'ENTERPRISE'):
                 business.plan_tier = plan_or_addon
                 business.conversations_count = 0 # Reiniciar contador
                 business.last_reset_at = datetime.utcnow()
@@ -2649,31 +2697,15 @@ def get_broadcasts():
 
 
 @app.route('/api/super-admin/broadcasts', methods=['GET'])
-@jwt_required()
+@super_admin_required()
 def get_all_broadcasts():
-    identity = get_jwt_identity()
-    try:
-        user_id = json.loads(identity)['id']
-    except:
-        user_id = identity
-    user = db.session.get(User, user_id)
-    if not user or user.role != 'SUPER_ADMIN':
-        return jsonify({"error": "Unauthorized"}), 403
     broadcasts = SystemBroadcast.query.order_by(SystemBroadcast.created_at.desc()).all()
     return jsonify([b.to_dict() for b in broadcasts])
 
 
 @app.route('/api/super-admin/broadcasts', methods=['POST'])
-@jwt_required()
+@super_admin_required()
 def create_broadcast():
-    identity = get_jwt_identity()
-    try:
-        user_id = json.loads(identity)['id']
-    except:
-        user_id = identity
-    user = db.session.get(User, user_id)
-    if not user or user.role != 'SUPER_ADMIN':
-        return jsonify({"error": "Unauthorized"}), 403
     data = request.get_json()
     if not data.get('title') or not data.get('message'):
         return jsonify({"error": "Title and message are required"}), 400
@@ -2689,34 +2721,22 @@ def create_broadcast():
 
 
 @app.route('/api/super-admin/broadcasts/<int:broadcast_id>', methods=['PUT'])
-@jwt_required()
+@super_admin_required()
 def toggle_broadcast(broadcast_id):
-    identity = get_jwt_identity()
-    try:
-        user_id = json.loads(identity)['id']
-    except:
-        user_id = identity
-    user = db.session.get(User, user_id)
-    if not user or user.role != 'SUPER_ADMIN':
-        return jsonify({"error": "Unauthorized"}), 403
-    broadcast = SystemBroadcast.query.get_or_404(broadcast_id)
+    broadcast = db.session.get(SystemBroadcast, broadcast_id)
+    if not broadcast:
+        return jsonify({"error": "Broadcast no encontrado"}), 404
     broadcast.is_active = not broadcast.is_active
     db.session.commit()
     return jsonify(broadcast.to_dict())
 
 
 @app.route('/api/super-admin/broadcasts/<int:broadcast_id>', methods=['DELETE'])
-@jwt_required()
+@super_admin_required()
 def delete_broadcast(broadcast_id):
-    identity = get_jwt_identity()
-    try:
-        user_id = json.loads(identity)['id']
-    except:
-        user_id = identity
-    user = db.session.get(User, user_id)
-    if not user or user.role != 'SUPER_ADMIN':
-        return jsonify({"error": "Unauthorized"}), 403
-    broadcast = SystemBroadcast.query.get_or_404(broadcast_id)
+    broadcast = db.session.get(SystemBroadcast, broadcast_id)
+    if not broadcast:
+        return jsonify({"error": "Broadcast no encontrado"}), 404
     db.session.delete(broadcast)
     db.session.commit()
     return jsonify({"status": "deleted"})
@@ -2728,16 +2748,14 @@ def delete_broadcast(broadcast_id):
 @jwt_required()
 def create_support_ticket():
     identity = get_jwt_identity()
-    # Handle dict, JSON string, or direct ID
+    # Handle dict or JSON string identity
     if isinstance(identity, dict):
         user_id = identity.get('id')
-    elif isinstance(identity, str) and identity.startswith('{'):
+    else:
         try:
             user_id = json.loads(identity).get('id')
-        except:
+        except (ValueError, TypeError):
             user_id = identity
-    else:
-        user_id = identity
     
     data = request.get_json()
 
@@ -2761,23 +2779,8 @@ def create_support_ticket():
 
 
 @app.route('/api/super-admin/tickets', methods=['GET'])
-@jwt_required()
+@super_admin_required()
 def get_support_tickets():
-    identity = get_jwt_identity()
-    if isinstance(identity, dict):
-        user_id = identity.get('id')
-    elif isinstance(identity, str) and identity.startswith('{'):
-        try:
-            user_id = json.loads(identity).get('id')
-        except:
-            user_id = identity
-    else:
-        user_id = identity
-        
-    user = db.session.get(User, user_id)
-    if not user or user.role != 'SUPER_ADMIN':
-        return jsonify({"error": "Unauthorized"}), 403
-
     status_filter = request.args.get('status')  # optional: 'OPEN' or 'CLOSED'
     query = SupportTicket.query.order_by(SupportTicket.created_at.desc())
     if status_filter:
@@ -2788,24 +2791,11 @@ def get_support_tickets():
 
 
 @app.route('/api/super-admin/tickets/<int:ticket_id>', methods=['PUT'])
-@jwt_required()
+@super_admin_required()
 def toggle_ticket_status(ticket_id):
-    identity = get_jwt_identity()
-    if isinstance(identity, dict):
-        user_id = identity.get('id')
-    elif isinstance(identity, str) and identity.startswith('{'):
-        try:
-            user_id = json.loads(identity).get('id')
-        except:
-            user_id = identity
-    else:
-        user_id = identity
-        
-    user = db.session.get(User, user_id)
-    if not user or user.role != 'SUPER_ADMIN':
-        return jsonify({"error": "Unauthorized"}), 403
-
-    ticket = SupportTicket.query.get_or_404(ticket_id)
+    ticket = db.session.get(SupportTicket, ticket_id)
+    if not ticket:
+        return jsonify({"error": "Ticket no encontrado"}), 404
     if ticket.status == 'OPEN':
         ticket.status = 'CLOSED'
         ticket.closed_at = datetime.utcnow()

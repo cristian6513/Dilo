@@ -66,9 +66,16 @@ ehthumbs_vista.db
 *.swp
 *.swo
 *~
+
+# AI Tools & Agents (configuración local, no del proyecto)
 .agents/
-agent-skill/
+.agent/
 .gemini/
+.claude/
+skills-lock.json
+
+# Utility scripts (no forman parte de la app)
+compress_images.py
 
 # Logs and databases
 *.log

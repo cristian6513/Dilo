@@ -47,6 +47,53 @@
     --kinetic-surface-alt: #0c1222;
     --kinetic-glow-indigo: rgba(129, 140, 248, 0.15);
     --kinetic-glow-amber: rgba(251, 191, 36, 0.12);
+
+    /* =============================================
+       DILO UNIFIED DESIGN TOKENS
+       Fuente de verdad para colores y superficies.
+    ============================================= */
+
+    /* Brand */
+    --dilo-brand: #FF4D1C;
+    --dilo-brand-dark: #CC2E00;
+    --dilo-brand-dim: rgba(255, 77, 28, 0.12);
+    --dilo-brand-glow: rgba(255, 77, 28, 0.25);
+    --dilo-brand-border: rgba(255, 77, 28, 0.35);
+
+    /* Surfaces (dark system) */
+    --dilo-void: #030407;
+    --dilo-surface-1: #0D111F;
+    --dilo-surface-2: #141929;
+    --dilo-surface-3: #1E293B;
+
+    /* Borders */
+    --dilo-border-subtle: rgba(255, 255, 255, 0.06);
+    --dilo-border-default: rgba(255, 255, 255, 0.10);
+    --dilo-border-strong: rgba(255, 255, 255, 0.18);
+
+    /* Semantic (un solo valor por semántica) */
+    --dilo-success: #22C55E;
+    --dilo-success-dim: rgba(34, 197, 94, 0.15);
+    --dilo-warning: #F59E0B;
+    --dilo-warning-dim: rgba(245, 158, 11, 0.15);
+    --dilo-error: #EF4444;
+    --dilo-error-dim: rgba(239, 68, 68, 0.15);
+    --dilo-info: #3B82F6;
+    --dilo-info-dim: rgba(59, 130, 246, 0.15);
+
+    /* Typography scale */
+    --text-hero: clamp(3rem, 7vw, 5.5rem);
+    --text-h1: clamp(2rem, 4vw, 3rem);
+    --text-h2: clamp(1.5rem, 3vw, 2rem);
+    --text-lead: clamp(1rem, 1.5vw, 1.25rem);
+
+    /* Spacing rhythm */
+    --section-y: clamp(4rem, 8vw, 8rem);
+
+    /* Shadows */
+    --shadow-brand: 0 0 32px rgba(255, 77, 28, 0.25);
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+    --shadow-card-hover: 0 16px 48px rgba(0, 0, 0, 0.5);
   }
 
   .dark {
@@ -87,6 +134,34 @@
 
   body {
     @apply bg-background text-foreground;
+    font-family: 'DM Sans', sans-serif;
+  }
+}
+
+/* =============================================
+   GRAIN OVERLAY — Textura de película/impresión
+   Añade percepción de calidad premium a fondos oscuros.
+   Invisible conscientemente, pero el cerebro lo procesa.
+============================================= */
+.grain-overlay {
+  position: relative;
+}
+
+.grain-overlay::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 128px 128px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain-overlay::after {
+    display: none;
   }
 }
 
@@ -142,7 +217,7 @@
 
 .input-3d:focus-within {
   transform: translateY(-2px);
-  box-shadow: 0 15px 30px -5px rgba(255, 107, 107, 0.15), 0 0 0 1px rgba(255, 107, 107, 0.5);
+  box-shadow: 0 15px 30px -5px rgba(255, 77, 28, 0.15), 0 0 0 1px rgba(255, 77, 28, 0.5);
 }
 
 /* --- MAGIC SETUP LIGHT MODE STYLES --- */
@@ -259,12 +334,12 @@
 }
 
 .glass-card-hover:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 107, 107, 0.3);
-  transform: translateY(-8px) scale(1.02);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 77, 28, 0.25);
+  transform: translateY(-4px);
   box-shadow:
-    0 20px 60px 0 rgba(255, 107, 107, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    0 12px 32px 0 rgba(255, 77, 28, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .glass-button {
@@ -277,8 +352,8 @@
 
 .glass-button:hover {
   background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 107, 107, 0.4);
-  box-shadow: 0 8px 24px rgba(255, 107, 107, 0.2);
+  border-color: rgba(255, 77, 28, 0.4);
+  box-shadow: 0 8px 24px rgba(255, 77, 28, 0.2);
 }
 
 /* --- ENHANCED ANIMATIONS --- */
@@ -298,11 +373,11 @@
 
   0%,
   100% {
-    box-shadow: 0 0 20px rgba(255, 107, 107, 0.3);
+    box-shadow: 0 0 20px rgba(255, 77, 28, 0.3);
   }
 
   50% {
-    box-shadow: 0 0 40px rgba(255, 107, 107, 0.6);
+    box-shadow: 0 0 40px rgba(255, 77, 28, 0.6);
   }
 }
 
@@ -342,20 +417,7 @@
 }
 
 /* --- PERFORMANCE OPTIMIZATIONS --- */
-@media (prefers-reduced-motion: reduce) {
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-
-  .glass-card-hover:hover {
-    transform: none;
-  }
-}
+/* (reduced-motion rules consolidadas al final del archivo) */
 
 /* ========================================
    PROFESSIONAL MINIMALIST DESIGN SYSTEM
@@ -382,7 +444,7 @@
 
 /* Subtle Grid Pattern */
 .subtle-grid {
-  background-image: linear-gradient(rgba(255, 107, 107, 0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 107, 107, 0.02) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(255, 77, 28, 0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 77, 28, 0.02) 1px, transparent 1px);
   background-size: 100px 100px;
 }
 
@@ -396,8 +458,8 @@
 
 .glass-pro:hover {
   background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 107, 107, 0.2);
-  box-shadow: 0 12px 48px 0 rgba(255, 107, 107, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 77, 28, 0.2);
+  box-shadow: 0 12px 48px 0 rgba(255, 77, 28, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
 }
 
 /* Hover 3D Lift Effect */
@@ -406,19 +468,19 @@
 }
 
 .hover-lift:hover {
-  transform: translateY(-8px) scale(1.02);
-  box-shadow: 0 20px 60px 0 rgba(255, 107, 107, 0.25);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 36px 0 rgba(255, 77, 28, 0.18);
 }
 
-/* Gradient Text — Kinetic Indigo/Amber — Boosted brightness */
+/* Gradient Text — Brand orange con accent indigo */
 .gradient-text {
-  background: linear-gradient(135deg, #a5b4fc 0%, #c084fc 50%, #fcd34d 100%);
+  background: linear-gradient(135deg, #FF6B3D 0%, #FF4D1C 35%, #c084fc 75%, #fcd34d 100%);
   background-size: 200% 200%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: gradient-shift 8s ease infinite;
-  filter: drop-shadow(0 0 10px rgba(129, 140, 248, 0.2));
+  animation: gradient-shift 10s ease infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 77, 28, 0.3));
 }
 
 /* --- SECTION DIVIDERS — Kinetic Sweep --- */
@@ -809,11 +871,11 @@
 /* --- Glassmorphism Sidebar --- */
 .admin-sidebar-glass {
   background: linear-gradient(180deg,
-      rgba(26, 35, 126, 0.92) 0%,
-      rgba(13, 17, 63, 0.95) 100%);
+      rgba(20, 25, 41, 0.97) 0%,
+      rgba(10, 12, 20, 0.99) 100%);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 1px solid var(--dilo-border-subtle);
 }
 
 /* --- Gradient KPI Cards --- */
@@ -957,17 +1019,17 @@
 
 /* --- Dark Mode Theme for Admin --- */
 .dark .admin-panel-main {
-  background: #0a0c14;
+  background: var(--dilo-void);
 }
 
 .dark .admin-card {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--dilo-surface-1);
+  border-color: var(--dilo-border-subtle);
 }
 
 .dark .admin-card:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(99, 102, 241, 0.2);
+  background: var(--dilo-surface-2);
+  border-color: var(--dilo-border-default);
 }
 
 /* --- Admin Reduced Motion --- */

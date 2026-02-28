@@ -35,7 +35,7 @@ export default function PrivacyPage() {
 
                     <section className="bg-white p-6 rounded-xl border border-slate-200">
                         <div className="flex items-center gap-3 mb-4">
-                            <Server className="text-purple-500" />
+                            <Server className="text-blue-500" />
                             <h2 className="text-lg font-bold">2. Uso de Inteligencia Artificial</h2>
                         </div>
                         <p className="text-sm text-slate-600">

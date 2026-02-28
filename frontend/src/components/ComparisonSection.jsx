@@ -16,7 +16,7 @@ export default function ComparisonSection() {
                 {/* Header */}
                 <div className="text-center mb-16">
                     <ScrollReveal>
-                        <Badge variant="outline" className="border-cyan-500/30 text-cyan-400 py-1 px-3 bg-cyan-500/10 mb-4 font-mono uppercase tracking-wider text-[10px]">
+                        <Badge variant="outline" className="border-primary/30 text-primary py-1 px-3 bg-primary/10 mb-4 font-mono uppercase tracking-wider text-[10px]">
                             ⚡ Proceso Simplificado
                         </Badge>
                         <h2 className="text-4xl md:text-6xl font-bold mb-4 text-white">
@@ -28,8 +28,8 @@ export default function ComparisonSection() {
                     </ScrollReveal>
                 </div>
 
-                {/* Comparison Grid — Bento Box Style */}
-                <div className="grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
+                {/* Comparison Grid — with VS divider */}
+                <div className="grid lg:grid-cols-[1fr_72px_1fr] gap-0 items-stretch max-w-6xl mx-auto">
                     {/* Traditional Form Card */}
                     <ScrollReveal delay={0.1}>
                         <div className="group relative p-8 rounded-[2rem] bg-white/5 border border-white/5 transition-all duration-500 hover:border-white/10 overflow-hidden h-full">
@@ -85,6 +85,16 @@ export default function ComparisonSection() {
                             </div>
                         </div>
                     </ScrollReveal>
+
+                    {/* VS Divider — horizontal on mobile, vertical on desktop */}
+                    <div className="flex lg:flex-col items-center justify-center gap-3 py-6 lg:py-0 lg:px-2">
+                        <div className="flex-1 h-px lg:h-auto lg:w-px bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-white/10 to-transparent" />
+                        <div className="relative flex items-center justify-center w-10 h-10 shrink-0">
+                            <div className="absolute inset-0 rounded-full bg-white/5 border border-white/10" style={{ animation: 'pulse 3s ease-in-out infinite' }} />
+                            <span className="relative text-[10px] font-black text-white/50 tracking-widest font-mono">VS</span>
+                        </div>
+                        <div className="flex-1 h-px lg:h-auto lg:w-px bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-white/10 to-transparent" />
+                    </div>
 
                     {/* DILO with AI Card */}
                     <ScrollReveal delay={0.2}>

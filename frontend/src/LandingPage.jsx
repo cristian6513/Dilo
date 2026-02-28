@@ -166,7 +166,7 @@ export default function LandingPage() {
         setMascotIndex((prev) => (prev + 1) % MASCOT_IMAGES.length);
         setIsGlitching(false);
       }, 150); // Glitch duration
-    }, 3500); // Change every 3.5s
+    }, 8000); // Change every 8s — no compite con lectura del copy
     return () => clearInterval(interval);
   }, [loading]);
 
@@ -203,7 +203,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div ref={heroRef} className="min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-indigo-500/30 overflow-x-hidden">
+    <div ref={heroRef} className="grain-overlay min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-primary/30 overflow-x-hidden">
       {/* Cinematic Preloader */}
       <AnimatePresence>
         {loading && (
@@ -229,7 +229,7 @@ export default function LandingPage() {
                 initial={{ opacity: 1, scale: 1 }}
                 exit={{ scale: 1.5, opacity: 0 }}
                 transition={{ duration: 0.5 }}
-                className="text-6xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-orange-500 to-amber-500 tracking-tighter"
+                className="text-6xl font-bold font-display bg-clip-text text-transparent bg-gradient-to-r from-orange-500 to-amber-500 tracking-tighter"
               >
                 DILO
               </motion.span>
@@ -239,13 +239,13 @@ export default function LandingPage() {
       </AnimatePresence>
 
       {/* Skip to content */}
-      <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-indigo-600 focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:outline-none">Saltar al contenido</a>
+      <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-primary focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:outline-none">Saltar al contenido</a>
 
       {/* ═══════════════ NAVBAR — Floating Pill ═══════════════ */}
-      <nav className={`fixed top-6 left-1/2 -translate-x-1/2 w-[95%] max-w-5xl z-50 transition-all duration-500 rounded-full border border-white/10 ${scrolled ? 'bg-[#03040B]/80 backdrop-blur-md shadow-2xl shadow-indigo-500/10' : 'bg-[#03040B]/60 backdrop-blur-sm'}`}>
+      <nav className={`fixed top-6 left-1/2 -translate-x-1/2 w-[95%] max-w-5xl z-50 transition-all duration-500 rounded-full border border-white/10 ${scrolled ? 'bg-[#03040B]/80 backdrop-blur-md shadow-2xl shadow-orange-500/10' : 'bg-[#03040B]/60 backdrop-blur-sm'}`}>
         <div className="px-6 h-14 md:h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 font-bold text-xl tracking-tighter cursor-pointer group" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <div className="w-8 h-8 bg-gradient-to-tr from-indigo-500 to-violet-600 rounded-full flex items-center justify-center shadow-lg shadow-indigo-500/20 group-hover:shadow-indigo-500/40 transition-shadow">
+          <div className="flex items-center gap-2.5 font-display font-bold text-xl tracking-tighter cursor-pointer group" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <div className="w-8 h-8 bg-gradient-to-tr from-orange-500 to-red-500 rounded-full flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:shadow-orange-500/40 transition-shadow">
               <Mic size={16} className="text-white" />
             </div>
             <span className="bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Dilo.</span>
@@ -279,7 +279,7 @@ export default function LandingPage() {
                     <a href="#demo" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'demo')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Demo</a>
                     <a href="#pricing" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Precios</a>
                     <div className="h-px bg-white/10 my-2" />
-                    <button role="menuitem" onClick={() => navigate('/login')} className="text-center text-white bg-indigo-600 p-3 rounded-xl font-bold w-full">Ingresar</button>
+                    <button role="menuitem" onClick={() => navigate('/login')} className="text-center text-white bg-primary p-3 rounded-xl font-bold w-full">Ingresar</button>
                   </div>
                 </>
               )}
@@ -311,7 +311,7 @@ export default function LandingPage() {
         <motion.div
           animate={{ opacity: [0.3, 0.5, 0.3], scale: [1, 1.1, 1] }}
           transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-indigo-500/10 rounded-full blur-[120px] pointer-events-none"
+          className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-blue-500/8 rounded-full blur-[120px] pointer-events-none"
         />
         <motion.div
           animate={{ opacity: [0.2, 0.4, 0.2], scale: [1, 1.2, 1] }}
@@ -345,7 +345,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 1.9 }}
-              className="text-5xl sm:text-6xl md:text-7xl lg:text-[5rem] font-bold leading-[1.0] tracking-tight text-white mb-6"
+              className="font-display text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-bold leading-[1.0] tracking-tight text-white mb-6"
             >
               Tus clientes odian <br className="hidden sm:block" />
               <span className="text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-200 to-slate-500">formularios</span>.<br />
@@ -429,7 +429,7 @@ export default function LandingPage() {
             <div className="absolute inset-0 bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-[3rem] shadow-2xl overflow-hidden z-0">
               {/* Internal Ambience */}
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-orange-500/10 blur-[80px]" />
-              <div className="absolute top-0 right-0 w-[200px] h-[200px] bg-indigo-500/10 blur-[80px]" />
+              <div className="absolute top-0 right-0 w-[200px] h-[200px] bg-orange-500/8 blur-[80px]" />
 
               {/* Tech Grid Overlay inside the box */}
               <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:2rem_2rem] opacity-30" />
@@ -477,12 +477,12 @@ export default function LandingPage() {
 
       {/* ═══════════ SOCIAL PROOF COUNTER BAR — Bento Style ═══════════ */}
       <KineticReveal direction="from-below" className="max-w-5xl mx-auto px-6 -mt-4 mb-12 relative z-20">
-        <div className="grid grid-cols-1 md:grid-cols-3 bg-[#0c1222]/80 backdrop-blur-xl rounded-3xl border border-white/5 px-2 py-2 shadow-2xl shadow-indigo-500/5">
+        <div className="grid grid-cols-1 md:grid-cols-3 bg-[#0c1222]/80 backdrop-blur-xl rounded-3xl border border-white/5 px-2 py-2 shadow-2xl shadow-orange-500/5">
           {/* Card 1 */}
-          <div className="group relative p-6 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 hover:border-indigo-500/30 transition-all duration-300">
-            <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+          <div className="group relative p-6 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 hover:border-primary/30 transition-all duration-300">
+            <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             <div className="text-center">
-              <span className="inline-block px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 text-[10px] font-mono tracking-widest uppercase mb-2 border border-indigo-500/20">Velocidad</span>
+              <span className="inline-block px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-mono tracking-widest uppercase mb-2 border border-primary/20">Velocidad</span>
               <p className="text-3xl md:text-5xl font-bold text-white tracking-tight">
                 <AnimatedCounter target={30} suffix="s" />
               </p>
@@ -543,10 +543,10 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6">
           <KineticReveal direction="scale-in">
             <div className="text-center mb-16">
-              <Badge variant="outline" className="border-indigo-500/30 text-indigo-300 py-1 px-3 bg-indigo-500/10 mb-4 backdrop-blur-sm">
+              <Badge variant="outline" className="border-primary/30 text-primary py-1 px-3 bg-primary/10 mb-4 backdrop-blur-sm">
                 ⚡ Proceso Simplificado
               </Badge>
-              <h2 className="text-4xl md:text-6xl font-bold mb-4">¿Cómo funciona?</h2>
+              <h2 className="font-display text-4xl md:text-6xl font-bold mb-4">¿Cómo funciona?</h2>
               <p className="text-slate-400 text-lg max-w-2xl mx-auto">De la voz del cliente a tu sistema en 3 simples pasos</p>
             </div>
           </KineticReveal>
@@ -561,7 +561,7 @@ export default function LandingPage() {
             <div className="grid md:grid-cols-5 gap-0 items-center">
               <KineticReveal direction="from-left" delay="kinetic-delay-1">
                 <div className="kinetic-card p-6">
-                  <div className="w-10 h-10 bg-indigo-500/20 text-indigo-300 rounded-lg flex items-center justify-center mb-4 text-xl">📱</div>
+                  <div className="w-10 h-10 bg-primary/20 text-primary rounded-lg flex items-center justify-center mb-4 text-xl">📱</div>
                   <h4 className="font-bold mb-2 text-white">Escanean el QR</h4>
                   <p className="text-slate-400 text-sm">Desde la mesa o el mostrador. Sin descargar apps.</p>
                 </div>
@@ -575,7 +575,7 @@ export default function LandingPage() {
 
               <KineticReveal direction="from-below" delay="kinetic-delay-3">
                 <div className="kinetic-card p-6">
-                  <div className="w-10 h-10 bg-violet-500/20 text-violet-300 rounded-lg flex items-center justify-center mb-4 text-xl">💬</div>
+                  <div className="w-10 h-10 bg-primary/20 text-primary rounded-lg flex items-center justify-center mb-4 text-xl">💬</div>
                   <h4 className="font-bold mb-2 text-white">Conversan con la IA</h4>
                   <p className="text-slate-400 text-sm">"Quiero una pizza grande sin cebolla y una coca-cola".</p>
                 </div>
@@ -613,7 +613,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6">
           <KineticReveal direction="scale-in">
             <div className="text-center mb-16">
-              <h2 className="text-4xl md:text-6xl font-bold mb-4">De 3 Minutos a <span className="text-indigo-400">30 Segundos</span></h2>
+              <h2 className="font-display text-4xl md:text-6xl font-bold mb-4">De 3 Minutos a <span className="text-primary">30 Segundos</span></h2>
               <p className="text-slate-300 text-lg max-w-2xl mx-auto">DILO elimina la fricción de los formularios. Tus clientes chatean, la IA entiende y tu negocio recibe la información lista.</p>
             </div>
           </KineticReveal>
@@ -621,8 +621,8 @@ export default function LandingPage() {
           <div className="grid md:grid-cols-3 gap-8">
             <KineticReveal direction="from-below" delay="kinetic-delay-1">
               <div className="kinetic-card p-8 group">
-                <div className="w-12 h-12 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 transition-all group-hover:bg-indigo-500/20 group-hover:rotate-3">
-                  <Zap className="text-indigo-400 group-hover:text-indigo-300 transition-colors" />
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-6 transition-all group-hover:bg-primary/20 group-hover:rotate-3">
+                  <Zap className="text-primary transition-colors" />
                 </div>
                 <h3 className="text-xl font-bold mb-2">6x Más Rápido</h3>
                 <p className="text-slate-400 text-sm leading-relaxed">De 3 minutos con formularios a 30 segundos con IA. Solo chatear y confirmar. Sin campos, sin errores.</p>
@@ -630,8 +630,8 @@ export default function LandingPage() {
             </KineticReveal>
             <KineticReveal direction="from-below" delay="kinetic-delay-2">
               <div className="kinetic-card p-8 group">
-                <div className="w-12 h-12 rounded-lg bg-violet-500/10 flex items-center justify-center mb-6 transition-all group-hover:bg-violet-500/20 group-hover:rotate-3">
-                  <ShieldCheck className="text-violet-400 group-hover:text-violet-300 transition-colors" />
+                <div className="w-12 h-12 rounded-lg bg-blue-500/10 flex items-center justify-center mb-6 transition-all group-hover:bg-blue-500/20 group-hover:rotate-3">
+                  <ShieldCheck className="text-blue-400 transition-colors" />
                 </div>
                 <h3 className="text-xl font-bold mb-2">Instalación en 1 Clic</h3>
                 <p className="text-slate-400 text-sm leading-relaxed">Tus clientes no instalan nada. Genera un QR para la mesa o un link para WhatsApp y empieza a vender.</p>
@@ -666,14 +666,14 @@ export default function LandingPage() {
       <section className="py-24 relative overflow-hidden bg-[#03040B]">
         {/* Sweeping gradient line */}
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
-          <div className="absolute bottom-1/3 left-1/4 w-[600px] h-[600px] bg-indigo-500/5 rounded-full blur-[150px]" />
+          <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
+          <div className="absolute bottom-1/3 left-1/4 w-[600px] h-[600px] bg-primary/5 rounded-full blur-[150px]" />
           <div className="absolute top-1/3 right-1/4 w-[400px] h-[400px] bg-amber-500/5 rounded-full blur-[120px]" />
         </div>
 
         <KineticReveal direction="scale-in">
           <div className="max-w-4xl mx-auto px-6 text-center relative z-10">
-            <h2 className="text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-white via-indigo-200 to-white bg-clip-text text-transparent">
+            <h2 className="font-display text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-white via-indigo-200 to-white bg-clip-text text-transparent">
               ¿Listo para automatizar tu negocio?
             </h2>
             <p className="text-slate-400 text-lg mb-10 max-w-2xl mx-auto">

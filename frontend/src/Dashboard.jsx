@@ -274,7 +274,7 @@ function Dashboard() {
   // --- VISTA HOME: FUTURISTIC MARKETPLACE ---
   if (view === 'home') {
     return (
-      <div className="bg-background-light dark:bg-background-dark font-display text-gray-900 dark:text-white antialiased min-h-screen relative overflow-x-hidden pb-24 selection:bg-primary selection:text-white">
+      <div className="bg-background-light dark:bg-background-dark text-gray-900 dark:text-white antialiased min-h-screen relative overflow-x-hidden pb-24 selection:bg-primary selection:text-white">
 
         {/* Background Ambient Orbs */}
         <div className="fixed top-[-10%] left-[-20%] w-[600px] h-[600px] bg-primary/10 dark:bg-primary/20 rounded-full blur-[100px] pointer-events-none z-0"></div>
@@ -438,7 +438,7 @@ function Dashboard() {
         </div>
 
         {/* 3D Tactile Bottom Navigation */}
-        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#23130f]/90 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
+        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#0D111F]/95 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
           <button onClick={() => {
             if (view === 'home') {
               setSearchQuery('');
@@ -465,7 +465,7 @@ function Dashboard() {
             onTouchStart={startRecording}
             onTouchEnd={stopRecording}
             className={cn(
-              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_20px_rgba(255,80,36,0.4)] border-4 border-[#f8f6f5] dark:border-[#1a100e] text-white transition-transform",
+              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
@@ -562,12 +562,12 @@ function Dashboard() {
         </div>
 
         {/* REUSED BOTTOM NAV */}
-        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#23130f]/90 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
+        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#0D111F]/95 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
           <button onClick={() => setView('home')} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-gray-400 hover:text-gray-600 transition-colors">
             <span className="material-symbols-outlined text-[28px]">home</span>
             <span className="text-[10px] font-medium">Inicio</span>
           </button>
-          <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10">
+          <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10 shadow-[0_0_14px_rgba(255,77,28,0.25)]">
             <span className="material-symbols-outlined text-[28px] font-variation-settings-fill">explore</span>
             <span className="text-[10px] font-bold">Mapa</span>
           </button>
@@ -575,7 +575,7 @@ function Dashboard() {
             onMouseDown={startRecording} onMouseUp={stopRecording}
             onTouchStart={startRecording} onTouchEnd={stopRecording}
             className={cn(
-              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_20px_rgba(255,80,36,0.4)] border-4 border-[#f8f6f5] dark:border-[#1a100e] text-white transition-transform",
+              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
@@ -646,7 +646,7 @@ function Dashboard() {
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 relative pb-24 font-display">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 relative pb-24">
         <header className="bg-white dark:bg-slate-900 sticky top-0 z-40 px-6 py-4 shadow-sm dark:border-b dark:border-slate-800 flex items-center justify-between">
           <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Mis Pedidos</h1>
           <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
@@ -673,7 +673,7 @@ function Dashboard() {
           ) : (
             displayedOrders.map(order => (
               <Card key={order.id} className="overflow-hidden border-none shadow-soft-lift">
-                <div className={cn("h-1.5 w-full", order.type === 'BOOKING' ? "bg-purple-500" : "bg-orange-500")}></div>
+                <div className={cn("h-1.5 w-full", order.type === 'BOOKING' ? "bg-blue-500" : "bg-orange-500")}></div>
                 <CardContent className="p-5">
                   <div className="flex justify-between items-start mb-3">
                     <div>
@@ -700,7 +700,7 @@ function Dashboard() {
                     </div>
                   )}
                   {order.type === 'BOOKING' && order.booking_date && (
-                    <div className="text-xs text-purple-600 mb-4 px-1 font-bold flex items-center gap-1">
+                    <div className="text-xs text-blue-500 mb-4 px-1 font-bold flex items-center gap-1">
                       <span className="material-symbols-outlined text-[14px]">event</span>
                       Cita Agendada: {new Date(order.booking_date).toLocaleString()}
                     </div>
@@ -746,7 +746,7 @@ function Dashboard() {
         <SimpleDialog
           isOpen={isReviewOpen}
           onClose={() => setIsReviewOpen(false)}
-          title="Calificar Pedido"
+          title={reviewOrder?.type === 'BOOKING' ? "Calificar Cita/Reserva" : "Calificar Pedido"}
           description={
             <div className="py-4 space-y-4">
               <div className="flex justify-center gap-2">
@@ -783,7 +783,7 @@ function Dashboard() {
         />
 
         {/* REUSED BOTTOM NAV */}
-        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#23130f]/90 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
+        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#0D111F]/95 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
           <button onClick={() => setView('home')} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-gray-400 hover:text-gray-600 transition-colors">
             <span className="material-symbols-outlined text-[28px]">home</span>
             <span className="text-[10px] font-medium">Inicio</span>
@@ -796,13 +796,13 @@ function Dashboard() {
             onMouseDown={startRecording} onMouseUp={stopRecording}
             onTouchStart={startRecording} onTouchEnd={stopRecording}
             className={cn(
-              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_20px_rgba(255,80,36,0.4)] border-4 border-[#f8f6f5] dark:border-[#1a100e] text-white transition-transform",
+              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
             <span className="material-symbols-outlined text-[28px]">{isRecording ? "stop" : "mic"}</span>
           </button>
-          <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10">
+          <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10 shadow-[0_0_14px_rgba(255,77,28,0.25)]">
             <span className="material-symbols-outlined text-[28px] font-variation-settings-fill">receipt_long</span>
             <span className="text-[10px] font-bold">Pedidos</span>
           </button>
@@ -830,7 +830,7 @@ function Dashboard() {
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 relative pb-24 font-display">
+      <div className="min-h-screen bg-slate-50 relative pb-24">
         <header className="bg-slate-900 text-white px-6 py-10 rounded-b-[40px] shadow-xl relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-full bg-white/5 backdrop-blur-3xl"></div>
           <div className="relative z-10 flex flex-col items-center">
@@ -923,7 +923,7 @@ function Dashboard() {
         </div>
 
         {/* REUSED BOTTOM NAV */}
-        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#23130f]/90 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
+        <nav className="fixed bottom-6 left-4 right-4 h-16 bg-white/90 dark:bg-[#0D111F]/95 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.2)] z-50 flex items-center justify-evenly">
           <button onClick={() => setView('home')} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-gray-400 hover:text-gray-600 transition-colors">
             <span className="material-symbols-outlined text-[28px]">home</span>
             <span className="text-[10px] font-medium">Inicio</span>
@@ -936,7 +936,7 @@ function Dashboard() {
             onMouseDown={startRecording} onMouseUp={stopRecording}
             onTouchStart={startRecording} onTouchEnd={stopRecording}
             className={cn(
-              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_20px_rgba(255,80,36,0.4)] border-4 border-[#f8f6f5] dark:border-[#1a100e] text-white transition-transform",
+              "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
@@ -946,7 +946,7 @@ function Dashboard() {
             <span className="material-symbols-outlined text-[28px]">receipt_long</span>
             <span className="text-[10px] font-medium">Pedidos</span>
           </button>
-          <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10">
+          <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10 shadow-[0_0_14px_rgba(255,77,28,0.25)]">
             <span className="material-symbols-outlined text-[28px] font-variation-settings-fill">person</span>
             <span className="text-[10px] font-bold">Perfil</span>
           </button>
@@ -957,9 +957,9 @@ function Dashboard() {
 
   // --- VISTA CHAT: FUTURISTIC INTERFACE ---
   return (
-    <div className="bg-background-light dark:bg-[#1a100d] font-display min-h-screen relative overflow-hidden flex flex-col group/design-root">
+    <div className="bg-background-light dark:bg-background-dark min-h-screen relative overflow-hidden flex flex-col group/design-root">
       {/* Mesh Background */}
-      <div className="absolute inset-0 bg-[#f8f6f5] dark:bg-[#1a100d] bg-[radial-gradient(at_0%_0%,hsla(14,91%,91%,1)_0,transparent_50%),radial-gradient(at_50%_0%,hsla(14,100%,86%,1)_0,transparent_50%),radial-gradient(at_100%_0%,hsla(14,91%,91%,1)_0,transparent_50%)] dark:bg-[radial-gradient(at_80%_0%,hsla(14,80%,15%,1)_0,transparent_50%),radial-gradient(at_0%_50%,hsla(14,80%,10%,1)_0,transparent_50%),radial-gradient(at_80%_50%,hsla(14,80%,15%,1)_0,transparent_50%),radial-gradient(at_0%_100%,hsla(14,80%,10%,1)_0,transparent_50%)] z-0"></div>
+      <div className="absolute inset-0 bg-[#f8f6f5] dark:bg-[#0D111F] bg-[radial-gradient(at_0%_0%,hsla(14,91%,91%,1)_0,transparent_50%),radial-gradient(at_50%_0%,hsla(14,100%,86%,1)_0,transparent_50%),radial-gradient(at_100%_0%,hsla(14,91%,91%,1)_0,transparent_50%)] dark:bg-[radial-gradient(at_80%_0%,hsla(16,90%,12%,1)_0,transparent_50%),radial-gradient(at_0%_50%,hsla(220,40%,8%,1)_0,transparent_50%),radial-gradient(at_80%_50%,hsla(16,85%,10%,1)_0,transparent_50%),radial-gradient(at_0%_100%,hsla(220,40%,7%,1)_0,transparent_50%)] z-0"></div>
 
       <div className="relative z-10 flex flex-col h-screen w-full max-w-md mx-auto">
         {/* Header */}
@@ -986,7 +986,7 @@ function Dashboard() {
                 chatActiveView === 'menu' ? "border-b-2 border-primary text-primary" : "text-slate-400"
               )}
             >
-              🛒 Menú
+              {business?.category === 'HOSPEDAJE' ? '🛏️ Habitaciones' : business?.category === 'SALUD' ? '🩺 Servicios' : business?.category === 'SERVICIOS' ? '📋 Catálogo' : '🛒 Menú'}
             </button>
           </div>
         )}
@@ -1030,7 +1030,7 @@ function Dashboard() {
                       name: p.name,
                       price: `$${p.price.toLocaleString()}`,
                       image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop', // Stock image for now
-                      description: 'Delicioso plato preparado con ingredientes frescos.'
+                      description: p.description || (business?.category === 'HOSPEDAJE' ? 'Habitación disponible para reservar.' : business?.category === 'SALUD' ? 'Servicio médico disponible.' : business?.category === 'SERVICIOS' ? 'Servicio disponible.' : 'Disponible para ordenar.')
                     }))}
                     onProductClick={(p) => sendMessage(`Quiero pedir ${p.name}`)}
                   />
@@ -1094,7 +1094,7 @@ function Dashboard() {
           onTextInputChange={setInput}
           onSendText={sendMessage}
           onLocationClick={() => setShowMap(true)}
-          showLocationButton={['RESTAURANTE', 'RETAIL', 'OTRO'].includes(business?.category)}
+          showLocationButton={['RESTAURANTE', 'RETAIL', 'HOSPEDAJE', 'SERVICIOS'].includes(business?.category)}
           loading={loading}
         />
       </div>

@@ -271,6 +271,9 @@ export default function AdminPanel() {
     // A10: reset product modal state when switching businesses
     setEditingProduct(null);
     setIsProductModalOpen(false);
+    setProductImageFile(null);
+    setProductImagePreview(null);
+    setProductToDelete(null);
 
     // M3: AbortController cancels in-flight requests on business switch or unmount
     const ctrl = new AbortController();
@@ -301,7 +304,9 @@ export default function AdminPanel() {
     fetchOrders();
     fetchProducts();
     fetchMetrics();
-    const interval = setInterval(() => { fetchOrders(); fetchMetrics(); }, 15000);
+    const interval = setInterval(() => {
+      if (!document.hidden) { fetchOrders(); fetchMetrics(); }
+    }, 15000);
 
     return () => { clearInterval(interval); ctrl.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

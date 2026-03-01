@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { X, AlertTriangle, CheckCircle, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ export function SimpleDialog({
     isLoading = false,
     preventAutoClose = false,
 }) {
+    const titleId = useId();
     // Back drop animation
     const backdropVariants = {
         hidden: { opacity: 0 },
@@ -57,6 +58,7 @@ export function SimpleDialog({
                         exit="exit"
                         role="dialog"
                         aria-modal="true"
+                        aria-labelledby={titleId}
                     >
                         {/* Decorative Header Bar (Optional or based on type) */}
                         <div className={cn(
@@ -83,7 +85,7 @@ export function SimpleDialog({
                                                 <Info size={24} />}
                                 </div>
                                 <div className="space-y-1">
-                                    <h2 className="text-xl font-bold text-slate-800 dark:text-white tracking-tight leading-tight">{title}</h2>
+                                    <h2 id={titleId} className="text-xl font-bold text-slate-800 dark:text-white tracking-tight leading-tight">{title}</h2>
                                     {description && <div className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{description}</div>}
                                 </div>
                             </div>
@@ -126,9 +128,10 @@ export function SimpleDialog({
                         {!isLoading && (
                             <button
                                 onClick={onClose}
-                                className="absolute right-3 top-3 p-1 text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+                                aria-label="Cerrar diálogo"
+                                className="absolute right-3 top-3 p-1 text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                             >
-                                <X size={18} />
+                                <X size={18} aria-hidden="true" />
                             </button>
                         )}
                     </motion.div>

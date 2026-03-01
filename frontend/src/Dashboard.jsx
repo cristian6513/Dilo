@@ -304,13 +304,15 @@ function Dashboard() {
             </div>
 
             {/* Futuristic Search Bar */}
-            <label className="group flex flex-col w-full relative transition-all duration-300">
+            <label htmlFor="business-search" className="group flex flex-col w-full relative transition-all duration-300">
+              <span className="sr-only">Buscar negocios</span>
               <div className="flex w-full items-center rounded-xl h-14 bg-white/60 dark:bg-black/30 backdrop-blur-md border border-white/40 dark:border-white/10 shadow-glass focus-within:shadow-glow focus-within:border-primary/50 transition-all">
-                <div className="text-primary flex items-center justify-center pl-4 pr-2">
+                <div className="text-primary flex items-center justify-center pl-4 pr-2" aria-hidden="true">
                   <span className="material-symbols-outlined text-[24px]">search</span>
                 </div>
                 <input
-                  className="flex w-full flex-1 bg-transparent border-none focus:ring-0 text-base font-medium text-gray-800 dark:text-white placeholder:text-gray-400 h-full"
+                  id="business-search"
+                  className="flex w-full flex-1 bg-transparent border-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-lg text-base font-medium text-gray-800 dark:text-white placeholder:text-gray-400 h-full"
                   placeholder="Pídele a Dilo lo que sea..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
@@ -318,12 +320,14 @@ function Dashboard() {
                 <div className="pr-2">
                   <button
                     onClick={isRecording ? stopRecording : startRecording}
+                    aria-label={isRecording ? "Detener grabación" : "Grabar búsqueda por voz"}
+                    aria-pressed={isRecording}
                     className={cn(
                       "h-10 w-10 rounded-lg text-white flex items-center justify-center shadow-3d-primary active:translate-y-[2px] active:shadow-none transition-all",
                       isRecording ? "bg-red-500 animate-pulse" : "bg-primary"
                     )}
                   >
-                    <span className="material-symbols-outlined text-[20px]">{isRecording ? "stop" : "mic"}</span>
+                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
                   </button>
                 </div>
               </div>
@@ -412,10 +416,10 @@ function Dashboard() {
                           type="button"
                           onClick={(e) => handleViewReviews(e, biz)}
                           onMouseDown={(e) => e.stopPropagation()}
-                          className="bg-white/90 dark:bg-black/80 backdrop-blur-sm w-7 h-7 flex items-center justify-center rounded-full shadow-md border border-white/20 text-slate-600 hover:text-blue-600 hover:scale-110 transition-all z-20"
-                          title={biz.review_count > 0 ? "Ver Comentarios" : "Sin comentarios aún"}
+                          className="bg-white/90 dark:bg-black/80 backdrop-blur-sm w-10 h-10 flex items-center justify-center rounded-full shadow-md border border-white/20 text-slate-600 hover:text-blue-600 hover:scale-110 transition-all z-20"
+                          aria-label={biz.review_count > 0 ? `Ver comentarios de ${biz.name}` : `${biz.name} no tiene comentarios aún`}
                         >
-                          <span className="material-symbols-outlined text-[14px]">chat_bubble</span>
+                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">chat_bubble</span>
                         </button>
                       </div>
                     </div>
@@ -444,9 +448,9 @@ function Dashboard() {
                               }
                             }}
                             className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors mr-2"
-                            title="Ver en Mapa"
+                            aria-label={`Ver ${biz.name} en el mapa`}
                           >
-                            <span className="material-symbols-outlined text-[20px]">map</span>
+                            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">map</span>
                           </button>
                           <button className="flex items-center gap-2 cursor-pointer overflow-hidden rounded-full h-10 px-5 bg-primary text-white text-sm font-bold shadow-3d-primary active:translate-y-[2px] active:shadow-none transition-all">
                             <span className="material-symbols-outlined text-[18px]">chat</span>
@@ -588,10 +592,11 @@ function Dashboard() {
           {/* Floating Action Button for List View */}
           <div className="absolute top-4 left-4 right-4 z-[1000] flex gap-2">
             <div className="bg-white/90 backdrop-blur-md rounded-full shadow-lg flex-1 h-12 flex items-center px-4 border border-slate-200">
-              <span className="material-symbols-outlined text-gray-400 mr-2">search</span>
+              <span className="material-symbols-outlined text-gray-400 mr-2" aria-hidden="true">search</span>
               <input
                 placeholder="Buscar en el mapa..."
-                className="bg-transparent border-none text-sm w-full focus:ring-0 p-0"
+                aria-label="Buscar negocios en el mapa"
+                className="bg-transparent border-none text-sm w-full focus:outline-none p-0"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
               />
@@ -811,13 +816,15 @@ function Dashboard() {
           title={reviewOrder?.type === 'BOOKING' ? "Calificar Cita/Reserva" : "Calificar Pedido"}
           description={
             <div className="py-4 space-y-4">
-              <div className="flex justify-center gap-2">
+              <div className="flex justify-center gap-2" role="group" aria-label="Calificación">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
                     key={star}
                     onClick={() => setReviewRating(star)}
-                    className={cn("text-4xl transition-transform hover:scale-110", star <= reviewRating ? "text-yellow-400" : "text-slate-200")}
-                  >★</button>
+                    aria-label={`${star} estrella${star > 1 ? 's' : ''}`}
+                    aria-pressed={star <= reviewRating}
+                    className={cn("text-4xl transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 rounded", star <= reviewRating ? "text-yellow-400" : "text-slate-200")}
+                  ><span aria-hidden="true">★</span></button>
                 ))}
               </div>
               <div className="text-center font-bold text-lg text-slate-700">
@@ -1154,7 +1161,7 @@ function Dashboard() {
             ))}
 
             {loading && (
-              <div className="flex items-end gap-3 w-full animate-fade-in-up">
+              <div className="flex items-end gap-3 w-full animate-fade-in-up" role="status" aria-live="polite" aria-label="El asistente está escribiendo...">
                 <div className="relative shrink-0">
                   <div
                     className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10 shadow-lg border-2 border-white/50 dark:border-white/10 bg-white"

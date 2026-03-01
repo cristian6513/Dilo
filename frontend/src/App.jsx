@@ -87,6 +87,9 @@ function App() {
           {/* RUTA PÚBLICA PARA WIDGET (IFRAME) */}
           <Route path="/embed/:businessId" element={<EmbedChat />} />
 
+          {/* SEO: /precios redirects to landing pricing section */}
+          <Route path="/precios" element={<Navigate to="/#precios" replace />} />
+
           {/* --- PÁGINAS LEGALES --- */}
           <Route path="/legal/terminos" element={<TermsPage />} />
           <Route path="/legal/privacy" element={<PrivacyPage />} />

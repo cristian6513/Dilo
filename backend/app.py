@@ -2,6 +2,8 @@ import os
 import json
 import re
 import logging
+import html as html_mod
+import unicodedata
 
 # Configure Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -58,26 +60,37 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 
 
 # Rate Limiter Configuration
-# Rate Limiter Configuration - Higher for dev
 is_dev = os.getenv('FLASK_ENV') == 'development'
 default_limits = ["100000 per day", "20000 per hour"] if is_dev else ["10000 per day", "2000 per hour"]
+# Use Redis for shared rate limiting across gunicorn workers; fall back to memory in dev
+_redis_url = os.getenv('REDIS_URL')
+_limiter_storage = _redis_url if _redis_url else "memory://"
+if not _redis_url and not is_dev:
+    logger.warning("REDIS_URL not set — using in-memory rate limiter (not shared across workers)")
 limiter = Limiter(
     get_remote_address,
     app=app,
     default_limits=default_limits,
-    storage_uri="memory://" # Use redis:// in production if available
+    storage_uri=_limiter_storage
 )
 
-app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
+# SECURITY: DATABASE_URL must be set — crash early if missing
+_db_url = os.getenv('DATABASE_URL')
+if not _db_url:
+    raise RuntimeError("CRITICAL: DATABASE_URL environment variable is not set.")
+app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-# SECURITY: JWT secret must be set in production — crash early if missing
+# SECURITY: JWT secret must be set in production — crash early if missing or weak
 jwt_secret = os.getenv('JWT_SECRET_KEY')
+_is_production = os.getenv('FLASK_ENV', '').lower() not in ('development', 'dev', 'test')
 if not jwt_secret:
-    if os.getenv('FLASK_ENV') == 'production':
-        raise RuntimeError("🚨 CRITICAL: JWT_SECRET_KEY must be set in production!")
+    if _is_production:
+        raise RuntimeError("CRITICAL: JWT_SECRET_KEY must be set in production!")
     jwt_secret = 'dev-secret-change-in-prod'
-    logger.warning("⚠️ Using default JWT secret — ONLY acceptable in development!")
+    logger.warning("Using default JWT secret — ONLY acceptable in development!")
+elif len(jwt_secret) < 32 and _is_production:
+    raise RuntimeError("CRITICAL: JWT_SECRET_KEY is too short (minimum 32 characters).")
 app.config['JWT_SECRET_KEY'] = jwt_secret
 
 # Stripe Configuration
@@ -100,6 +113,17 @@ def set_security_headers(response):
     response.headers['X-XSS-Protection'] = '1; mode=block'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://checkout.wompi.co; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data: blob: https:; "
+        "connect-src 'self' https://api.openai.com https://checkout.wompi.co https://api.resend.com; "
+        "frame-src https://checkout.wompi.co; "
+        "object-src 'none'; "
+        "base-uri 'self'"
+    )
     return response
 
 
@@ -401,6 +425,9 @@ with app.app_context():
     safe_migrate("CREATE INDEX IF NOT EXISTS idx_products_business ON products(business_id)")
     safe_migrate("CREATE INDEX IF NOT EXISTS idx_kb_business ON knowledge_base(business_id)")
     safe_migrate("CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews(business_id)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_booking ON orders(booking_date)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
 
 
 # --- HELPER FUNCTIONS ---
@@ -710,7 +737,6 @@ def get_public_business(business_id):
         "name": business.name,
         "category": business.category,
         "is_bot_active": business.is_bot_active,
-        "plan_tier": business.plan_tier,
         "brand_color": business.brand_color,
         "logo_url": business.logo_url
     })
@@ -1032,8 +1058,8 @@ def update_order_status(order_id):
     data = request.json
     new_status = data.get('status')
 
-    # SECURITY: Validate order status against whitelist
-    VALID_STATUSES = {'PENDIENTE', 'CONFIRMADO', 'EN_PREPARACION', 'PREPARANDO', 'ENTREGADO', 'COMPLETADO', 'CANCELADO', 'LISTO'}
+    # SECURITY: Validate order status against whitelist and state machine
+    VALID_STATUSES = {'PENDIENTE', 'CONFIRMADO', 'EN_PREPARACION', 'PREPARANDO', 'LISTO', 'ENTREGADO', 'COMPLETADO', 'CANCELADO'}
     if new_status not in VALID_STATUSES:
         return jsonify({"error": "Estado inválido"}), 400
 
@@ -1043,6 +1069,11 @@ def update_order_status(order_id):
 
     if order.business.owner_id != current_user['id']:
         return jsonify({"error": "No tienes permiso para modificar este pedido"}), 403
+
+    # State machine: terminal states cannot be changed
+    TERMINAL_STATES = {'ENTREGADO', 'COMPLETADO', 'CANCELADO'}
+    if order.status in TERMINAL_STATES:
+        return jsonify({"error": f"No se puede cambiar un pedido en estado {order.status}"}), 409
 
     order.status = new_status
     db.session.commit()
@@ -1496,9 +1527,12 @@ def forgot_password():
     frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:5173')
     reset_link = f"{frontend_url}/reset-password?token={token}"
 
-    # Dev Mode: If no API key, just log the link
+    # Dev Mode: If no API key, log the link (only in non-production)
     if not os.getenv('RESEND_API_KEY'):
-        logger.info(f"🔓 [DEV MODE] Password Reset Link for {email}: {reset_link}")
+        if _is_production:
+            logger.error("[SECURITY] RESEND_API_KEY not set in production — password reset emails will not be sent!")
+            return jsonify({"error": "Email service not configured. Contact support."}), 503
+        logger.debug(f"[DEV MODE] Password Reset Link for {email}: {reset_link}")
         return jsonify({"message": "Reset link generated (Check Server Console)"}), 200
 
     try:
@@ -1509,7 +1543,7 @@ def forgot_password():
             "html": f"""
                 <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
                     <h2>Recuperar Contraseña</h2>
-                    <p>Hola {user.name or 'Usuario'},</p>
+                    <p>Hola {html_mod.escape(user.name or 'Usuario')},</p>
                     <p>Recibimos una solicitud para restablecer tu contraseña. Haz clic en el siguiente enlace:</p>
                     <br>
                     <a href="{reset_link}" style="background:#F97316;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">Restablecer Contraseña</a>
@@ -1528,6 +1562,7 @@ def forgot_password():
 
 
 @app.route('/api/reset-password', methods=['POST'])
+@limiter.limit("3 per hour")
 def reset_password():
     data = request.get_json()
     token = data.get('token')
@@ -1660,7 +1695,7 @@ def get_business_reviews(business_id):
     business = db.session.get(Business, business_id)
     if not business: return jsonify({"error": "Negocio no encontrado"}), 404
 
-    if business.owner_id != current_user['id'] and not current_user.get('is_super_admin'):
+    if business.owner_id != current_user['id'] and current_user.get('role') != 'SUPER_ADMIN':
         return jsonify({"error": "No autorizado"}), 403
 
 
@@ -1836,6 +1871,8 @@ def chat():
         """Elimina patrones de inyección de prompt y trunca a max_length."""
         if not raw_context:
             return ''
+        # Normalize Unicode to NFC to prevent homoglyph-based injection bypasses
+        raw_context = unicodedata.normalize('NFC', raw_context)
         # Bloquear intentos de inyección comunes (inglés y español)
         blocked_patterns = [
             # English patterns
@@ -2080,6 +2117,7 @@ PROHIBIDO ESTRICTAMENTE:
 - Agendar en días cerrados
 - Dar consejos de salud
 - Crear citas con booking_date fuera del horario del negocio
+- Inventar o estimar precios que no estén en la lista de servicios
 
 TONO: Profesional, empático, pero NO médico.
 """
@@ -2278,7 +2316,7 @@ TONO: Profesional, servicial y claro.
                 "properties": {
                     "items_summary": {"type": "string"},
                     "total_amount": {"type": "integer"},
-                    "type": {"type": "string", "enum": ["ORDER", "BOOKING", "LEAD"]},
+                    "type": {"type": "string", "enum": ["ORDER", "BOOKING", "LEAD", "QUOTE"]},
                     "booking_date": {"type": "string", "description": "Fecha y hora explícita en formato YYYY-MM-DD HH:MM (ej: 2026-02-08 17:00)"},
                     "delivery_address": {"type": "string"},
                     "notes": {"type": "string", "description": "Detalles especiales, alergias, o notas del cliente."},
@@ -2473,13 +2511,16 @@ TONO: Profesional, servicial y claro.
                     })
                     continue
 
-                # SECURITY: Prevent duplicate orders within a 5-minute window
+                # SECURITY: Prevent duplicate orders within a 5-minute window (scoped to user+items)
                 five_min_ago = datetime.utcnow() - timedelta(minutes=5)
-                dup_order = Order.query.filter(
+                dup_filter = [
                     Order.business_id == business_id,
                     Order.items_summary == items_summary_val,
                     Order.created_at >= five_min_ago
-                ).first()
+                ]
+                if user_id:
+                    dup_filter.append(Order.user_id == user_id)
+                dup_order = Order.query.filter(*dup_filter).first()
                 if dup_order:
                     messages.append({
                         "role": "tool",
@@ -2566,12 +2607,25 @@ def get_super_stats():
     total_users = User.query.count()
     total_businesses = Business.query.count()
     total_orders = Order.query.count()
-    # TODO: Add real revenue tracking
-    
+
+    # Revenue by plan (active paid businesses)
+    paid_plans = db.session.query(
+        Business.plan_tier, func.count(Business.id)
+    ).filter(
+        Business.plan_tier.in_(['BASIC', 'PRO', 'ENTERPRISE']),
+        Business.plan_expires_at > datetime.utcnow()
+    ).group_by(Business.plan_tier).all()
+
+    PLAN_PRICES = {'BASIC': 59000, 'PRO': 116000, 'ENTERPRISE': 200000}
+    estimated_mrr = sum(PLAN_PRICES.get(tier, 0) * count for tier, count in paid_plans)
+    plan_breakdown = {tier: count for tier, count in paid_plans}
+
     return jsonify({
         "total_users": total_users,
         "total_businesses": total_businesses,
         "total_orders": total_orders,
+        "estimated_mrr_cop": estimated_mrr,
+        "paid_plan_breakdown": plan_breakdown,
         "system_status": "ONLINE"
     })
 
@@ -2872,9 +2926,13 @@ def wompi_webhook():
                 logger.info(f"✅ [Wompi] UPGRADE exitoso: Negocio #{business_id} a {plan_or_addon}")
 
             elif 'ADDON' in plan_or_addon:
-                # SECURITY: addons require a paid plan — FREE trial cannot buy addons
-                if business.plan_tier == 'FREE':
-                    logger.warning(f"⚠️ [Wompi] Addon rechazado para plan FREE: BIZ {business_id}")
+                # SECURITY: addons require an active paid plan — FREE or expired cannot buy addons
+                plan_is_free = business.plan_tier == 'FREE'
+                plan_is_expired = (
+                    business.plan_expires_at and datetime.utcnow() > business.plan_expires_at
+                )
+                if plan_is_free or plan_is_expired:
+                    logger.warning(f"⚠️ [Wompi] Addon rechazado para plan sin pago activo: BIZ {business_id}")
                     return jsonify({"error": "Los addons requieren un plan de pago activo"}), 400
                 amount_to_add = 2000 if '2K' in plan_or_addon else 5000
                 business.extra_messages = (business.extra_messages or 0) + amount_to_add

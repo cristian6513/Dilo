@@ -10,16 +10,17 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
                 {showLocationButton && (
                     <button
                         onClick={onLocationClick}
+                        aria-label="Enviar mi ubicación actual"
                         className="size-10 rounded-full flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/10 transition-colors mr-1"
-                        title="Enviar Ubicación"
                     >
-                        <span className="material-symbols-outlined text-[24px]">location_on</span>
+                        <span className="material-symbols-outlined text-[24px]" aria-hidden="true">location_on</span>
                     </button>
                 )}
 
                 <input
-                    className="flex-1 bg-transparent border-none focus:ring-0 text-[#181210] dark:text-white placeholder-gray-500 text-base font-medium mr-2"
+                    className="flex-1 bg-transparent border-none focus:outline-none text-[#181210] dark:text-white placeholder-gray-500 text-base font-medium mr-2"
                     placeholder="Escribe un mensaje..."
+                    aria-label="Escribe un mensaje al asistente"
                     type="text"
                     value={textInput}
                     onChange={(e) => onTextInputChange(e.target.value)}
@@ -31,16 +32,19 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
                     <button
                         onClick={onSendText}
                         disabled={loading}
+                        aria-label="Enviar mensaje"
                         className={cn(
                             "size-10 rounded-full text-white flex items-center justify-center transition-transform shadow-glow",
                             loading ? "bg-primary/50 cursor-not-allowed" : "bg-primary hover:scale-105"
                         )}
                     >
-                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>arrow_upward</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">arrow_upward</span>
                     </button>
                 ) : (
                     <button
                         disabled={loading || isRecording}
+                        aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
+                        aria-pressed={isRecording}
                         className={cn(
                             "size-10 rounded-full flex items-center justify-center transition-all shadow-glow",
                             isRecording ? "bg-red-500 animate-pulse text-white" : "bg-primary text-white hover:scale-105",
@@ -51,7 +55,7 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
                         onTouchStart={onStart}
                         onTouchEnd={onStop}
                     >
-                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
                             {isRecording ? "stop" : "mic"}
                         </span>
                     </button>

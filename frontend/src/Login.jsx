@@ -115,7 +115,7 @@ export default function Login() {
       await axios.post(`${import.meta.env.VITE_API_URL}/api/forgot-password`, { email: formData.email });
       iziToast.success({ title: 'Correo enviado', message: 'Revisa tu bandeja de entrada', position: 'topRight' });
       setIsRecovery(false);
-    } catch (err) {
+    } catch (_err) {
       setError('Error al enviar el correo. Verifica que el email sea correcto.');
     } finally {
       setLoading(false);
@@ -124,6 +124,8 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 font-sans">
+      <title>Iniciar Sesión — Dilo</title>
+      <meta name="robots" content="noindex, follow" />
 
       {/* BOTÓN VOLVER AL INICIO */}
       <div className="absolute top-4 left-4 z-50">
@@ -208,6 +210,14 @@ export default function Login() {
         )}>
           {!isRecovery ? (
             <form className="w-full flex flex-col items-center text-center space-y-6" onSubmit={(e) => handleSubmit(e, 'login')} noValidate>
+              {/* BADGE FASE BETA */}
+              <div className="inline-flex items-center gap-2 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide border border-blue-200 dark:border-blue-800/50">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                </span>
+                Plataforma en Fase Beta
+              </div>
               <h1 className="font-bold text-2xl md:text-3xl text-secondary mb-2">Iniciar Sesión</h1>
               <span className="text-sm text-slate-400 mb-4">Bienvenido de nuevo a Dilo</span>
 

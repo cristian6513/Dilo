@@ -5,6 +5,18 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
     const [cart, setCart] = useState({});
     const [activeFilter, setActiveFilter] = useState('all');
 
+    // Build category filters from product icons (must be before any early return)
+    const categories = useMemo(() => {
+        if (!products || products.length === 0) return [];
+        const iconMap = {};
+        products.forEach(p => {
+            const icon = p.icon || '📦';
+            if (!iconMap[icon]) iconMap[icon] = { icon, count: 0 };
+            iconMap[icon].count++;
+        });
+        return Object.values(iconMap).filter(c => c.count >= 2).sort((a, b) => b.count - a.count);
+    }, [products]);
+
     if (!products || products.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center py-16 text-slate-400">
@@ -16,17 +28,6 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
             </div>
         );
     }
-
-    // Build category filters from product icons
-    const categories = useMemo(() => {
-        const iconMap = {};
-        products.forEach(p => {
-            const icon = p.icon || '📦';
-            if (!iconMap[icon]) iconMap[icon] = { icon, count: 0 };
-            iconMap[icon].count++;
-        });
-        return Object.values(iconMap).filter(c => c.count >= 2).sort((a, b) => b.count - a.count);
-    }, [products]);
 
     const filteredProducts = activeFilter === 'all'
         ? products

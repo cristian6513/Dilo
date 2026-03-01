@@ -32,7 +32,7 @@ class ErrorBoundary extends React.Component {
                         >
                             Recargar Página
                         </button>
-                        {process.env.NODE_ENV === 'development' && this.state.error && (
+                        {import.meta.env.DEV && this.state.error && (
                             <details className="mt-4 text-left bg-red-50 dark:bg-red-900/20 p-3 rounded-lg border border-red-200 dark:border-red-800">
                                 <summary className="text-xs font-medium text-red-600 dark:text-red-400 cursor-pointer">
                                     Detalles del error (dev)

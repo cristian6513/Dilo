@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { useState } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import axios from 'axios'
 import { Button } from "@/components/ui/button"
 import { Suspense, lazy } from 'react'
@@ -54,14 +54,7 @@ const PrivateRoute = ({ children }) => {
 };
 
 function App() {
-  const [showCookiesBanner, setShowCookiesBanner] = useState(false);
-
-  useEffect(() => {
-    const cookiesAccepted = localStorage.getItem('cookiesAccepted');
-    if (!cookiesAccepted) {
-      setShowCookiesBanner(true);
-    }
-  }, []);
+  const [showCookiesBanner, setShowCookiesBanner] = useState(() => !localStorage.getItem('cookiesAccepted'));
 
   const acceptCookies = () => {
     localStorage.setItem('cookiesAccepted', 'true');

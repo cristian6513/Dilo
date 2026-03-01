@@ -24,10 +24,6 @@ const ChatMessage = ({ role, content, delay = 0 }) => {
             )}
 
             <div className={cn("flex flex-col gap-1 max-w-[85%]", isBot ? "items-start" : "items-end")}>
-                {/* <span className="text-[#8d675e] dark:text-gray-400 text-[11px] font-medium ml-3">
-          {isBot ? 'Dilo AI' : 'You'}
-        </span> */}
-
                 <div className={cn(
                     "p-4",
                     isBot
@@ -43,11 +39,11 @@ const ChatMessage = ({ role, content, delay = 0 }) => {
                 </div>
             </div>
 
+            {/* User avatar — gradient with initials instead of external URL */}
             {!isBot && (
-                <div
-                    className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10 shrink-0 shadow-lg border-2 border-white/50 dark:border-white/10"
-                    style={{ backgroundImage: 'url("https://lh3.googleusercontent.com/aida-public/AB6AXuDibhWTaliX-SBv1WUzEkqTRP0GS1J48GQWJEMPPn-_r14DCTsjFSF0hVzBzNuY9wysSSisDhcvIqWNJqVdaNi_ltDA4hn5BOguDNXOWxf6zTFQwcifCC4x3s52jLdItnvwcHZggMCOI51dn7ZgaTEhmfWSVD_jWctdCfWpoS-Y4wnttiRJ6HNZmYlIaEYMmGq8s8gIqWDDY9PUSakq_Bc_L10xH_4P-IyFe4oKgXp4ygZ1tWClxMHTi6Y3yKKbtaRqzk130zKYYMoP")' }}
-                ></div>
+                <div className="w-10 h-10 rounded-full shrink-0 shadow-lg border-2 border-white/50 dark:border-white/10 flex items-center justify-center bg-gradient-to-br from-primary to-[#ff7850]">
+                    <span className="text-white text-xs font-black select-none">Tú</span>
+                </div>
             )}
         </div>
     );

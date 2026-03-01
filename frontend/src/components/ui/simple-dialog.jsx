@@ -2,6 +2,7 @@ import React from 'react';
 import { X, AlertTriangle, CheckCircle, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 
 export function SimpleDialog({
@@ -16,7 +17,9 @@ export function SimpleDialog({
     showCancel = true,
     type = 'info',
     className = '',
-    children
+    children,
+    isLoading = false,
+    preventAutoClose = false,
 }) {
     // Back drop animation
     const backdropVariants = {
@@ -42,7 +45,7 @@ export function SimpleDialog({
                         initial="hidden"
                         animate="visible"
                         exit="hidden"
-                        onClick={onClose}
+                        onClick={isLoading ? undefined : onClose}
                     />
 
                     {/* Modal Content */}
@@ -94,31 +97,40 @@ export function SimpleDialog({
                                     <Button
                                         variant="ghost"
                                         onClick={onClose}
+                                        disabled={isLoading}
                                         className="h-10 px-4 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl"
                                     >
                                         {cancelText}
                                     </Button>
                                 )}
                                 <Button
-                                    onClick={() => { if (onConfirm) onConfirm(); onClose(); }}
+                                    onClick={() => { if (onConfirm) onConfirm(); if (!preventAutoClose && !isLoading) onClose(); }}
+                                    disabled={isLoading}
                                     className={cn("h-10 px-6 rounded-xl font-semibold shadow-lg shadow-blue-900/10 transition-transform active:scale-95",
                                         isDestructive ? "bg-red-600 hover:bg-red-700 text-white shadow-red-500/20" : "",
                                         type === 'success' ? "bg-green-600 hover:bg-green-700 text-white shadow-green-500/20" : "",
                                         !isDestructive && type !== 'success' ? "bg-slate-900 text-white hover:bg-slate-800" : ""
                                     )}
                                 >
-                                    {confirmText}
+                                    {isLoading ? (
+                                        <span className="flex items-center gap-2">
+                                            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />
+                                            Procesando...
+                                        </span>
+                                    ) : confirmText}
                                 </Button>
                             </div>
                         </div>
 
                         {/* Close X (Absolute) */}
-                        <button
-                            onClick={onClose}
-                            className="absolute right-3 top-3 p-1 text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
-                        >
-                            <X size={18} />
-                        </button>
+                        {!isLoading && (
+                            <button
+                                onClick={onClose}
+                                className="absolute right-3 top-3 p-1 text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+                            >
+                                <X size={18} />
+                            </button>
+                        )}
                     </motion.div>
                 </div>
             )}

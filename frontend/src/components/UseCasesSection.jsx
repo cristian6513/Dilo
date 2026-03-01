@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Store, Utensils, Building2, ShoppingCart } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import ScrollReveal from './ScrollReveal';

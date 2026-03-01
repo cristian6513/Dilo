@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, Circle } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
@@ -96,6 +96,7 @@ export default function MapComponent({
                 }
             } catch (e) { console.warn("Could not fit bounds", e); }
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [map, markers]);
 
 

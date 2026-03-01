@@ -681,8 +681,8 @@ def get_public_products(business_id):
     business = db.session.get(Business, business_id)
     if not business:
         return jsonify({"error": "Negocio no encontrado"}), 404
-    products = Product.query.filter_by(business_id=business_id).all()
-    
+    products = Product.query.filter_by(business_id=business_id, is_visible=True).all()
+
     # Hide images for FREE plan to incentivize upgrade (handles lazy DB updates & nulls)
     default_tier = business.plan_tier or 'FREE'
     is_free = default_tier == 'FREE' or (
@@ -822,7 +822,10 @@ def setup_business():
             owner_id=current_user['id'],
             address=data.get('address'),
             latitude=latitude,
-            longitude=longitude
+            longitude=longitude,
+            timezone=data.get('timezone', 'America/Bogota'),
+            currency_code=data.get('currency_code', 'COP'),
+            currency_symbol=data.get('currency_symbol', '$'),
         )
         
 
@@ -1313,16 +1316,19 @@ def magic_import_products(business_id):
 
     menu_text = request.form.get('text', '')
 
-
     if 'file' in request.files:
         file = request.files['file']
         if file.filename != '':
-            try:
-                pdf = PdfReader(file)
-                for page in pdf.pages:
-                    menu_text += "\n" + page.extract_text()
-            except Exception as e:
-                return jsonify({"error": f"Error parsing PDF: {str(e)}"}), 400
+            is_text = file.filename.endswith('.txt') or (file.content_type and file.content_type.startswith('text/'))
+            if is_text:
+                menu_text += "\n" + file.read().decode('utf-8', errors='ignore')
+            else:
+                try:
+                    pdf = PdfReader(file)
+                    for page in pdf.pages:
+                        menu_text += "\n" + page.extract_text()
+                except Exception as e:
+                    return jsonify({"error": f"Error parsing PDF: {str(e)}"}), 400
 
     products_data = parse_products_with_ai(menu_text)
     
@@ -2189,42 +2195,20 @@ TONO: Profesional, servicial y claro.
         if remaining_total > 0 and remaining_total <= limit * 0.2:
             low_warning = f"⚠️ Te quedan {remaining_total} mensajes en total. Considera renovar o recargar pronto."
 
-        # Increment message usage
-        business.conversations_count = used + 1
-        if used >= limit:
-            business.extra_messages = max(extra_msgs - 1, 0)
-        db.session.commit()
-
-        # FREE tier: Simple keyword matching (no AI)
-        if business.plan_tier == 'FREE':
-            import unicodedata
-            def normalize(s):
-                return unicodedata.normalize('NFD', s).encode('ascii', 'ignore').decode('ascii').lower()
-            lower_msg = normalize(user_message)
-            if "hora" in lower_msg or "abre" in lower_msg or "horario" in lower_msg:
-                schedule_info = format_schedule(business.schedule) or 'No especificado'
-                return jsonify({"reply": f"🕒 Nuestro horario de atención:\n{schedule_info}"})
-            if "ubic" in lower_msg or "dond" in lower_msg or "direccion" in lower_msg:
-                return jsonify({"reply": f"📍 Estamos ubicados en: {business.address or 'Centro de la ciudad'}."})
-            if "menu" in lower_msg or "carta" in lower_msg or "precio" in lower_msg or "producto" in lower_msg or "servicio" in lower_msg:
-                return jsonify({
-                    "reply": "Aquí tienes nuestro menú:",
-                    "products": [{"name": p.name, "price": p.price} for p in Product.query.filter_by(business_id=business_id, is_visible=True).all()]
-                })
-
-            return jsonify({
-                "reply": f"¡Hola! Soy el asistente automático de {business.name}. ¿Qué deseas ver?",
-                "options": ["📜 Ver Menú", "📍 Ubicación", "🕒 Horarios", "📞 Contactar Humano"]
-            })
-
-        # Paid tier (BASIC/PRO/ENTERPRISE): OpenAI-powered conversation
+        # All tiers use OpenAI-powered conversation (FREE gets 500 total msgs as trial)
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=messages,
             tools=tools,
             tool_choice="auto"
         )
-        
+
+        # Increment message usage AFTER successful OpenAI call — avoids losing credits on API errors
+        business.conversations_count = used + 1
+        if used >= limit:
+            business.extra_messages = max(extra_msgs - 1, 0)
+        db.session.commit()
+
         response_msg = response.choices[0].message
 
         if response_msg.tool_calls:
@@ -2544,16 +2528,19 @@ def delete_business_admin(business_id):
     if not business: return jsonify({"error": "Negocio no encontrado"}), 404
     
     # Cascade delete business data
-    # 1. Orders
-    Order.query.filter_by(business_id=business_id).delete()
-    # 2. Products
-    Product.query.filter_by(business_id=business_id).delete()
-    # 3. Knowledge Base
-    KnowledgeBase.query.filter_by(business_id=business_id).delete()
-    
-    db.session.delete(business)
-    db.session.commit()
-    return jsonify({"message": "Negocio eliminado exitosamente"}), 200
+    try:
+        Review.query.filter_by(business_id=business_id).delete(synchronize_session=False)
+        SupportTicket.query.filter_by(business_id=business_id).delete(synchronize_session=False)
+        Order.query.filter_by(business_id=business_id).delete(synchronize_session=False)
+        Product.query.filter_by(business_id=business_id).delete(synchronize_session=False)
+        KnowledgeBase.query.filter_by(business_id=business_id).delete(synchronize_session=False)
+        db.session.delete(business)
+        db.session.commit()
+        return jsonify({"message": "Negocio eliminado exitosamente"}), 200
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Delete business error: {e}")
+        return jsonify({"error": "Error interno al eliminar el negocio"}), 500
 # SECURITY: /api/debug/db endpoint REMOVED — exposed full database schema publicly
 
 

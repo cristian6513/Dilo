@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight, Mic, Zap, BarChart3, ShieldCheck,
@@ -61,33 +62,6 @@ function useKineticReveal() {
   return ref;
 }
 
-// --- Magnetic Hook ---
-function useMagnetic() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const onMove = (e) => {
-      const rect = el.getBoundingClientRect();
-      const x = (e.clientX - rect.left - rect.width / 2) / 10;
-      const y = (e.clientY - rect.top - rect.height / 2) / 10;
-      el.style.transform = `translate(${x}px, ${y}px)`;
-    };
-    const onLeave = () => {
-      el.style.transform = 'translate(0, 0)';
-    };
-
-    el.addEventListener('mousemove', onMove);
-    el.addEventListener('mouseleave', onLeave);
-    return () => {
-      el.removeEventListener('mousemove', onMove);
-      el.removeEventListener('mouseleave', onLeave);
-    };
-  }, []);
-  return ref;
-}
-
 // Reusable wrapper
 function KineticReveal({ children, direction = 'from-below', delay = '', className = '' }) {
   const ref = useKineticReveal();
@@ -132,7 +106,7 @@ function AnimatedCounter({ target, suffix = '', prefix = '', decimals = 0 }) {
 
 
 const MASCOT_IMAGES = [
-  '/mascot.png',
+  '/mascot.webp',
   '/dilo_comidas.png',
   '/Dilo_carrito_compras.png',
   '/dilo_citas.png',
@@ -204,6 +178,9 @@ export default function LandingPage() {
 
   return (
     <div ref={heroRef} className="grain-overlay min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-primary/30 overflow-x-hidden">
+      <title>Dilo — Chatbot IA para Restaurantes, Citas y Negocios | Automatiza Ventas 24/7</title>
+      <meta name="description" content="Dilo es tu asistente IA 24/7. Cotiza, toma pedidos, agenda citas y responde dudas automáticamente. Sin instalar apps. Listo en minutos." />
+      <meta name="robots" content="index, follow" />
       {/* Cinematic Preloader */}
       <AnimatePresence>
         {loading && (
@@ -217,13 +194,19 @@ export default function LandingPage() {
             <div className="flex flex-col items-center gap-4">
               <div className="w-48 h-48 md:w-64 md:h-64 relative flex items-center justify-center animate-pulse">
                 <div className="absolute inset-0 bg-orange-500/20 rounded-full blur-xl" />
-                <motion.img
-                  src="/mascot.png"
-                  alt="Dilo Mascot"
-                  className="w-full h-full object-contain relative z-10"
-                  animate={{ scale: [1, 1.05, 1] }}
-                  transition={{ duration: 2, repeat: Infinity }}
-                />
+                <picture>
+                  <source srcSet="/mascot.webp" type="image/webp" />
+                  <motion.img
+                    src="/mascot.png"
+                    alt="Dilo Mascot"
+                    className="w-full h-full object-contain relative z-10"
+                    fetchPriority="high"
+                    width="512"
+                    height="512"
+                    animate={{ scale: [1, 1.05, 1] }}
+                    transition={{ duration: 2, repeat: Infinity }}
+                  />
+                </picture>
               </div>
               <motion.span
                 initial={{ opacity: 1, scale: 1 }}
@@ -448,6 +431,9 @@ export default function LandingPage() {
                   src={isGlitching ? GLITCH_IMAGE : MASCOT_IMAGES[mascotIndex]}
                   alt="Dilo Mascot"
                   className="w-full h-full object-contain relative z-10 drop-shadow-2xl"
+                  fetchPriority="high"
+                  width="600"
+                  height="600"
                   animate={{
                     y: [-15, 10, -15],
                     opacity: isGlitching ? [0.8, 1, 0.5, 1] : 1,

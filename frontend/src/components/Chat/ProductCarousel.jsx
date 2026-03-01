@@ -9,39 +9,41 @@ const ProductCarousel = ({ products, onProductClick }) => {
                 {products.map((product) => (
                     <div
                         key={product.id}
-                        className="relative w-64 group cursor-pointer transition-transform duration-300 hover:-translate-y-2"
+                        className="relative w-56 group cursor-pointer transition-transform duration-300 hover:-translate-y-2"
                         onClick={() => onProductClick && onProductClick(product)}
                     >
-                        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/60 rounded-[2rem] z-10"></div>
-                        <div className="h-80 w-full rounded-[2rem] bg-white dark:bg-[#2a1d1a] shadow-xl overflow-hidden flex flex-col relative border border-white/40 dark:border-white/5">
+                        <div className="h-72 w-full rounded-[2rem] bg-white dark:bg-[#2a1d1a] shadow-xl overflow-hidden flex flex-col relative border border-white/40 dark:border-white/5">
 
                             {/* Image Header */}
-                            <div className="h-48 w-full bg-gray-100 relative overflow-hidden">
-                                <div
-                                    className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
-                                    style={{ backgroundImage: `url("${product.image || 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=2070&auto=format&fit=crop'}")` }}
-                                ></div>
-                                <div className="absolute top-3 right-3 bg-white/90 dark:bg-black/60 backdrop-blur-md px-2 py-1 rounded-lg text-xs font-bold text-primary">${product.price || '0'}</div>
+                            <div className="h-40 w-full bg-slate-100 dark:bg-slate-800 relative overflow-hidden shrink-0">
+                                {product.image ? (
+                                    <div
+                                        className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
+                                        style={{ backgroundImage: `url("${product.image}")` }}
+                                    />
+                                ) : (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-700 dark:to-slate-800">
+                                        <span className="text-5xl select-none">{product.icon || '📦'}</span>
+                                    </div>
+                                )}
+                                {/* Price badge */}
+                                <div className="absolute top-3 right-3 bg-white/90 dark:bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-xl text-xs font-black text-primary shadow-sm">
+                                    ${typeof product.price === 'number' ? product.price.toLocaleString() : product.price || '0'}
+                                </div>
                             </div>
 
                             {/* Content Body */}
-                            <div className="flex-1 p-4 flex flex-col justify-between bg-white/80 dark:bg-[#2a1d1a]/90 backdrop-blur-xl z-20">
+                            <div className="flex-1 p-4 flex flex-col justify-between bg-white/90 dark:bg-[#2a1d1a]/90 backdrop-blur-xl">
                                 <div>
-                                    <h3 className="text-[#181210] dark:text-white text-lg font-bold leading-tight truncate">{product.name}</h3>
-                                    <p className="text-[#8d675e] dark:text-gray-400 text-xs mt-1 truncate">{product.description || 'Producto destacado'}</p>
+                                    <h3 className="text-[#181210] dark:text-white text-base font-bold leading-tight line-clamp-2">{product.name}</h3>
+                                    {product.description && (
+                                        <p className="text-[#8d675e] dark:text-gray-400 text-xs mt-1 line-clamp-2">{product.description}</p>
+                                    )}
                                 </div>
 
-                                <div className="flex items-center justify-between mt-3">
-                                    <div className="flex text-yellow-500 text-xs gap-0.5">
-                                        {[1, 2, 3, 4, 5].map((star) => (
-                                            <span key={star} className="material-symbols-outlined" style={{ fontSize: '16px' }}>star</span>
-                                        ))}
-                                        <span className="text-gray-400 ml-1">(5.0)</span>
-                                    </div>
-                                    <button className="bg-primary/10 hover:bg-primary text-primary hover:text-white p-2 rounded-full transition-colors">
-                                        <span className="material-symbols-outlined block" style={{ fontSize: '20px' }}>arrow_forward</span>
-                                    </button>
-                                </div>
+                                <button className="mt-3 w-full py-2 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-white text-xs font-bold transition-all duration-200 active:scale-95">
+                                    Pedir esto →
+                                </button>
                             </div>
                         </div>
                     </div>

@@ -30,7 +30,7 @@ function Dashboard() {
   const [selectedBusiness, setSelectedBusiness] = useState(null)
 
   // Profile View State
-  const [selectedOrder, setSelectedOrder] = useState(null)
+  const [_selectedOrder, _setSelectedOrder] = useState(null)
 
   // MARKETPLACE STATE
   const [searchQuery, setSearchQuery] = useState('')
@@ -48,11 +48,10 @@ function Dashboard() {
   const [isRecording, setIsRecording] = useState(false)
   const mediaRecorderRef = useRef(null) // Chat Input Height Animation
   const chunksRef = useRef([])
-  const [inputHeight, setInputHeight] = useState('56px')
+  const [_inputHeight, _setInputHeight] = useState('56px')
 
-  // Dummy states as requested by the user
-  const [productImagePreview, setProductImagePreview] = useState(null);
-  const [productImageFile, setProductImageFile] = useState(null);
+  // Track whether business list has finished loading
+  const [businessesLoaded, setBusinessesLoaded] = useState(false);
 
   // LOCATION STATE
   const [showMap, setShowMap] = useState(false);
@@ -115,7 +114,7 @@ function Dashboard() {
     if (view === 'orders' || view === 'profile') {
       axios.get(`${API_URL}/api/my-orders`)
         .then(res => setHistory(res.data))
-        .catch(err => console.log("No orders or not logged in"));
+        .catch(() => console.log("No orders or not logged in"));
     }
   }, [view]);
 
@@ -125,39 +124,11 @@ function Dashboard() {
       if (token) {
         axios.get(`${API_URL}/api/profile`)
           .then(res => setUserData({ ...res.data, password: '' }))
-          .catch(err => iziToast.error({ title: 'Error', message: 'No se pudo cargar el perfil', position: 'topRight' }));
+          .catch(() => iziToast.error({ title: 'Error', message: 'No se pudo cargar el perfil', position: 'topRight' }));
       }
     }
   }, [view]);
 
-  const handleSendLocation = () => {
-    if (!navigator.geolocation) {
-      showAlert("Error", "Geolocalización no soportada", "error");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        // Send as specialized message
-        let locMsg = `📍 UBICACIÓN: ${latitude}, ${longitude} (precisión: ${Math.round(accuracy)}m)`;
-
-        if (accuracy > 100) {
-          locMsg += " [⚠️ Aproximada]";
-          iziToast.warning({ title: 'Ubicación Aproximada', message: `Precisión baja (${Math.round(accuracy)}m). Considera usar el mapa manual.`, position: 'topRight' });
-        }
-
-        sendMessage(locMsg);
-      },
-      (err) => {
-        console.error(err);
-        if (err.code === 1) {
-          showAlert("Permiso Denegado", "Activa la ubicación en tu navegador.", "warning");
-        } else {
-          showAlert("Error", "No pudimos obtener tu ubicación.", "error");
-        }
-      }
-    );
-  };
 
   // PARA AUTO-SCROLL
   const messagesEndRef = useRef(null)
@@ -169,6 +140,7 @@ function Dashboard() {
     axios.get(`${API_URL}/api/businesses`)
       .then(res => setBusinesses(res.data))
       .catch(err => console.error(err))
+      .finally(() => setBusinessesLoaded(true))
   }, [])
 
   useEffect(() => {
@@ -177,8 +149,6 @@ function Dashboard() {
 
   const openChat = (business) => {
     setSelectedBusiness(business)
-    setProductImagePreview(null);
-    setProductImageFile(null);
     setMessages([{ role: 'bot', text: `¡Hola! Bienvenido a **${business.name}**. ¿En qué puedo ayudarte hoy?` }])
     setChatActiveView('chat')
     setView('chat')
@@ -220,7 +190,7 @@ function Dashboard() {
         options: response.data.options,  // Buttons for Free Tier
         products: response.data.products // Products for menu view
       }])
-    } catch (error) {
+    } catch (_error) {
       setMessages(prev => [...prev, { role: 'bot', text: '🔴 Error de conexión.' }])
       showAlert("Error de Conexión", "No pude conectar con el asistente. Intenta de nuevo.", "error");
     } finally {
@@ -229,6 +199,10 @@ function Dashboard() {
   }
 
   const startRecording = async () => {
+    if (!selectedBusiness) {
+      iziToast.info({ title: 'Selecciona un negocio', message: 'Primero abre el chat de un negocio para usar el micrófono.', position: 'topRight' });
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       mediaRecorderRef.current = new MediaRecorder(stream)
@@ -246,7 +220,7 @@ function Dashboard() {
       }
       mediaRecorderRef.current.start()
       setIsRecording(true)
-    } catch (err) { showAlert("Error de Micrófono", "No se pudo acceder al micrófono.", "error"); }
+    } catch (_err) { showAlert("Error de Micrófono", "No se pudo acceder al micrófono.", "error"); }
   }
 
   // Alert Helper replaced by iziToast
@@ -330,22 +304,21 @@ function Dashboard() {
           <section className="px-4 py-4">
             <div className="grid grid-cols-4 gap-3">
               {[
-                { id: 'RESTAURANTE', name: 'Comida', icon: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDaoNJlHMtra01rWt2kjuhYGKx-oaUkGfXQrhgSILmOfMeA5ICb531qHaEva6zY5ANopeB5l4xtlDTGVb245UpLiSx1kgQrWcYCdGbqQVcr-w55xz80zZxPCaVHBhNflygACHJ1Fu2ZSDTCaKcBA0hcwR_qguQnUMaJzLXC5Adxk5tPIDWPY9MObfNkGRs01EZFevnCaSRYHfwkzHy3U971SgDQ4h0H1OJSLAf3vdnX6yvsksh-rSEgq0u5GJQ93djCeNikhw451Uf-', color: 'orange-100' },
-                { id: 'SALUD', name: 'Salud', icon: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBcM1EYWgqk1QSIU494GKDhiFO1BRtVlYXHjZqK7CVPpgrzM8uGdG-MpwTk08bA1GkE4p5fRNez0M_xIa5JxxR9taVNH79FivwYT9hOcjfV0g3CIQry3Q9tfMwfBmYUtp_610mBhtWsuk-hhluMqaW78kdM8L251nJ4g3peu8zcx0FLb9oDJDoQsJimPsqi_Fu3lfoSXhYXFoPOp-fLqmpIMn0y2-PrjL8Jm0JSltkaJEPh_afytvowE0NE-gbC4T85mtNki9_xcxNO', color: 'teal-100' },
-                { id: 'HOSPEDAJE', name: 'Hoteles', icon: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDWK9m1j3nlgtT7WRiSIEeidIlWYb4FBGDbzg0KjKmcDh0wPEs6bFASITsusyp4jlj8SGnbAG--IqDBb78vMaM3rKRCmi6t6n67TOMe81XJ5SsEaGG7ohxalRRWT63UOlibE8_8QLgnsCkoT382Rvv3V51rawkWl5p0-2QbjLTeeIz_VABSNd0mUY0hx2-Chl3sszVx4I1ncBZ3qLxp0uPR4lVnIslcN9fTdSmHeM8pIn0JfDkowSHTQnNsBH-YxZsf7WoIjTHdRp6O', color: 'indigo-100' },
-                { id: 'SERVICIOS', name: 'Servicios', icon: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAIUTKdvi1cOlMGPTvLQHC5sEKul5ulY0WMZwIfIGrI5Zl2lbvPb5BYdz7s_BeVwqgNIt17ZKldU1RaZc57Q3kGCLafV4xrMf4sN6QIhzzIQVNmic6-rWiGiDwvvhCszW-aFqn16h_hUiIj7MNLB077gicJuhhM3Z2-Lf1M7Rk5wAzfAZ0RnmcELln9L1jKz595W3E1hj77nq9LI5G6mi1fjCmdPc72xoL4ngpA6oq3ZuAMG0sciQkOlAZvF66Z35eR00iyeeE5bQ_V', color: 'pink-100' },
+                { id: 'RESTAURANTE', name: 'Comida', emoji: '🍽️', bg: 'from-orange-400 to-red-400' },
+                { id: 'SALUD', name: 'Salud', emoji: '🩺', bg: 'from-teal-400 to-cyan-400' },
+                { id: 'HOSPEDAJE', name: 'Hoteles', emoji: '🛏️', bg: 'from-indigo-400 to-blue-400' },
+                { id: 'SERVICIOS', name: 'Servicios', emoji: '⚙️', bg: 'from-pink-400 to-rose-400' },
               ].map(cat => (
                 <div key={cat.id} onClick={() => setActiveCategory(cat.id === activeCategory ? 'ALL' : cat.id)} className="group cursor-pointer">
                   <div className={cn(
-                    "w-full aspect-square rounded-xl flex items-center justify-center relative overflow-hidden transition-all duration-300 shadow-lg border",
-                    activeCategory === cat.id ? "ring-2 ring-primary ring-offset-2 scale-105" : "hover:-translate-y-1",
-                    "border-white/50 dark:border-white/10"
-                  )}
-                    style={{ background: cat.id === activeCategory ? 'white' : 'white' }}
-                  >
-                    {/* Fallback simple si la imagen falla, pero usaremos img */}
-                    <div className="absolute inset-0 bg-white/20 blur-xl opacity-50"></div>
-                    <img src={cat.icon} alt={cat.name} className="w-12 h-12 object-contain relative z-10 drop-shadow-xl" />
+                    "w-full aspect-square rounded-xl flex items-center justify-center relative overflow-hidden transition-all duration-300 shadow-lg",
+                    activeCategory === cat.id ? "ring-2 ring-primary ring-offset-2 scale-105" : "hover:-translate-y-1"
+                  )}>
+                    {activeCategory === cat.id
+                      ? <div className={`absolute inset-0 bg-gradient-to-br ${cat.bg}`}></div>
+                      : <div className="absolute inset-0 bg-slate-100 dark:bg-slate-800"></div>
+                    }
+                    <span className="text-3xl relative z-10">{cat.emoji}</span>
                   </div>
                   <span className="text-sm font-bold text-gray-700 dark:text-gray-200 block text-center mt-1">{cat.name}</span>
                 </div>
@@ -356,9 +329,22 @@ function Dashboard() {
           {/* Headline */}
           <div className="px-4 py-2">
             <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              {activeCategory === 'ALL' ? 'Negocios Destacados' : activeCategory}
+              {activeCategory === 'ALL' ? 'Negocios Destacados' : ({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios' })[activeCategory] || activeCategory}
               <span className="material-symbols-outlined text-primary animate-pulse text-[20px]">bolt</span>
             </h2>
+          </div>
+
+          {/* AVISO DE BETA */}
+          <div className="mx-4 mb-4 mt-2 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-100 dark:border-blue-800/30 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
+            <div className="bg-blue-100 dark:bg-blue-800/50 p-2 rounded-lg text-blue-600 dark:text-blue-400 shrink-0">
+              <span className="material-symbols-outlined text-[20px]">rocket_launch</span>
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">¡Estamos en Fase Beta! 🚀</h4>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Eres uno de nuestros primeros usuarios. Constantemente estamos uniendo nuevos negocios locales a la plataforma para que pruebes la magia de pedir con IA.
+              </p>
+            </div>
           </div>
 
           {/* Glassmorphism Cards Loop */}
@@ -373,8 +359,20 @@ function Dashboard() {
                 <div key={biz.id} className="@container" onClick={() => openChat(biz)}>
                   <div className="group flex flex-col items-stretch justify-start rounded-xl overflow-hidden bg-white/70 dark:bg-gray-900/40 backdrop-blur-md border border-white/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.2)] transition-all hover:scale-[1.01] cursor-pointer">
                     <div className="relative w-full aspect-video">
-                      {/* Placeholder image logic, replace with real image if available */}
-                      <div className="w-full h-full bg-center bg-no-repeat bg-cover bg-slate-200" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1552566626-52f8b828add9?q=80&w=2070&auto=format&fit=crop')` }}></div>
+                      {/* Category gradient with business initials */}
+                      {(() => {
+                        const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400' };
+                        const emojis = { RESTAURANTE: '🍽️', SALUD: '🩺', HOSPEDAJE: '🛏️', SERVICIOS: '⚙️' };
+                        const gradient = gradients[biz.category] || 'from-slate-400 to-slate-600';
+                        const emoji = emojis[biz.category] || '🏪';
+                        const initials = biz.name.split(' ').slice(0, 2).map(w => w && w[0]).filter(Boolean).join('').toUpperCase();
+                        return (
+                          <div className={'w-full h-full bg-gradient-to-br ' + gradient + ' flex flex-col items-center justify-center gap-1'}>
+                            <span className="text-4xl">{emoji}</span>
+                            <span className="text-white font-black text-xl tracking-widest opacity-80">{initials}</span>
+                          </div>
+                        );
+                      })()}
                       <div className="absolute top-3 right-3 flex flex-col items-end gap-1" onClick={(e) => e.stopPropagation()}>
                         <div className="bg-white/90 dark:bg-black/80 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold shadow-md border border-white/20">
                           {biz.average_rating ? biz.average_rating : 'New'} ★
@@ -397,7 +395,7 @@ function Dashboard() {
                           <h3 className="text-xl font-bold leading-tight tracking-tight mb-1">{biz.name}</h3>
                           <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
                             <span className="material-symbols-outlined text-[16px] text-primary">location_on</span>
-                            <span>{biz.address || 'Centro'} • {biz.category}</span>
+                            <span>{biz.address || 'Centro'} • {({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios' })[biz.category] || biz.category}</span>
                           </div>
                         </div>
                       </div>
@@ -431,7 +429,15 @@ function Dashboard() {
                 </div>
               ))
             }
-            {businesses.length === 0 && <p className="text-center text-slate-400 py-10">Cargando...</p>}
+            {!businessesLoaded ? (
+            <p className="text-center text-slate-400 py-10 animate-pulse">Cargando negocios...</p>
+          ) : businesses.filter(b => {
+            const matchesSearch = b.name.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesCategory = activeCategory === 'ALL' || b.category === activeCategory;
+            return matchesSearch && matchesCategory;
+          }).length === 0 && (
+            <p className="text-center text-slate-400 py-10">No hay negocios disponibles.</p>
+          )}
           </section>
 
           <div className="h-6"></div>
@@ -537,7 +543,7 @@ function Dashboard() {
             initialLng={focusedLocation?.lng}
             userLocation={currentUserLoc}
             readOnly={true} // User interacts with Pins, not setting location
-            markers={businesses.filter(b => b.latitude && b.longitude).map(b => ({
+            markers={businesses.filter(b => b.latitude && b.longitude && b.name.toLowerCase().includes(searchQuery.toLowerCase())).map(b => ({
               lat: b.latitude,
               lng: b.longitude,
               title: b.name,
@@ -555,7 +561,7 @@ function Dashboard() {
                 placeholder="Buscar en el mapa..."
                 className="bg-transparent border-none text-sm w-full focus:ring-0 p-0"
                 value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)} // Note: Map filtering not implemented yet, just visual
+                onChange={e => setSearchQuery(e.target.value)}
               />
             </div>
           </div>
@@ -612,13 +618,19 @@ function Dashboard() {
       const orderId = cancelOrderId;
       setCancelOrderId(null);
       try {
-        showAlert("Cancelado", "Tu cita ha sido cancelada.", "success");
+        await axios.put(`${API_URL}/api/orders/${orderId}/status`, { status: 'CANCELADO' });
         setHistory(prev => prev.map(o => o.id === orderId ? { ...o, status: 'CANCELADO' } : o));
-      } catch (e) { showAlert("Error", "No se pudo cancelar", "error"); }
+        showAlert("Cancelado", "Tu reserva ha sido cancelada.", "success");
+      } catch (_e) { showAlert("Error", "No se pudo cancelar la reserva. Intenta de nuevo.", "error"); }
     }
 
-    const handleContactRestaurant = (phone) => {
-      window.open(`https://wa.me/${phone || '573000000000'}`, '_blank');
+    const handleContactRestaurant = (order) => {
+      const biz = businesses.find(b => b.name === order.business);
+      if (biz) {
+        openChat(biz);
+      } else {
+        iziToast.info({ title: 'Negocio no encontrado', message: 'No pudimos abrir el chat de este negocio.', position: 'topRight' });
+      }
     }
 
     const handleRateOrder = (order) => {
@@ -647,15 +659,28 @@ function Dashboard() {
 
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 relative pb-24">
-        <header className="bg-white dark:bg-slate-900 sticky top-0 z-40 px-6 py-4 shadow-sm dark:border-b dark:border-slate-800 flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Mis Pedidos</h1>
-          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
-            <button onClick={() => setActiveTab('active')} className={cn("px-4 py-1.5 rounded-md text-sm font-semibold transition-all", activeTab === 'active' ? "bg-white dark:bg-slate-700 shadow text-primary" : "text-slate-500 dark:text-slate-400")}>
-              En Curso
-            </button>
-            <button onClick={() => setActiveTab('history')} className={cn("px-4 py-1.5 rounded-md text-sm font-semibold transition-all", activeTab === 'history' ? "bg-white dark:bg-slate-700 shadow text-primary" : "text-slate-500 dark:text-slate-400")}>
-              Historial
-            </button>
+        <header className="text-white px-6 pt-10 pb-6 rounded-b-[32px] shadow-xl relative overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0f172a 100%)' }}>
+          {/* Decorative orbs */}
+          <div className="absolute top-[-20%] right-[-10%] w-56 h-56 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle, rgba(255,77,28,0.15) 0%, transparent 70%)' }} />
+          <div className="absolute bottom-[-30%] left-[-5%] w-40 h-40 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle, rgba(59,130,246,0.1) 0%, transparent 70%)' }} />
+          <div className="relative z-10">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 flex items-center justify-center">
+                <span className="material-symbols-outlined text-[22px]">receipt_long</span>
+              </div>
+              <h1 className="text-2xl font-black tracking-tight">Mis Pedidos</h1>
+            </div>
+            <div className="flex bg-white/10 backdrop-blur-sm p-1 rounded-xl border border-white/10 gap-1">
+              <button onClick={() => setActiveTab('active')} className={cn("flex-1 py-2 rounded-lg text-sm font-bold transition-all", activeTab === 'active' ? "bg-white text-slate-900 shadow" : "text-white/60 hover:text-white/90")}>
+                En Curso
+              </button>
+              <button onClick={() => setActiveTab('history')} className={cn("flex-1 py-2 rounded-lg text-sm font-bold transition-all", activeTab === 'history' ? "bg-white text-slate-900 shadow" : "text-white/60 hover:text-white/90")}>
+                Historial
+              </button>
+            </div>
           </div>
         </header>
 
@@ -666,9 +691,16 @@ function Dashboard() {
               <Button variant="link" onClick={() => window.location.href = '/login'}>Login</Button>
             </div>
           ) : displayedOrders.length === 0 ? (
-            <div className="text-center py-20 text-slate-400 opacity-60">
-              <Store size={48} className="mx-auto mb-4" />
-              <p>No tienes pedidos en esta sección.</p>
+            <div className="text-center py-16 flex flex-col items-center gap-3">
+              <div className="w-20 h-20 rounded-3xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto shadow-inner">
+                <Store size={36} className="text-slate-300 dark:text-slate-600" />
+              </div>
+              <p className="font-bold text-slate-500 dark:text-slate-400 text-base mt-1">
+                {activeTab === 'active' ? 'Sin pedidos activos' : 'Sin historial aún'}
+              </p>
+              <p className="text-sm text-slate-400 dark:text-slate-500 max-w-[200px]">
+                {activeTab === 'active' ? 'Tus pedidos en curso aparecerán aquí.' : 'Tus pedidos completados aparecerán aquí.'}
+              </p>
             </div>
           ) : (
             displayedOrders.map(order => (
@@ -680,61 +712,61 @@ function Dashboard() {
                       <h3 className="font-bold text-lg text-slate-800 dark:text-white">{order.business}</h3>
                       <p className="text-xs text-slate-500 flex items-center gap-1">
                         {order.type === 'BOOKING' ? <Clock size={12} /> : <Store size={12} />}
-                        {order.booking_date ? new Date(order.booking_date).toLocaleString() : new Date(order.date).toLocaleString()}
+                        {order.booking_date
+                          ? new Date(order.booking_date.replace(' ', 'T')).toLocaleString()
+                          : order.date ? new Date(order.date.replace(' ', 'T')).toLocaleString() : 'Fecha no disponible'}
                       </p>
 
                     </div>
                     <Badge className={cn(
                       order.status === 'PENDIENTE' ? "bg-yellow-100 text-yellow-700 hover:bg-yellow-100" :
-                        order.status === 'CONFIRMADO' ? "bg-blue-100 text-blue-700 hover:bg-blue-100" :
-                          "bg-green-100 text-green-700 hover:bg-green-100"
+                      order.status === 'CONFIRMADO' ? "bg-blue-100 text-blue-700 hover:bg-blue-100" :
+                      order.status === 'PREPARANDO' || order.status === 'COCINANDO' ? "bg-orange-100 text-orange-700 hover:bg-orange-100" :
+                      order.status === 'ENTREGADO' || order.status === 'COMPLETADO' ? "bg-green-100 text-green-700 hover:bg-green-100" :
+                      order.status === 'CANCELADO' ? "bg-slate-100 text-slate-500 hover:bg-slate-100" :
+                      "bg-green-100 text-green-700 hover:bg-green-100"
                     )}>{order.status}</Badge>
                   </div>
 
                   <div className="text-sm text-slate-600 dark:text-slate-400 mb-2 bg-slate-50 dark:bg-slate-800 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
-                    {order.items}
+                    {order.items || 'Sin detalles'}
                   </div>
                   {order.notes && (
                     <div className="text-xs text-slate-500 mb-4 px-1 italic">
                       <span className="font-bold">Nota:</span> {order.notes}
                     </div>
                   )}
-                  {order.type === 'BOOKING' && order.booking_date && (
-                    <div className="text-xs text-blue-500 mb-4 px-1 font-bold flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[14px]">event</span>
-                      Cita Agendada: {new Date(order.booking_date).toLocaleString()}
-                    </div>
-                  )}
+
 
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-lg">${order.total?.toLocaleString()}</span>
+                    <span className="font-bold text-lg">{order.total != null ? `$${order.total.toLocaleString()}` : '—'}</span>
 
-                    {/* Action Buttons Logic */}
-                    {activeTab === 'active' && (
-                      <div className="flex gap-2 items-center">
-                        {/* Review Button Logic */}
-                        {['ENTREGADO', 'COMPLETADO'].includes(order.status) && !order.has_review && (
-                          <Button size="sm" className="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 border-none shadow-sm h-8 gap-1 font-bold" onClick={() => handleRateOrder(order)}>
-                            <span className="material-symbols-outlined text-[18px]">star</span> Calificar
-                          </Button>
-                        )}
-                        {order.has_review && (
-                          <div className="text-xs font-bold text-yellow-600 bg-yellow-50 px-2 py-1 rounded flex items-center gap-1 border border-yellow-100">
-                            <span className="material-symbols-outlined text-[14px] fill-current">star</span> Calificado
-                          </div>
-                        )}
-
-                        {order.type === 'BOOKING' ? (
-                          <Button size="sm" variant="outline" className="border-red-200 text-red-500 hover:bg-red-50 h-8" onClick={() => handleCancelOrder(order.id)}>
-                            Cancelar
-                          </Button>
-                        ) : (
-                          <Button size="sm" className="bg-green-600 hover:bg-green-700 h-8 gap-1" onClick={() => handleContactRestaurant()}>
-                            <span className="material-symbols-outlined text-[16px]">chat</span> Contactar
-                          </Button>
-                        )}
-                      </div>
-                    )}
+                    {/* Action Buttons */}
+                    <div className="flex gap-2 items-center flex-wrap">
+                      {/* Calificar — solo pedidos entregados/completados sin reseña */}
+                      {['ENTREGADO', 'COMPLETADO'].includes(order.status) && !order.has_review && (
+                        <Button size="sm" className="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 border-none shadow-sm h-8 gap-1 font-bold" onClick={() => handleRateOrder(order)}>
+                          <span className="material-symbols-outlined text-[18px]">star</span> Calificar
+                        </Button>
+                      )}
+                      {order.has_review && (
+                        <div className="text-xs font-bold text-yellow-600 bg-yellow-50 px-2 py-1 rounded flex items-center gap-1 border border-yellow-100">
+                          <span className="material-symbols-outlined text-[14px] fill-current">star</span> Calificado
+                        </div>
+                      )}
+                      {/* Cancelar — solo reservas activas */}
+                      {order.type === 'BOOKING' && !['COMPLETADO', 'CANCELADO', 'ENTREGADO'].includes(order.status) && (
+                        <Button size="sm" variant="outline" className="border-red-200 text-red-500 hover:bg-red-50 h-8" onClick={() => handleCancelOrder(order.id)}>
+                          Cancelar
+                        </Button>
+                      )}
+                      {/* Contactar negocio — solo pedidos de orden activos */}
+                      {order.type !== 'BOOKING' && !['COMPLETADO', 'CANCELADO', 'ENTREGADO'].includes(order.status) && (
+                        <Button size="sm" className="bg-green-600 hover:bg-green-700 h-8 gap-1" onClick={() => handleContactRestaurant(order)}>
+                          <span className="material-symbols-outlined text-[16px]">chat</span> Chatear
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -759,7 +791,7 @@ function Dashboard() {
                 ))}
               </div>
               <div className="text-center font-bold text-lg text-slate-700">
-                {reviewRating === 5 ? "¡Excelente!" : reviewRating === 4 ? "Muy bueno" : reviewRating === 3 ? "Regular" : "Malo"}
+                {reviewRating === 5 ? "¡Excelente!" : reviewRating === 4 ? "Muy bueno" : reviewRating === 3 ? "Regular" : reviewRating === 2 ? "Malo" : "Muy malo"}
               </div>
               <Input
                 placeholder="Escribe un comentario (opcional)..."
@@ -821,24 +853,53 @@ function Dashboard() {
 
     const handleSaveProfile = async () => {
       try {
-        await axios.put(`${API_URL}/api/profile`, userData);
+        const payload = { name: userData.name, phone: userData.phone };
+        if (userData.password) {
+          payload.password = userData.password;
+          payload.confirm_password = userData.password;
+        }
+        await axios.put(`${API_URL}/api/profile`, payload);
         setIsEditing(false);
+        setUserData(prev => ({ ...prev, password: '' }));
         showAlert("Guardado", "Perfil actualizado correctamente.", "success");
-      } catch (error) {
+      } catch (_error) {
         showAlert("Error", "No se pudo guardar los cambios.", "error");
       }
     }
 
+    const userInitials = userData.name
+      ? userData.name.split(' ').slice(0, 2).map(w => w && w[0]).filter(Boolean).join('').toUpperCase()
+      : '?';
+
     return (
-      <div className="min-h-screen bg-slate-50 relative pb-24">
-        <header className="bg-slate-900 text-white px-6 py-10 rounded-b-[40px] shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-full bg-white/5 backdrop-blur-3xl"></div>
-          <div className="relative z-10 flex flex-col items-center">
-            <div className="w-24 h-24 rounded-full bg-white/10 border-4 border-white/20 flex items-center justify-center mb-4 text-4xl shadow-inner">
-              👤
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 relative pb-24">
+        <header className="text-white px-6 pt-10 pb-14 rounded-b-[40px] shadow-2xl relative overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)' }}>
+          {/* Decorative orbs */}
+          <div className="absolute top-[-30%] right-[-10%] w-64 h-64 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle, rgba(255,77,28,0.18) 0%, transparent 70%)' }} />
+          <div className="absolute bottom-[-20%] left-[-5%] w-48 h-48 rounded-full pointer-events-none"
+            style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%)' }} />
+          {/* Subtle grain */}
+          <div className="absolute inset-0 opacity-[0.03] pointer-events-none"
+            style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")", backgroundSize: '150px' }} />
+
+          <div className="relative z-10 flex flex-col items-center gap-3">
+            {/* Avatar with gradient ring */}
+            <div className="p-[3px] rounded-full" style={{ background: 'linear-gradient(135deg, #FF4D1C, #ff7850, #c084fc)' }}>
+              <div className="w-24 h-24 rounded-full bg-slate-800 flex items-center justify-center shadow-inner">
+                <span className="text-3xl font-black text-white tracking-tighter select-none">{userInitials}</span>
+              </div>
             </div>
-            <h2 className="text-2xl font-bold">{userData.name}</h2>
-            <p className="text-white/60 text-sm">{userData.email || 'Invitado'}</p>
+            <div className="text-center">
+              <h2 className="text-2xl font-black tracking-tight">{userData.name || 'Mi Perfil'}</h2>
+              <p className="text-white/50 text-sm mt-0.5">{userData.email || 'Invitado'}</p>
+            </div>
+            {/* Member badge */}
+            <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-sm border border-white/10 px-3 py-1 rounded-full text-[11px] font-bold text-white/70 uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>
+              Cliente Activo
+            </div>
           </div>
         </header>
 
@@ -958,6 +1019,8 @@ function Dashboard() {
   // --- VISTA CHAT: FUTURISTIC INTERFACE ---
   return (
     <div className="bg-background-light dark:bg-background-dark min-h-screen relative overflow-hidden flex flex-col group/design-root">
+      <title>Explora Negocios con IA — Dilo</title>
+      <meta name="description" content="Descubre restaurantes, clínicas y negocios con chatbot IA. Haz pedidos, reserva citas y consulta disponibilidad 24/7." />
       {/* Mesh Background */}
       <div className="absolute inset-0 bg-[#f8f6f5] dark:bg-[#0D111F] bg-[radial-gradient(at_0%_0%,hsla(14,91%,91%,1)_0,transparent_50%),radial-gradient(at_50%_0%,hsla(14,100%,86%,1)_0,transparent_50%),radial-gradient(at_100%_0%,hsla(14,91%,91%,1)_0,transparent_50%)] dark:bg-[radial-gradient(at_80%_0%,hsla(16,90%,12%,1)_0,transparent_50%),radial-gradient(at_0%_50%,hsla(220,40%,8%,1)_0,transparent_50%),radial-gradient(at_80%_50%,hsla(16,85%,10%,1)_0,transparent_50%),radial-gradient(at_0%_100%,hsla(220,40%,7%,1)_0,transparent_50%)] z-0"></div>
 
@@ -986,7 +1049,7 @@ function Dashboard() {
                 chatActiveView === 'menu' ? "border-b-2 border-primary text-primary" : "text-slate-400"
               )}
             >
-              {business?.category === 'HOSPEDAJE' ? '🛏️ Habitaciones' : business?.category === 'SALUD' ? '🩺 Servicios' : business?.category === 'SERVICIOS' ? '📋 Catálogo' : '🛒 Menú'}
+              {selectedBusiness?.category === 'HOSPEDAJE' ? '🛏️ Habitaciones' : selectedBusiness?.category === 'SALUD' ? '🩺 Servicios' : selectedBusiness?.category === 'SERVICIOS' ? '📋 Catálogo' : '🛒 Menú'}
             </button>
           </div>
         )}
@@ -1026,11 +1089,11 @@ function Dashboard() {
                 {msg.products && (
                   <ProductCarousel
                     products={msg.products.map(p => ({
-                      id: p.name, // Use name as ID if ID missing
+                      id: p.name,
                       name: p.name,
                       price: `$${p.price.toLocaleString()}`,
-                      image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=2080&auto=format&fit=crop', // Stock image for now
-                      description: p.description || (business?.category === 'HOSPEDAJE' ? 'Habitación disponible para reservar.' : business?.category === 'SALUD' ? 'Servicio médico disponible.' : business?.category === 'SERVICIOS' ? 'Servicio disponible.' : 'Disponible para ordenar.')
+                      image: p.image || null,
+                      description: p.description || (selectedBusiness?.category === 'HOSPEDAJE' ? 'Habitación disponible para reservar.' : selectedBusiness?.category === 'SALUD' ? 'Servicio médico disponible.' : selectedBusiness?.category === 'SERVICIOS' ? 'Servicio disponible.' : 'Disponible para ordenar.')
                     }))}
                     onProductClick={(p) => sendMessage(`Quiero pedir ${p.name}`)}
                   />
@@ -1039,8 +1102,29 @@ function Dashboard() {
             ))}
 
             {loading && (
-              <div className="flex items-center gap-2 text-slate-400 text-xs ml-12 animate-pulse">
-                {isRecording ? '🎧 Escuchando...' : 'Escribiendo...'}
+              <div className="flex items-end gap-3 w-full animate-fade-in-up">
+                <div className="relative shrink-0">
+                  <div
+                    className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10 shadow-lg border-2 border-white/50 dark:border-white/10 bg-white"
+                    style={{ backgroundImage: 'url("/mascot.png")' }}
+                  />
+                  <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-white dark:border-[#0D111F] rounded-full" />
+                </div>
+                <div className="bg-white/70 dark:bg-[#0D111F]/80 backdrop-blur-xl border border-white/40 dark:border-white/10 rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">
+                  {isRecording ? (
+                    <span className="text-sm text-slate-400 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse" />
+                      Escuchando...
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      {[0, 1, 2].map(i => (
+                        <span key={i} className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-500"
+                          style={{ animation: `typingWave 1.2s ease-in-out ${i * 0.2}s infinite` }} />
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1050,7 +1134,7 @@ function Dashboard() {
           <div className="flex-1 overflow-y-auto z-10 pb-32">
             <ProductGrid
               products={chatProducts}
-              brandColor="#F97316"
+              brandColor={selectedBusiness?.brand_color || '#F97316'}
               onOrder={(orderText) => {
                 setChatActiveView('chat')
                 sendMessage(orderText)
@@ -1094,7 +1178,7 @@ function Dashboard() {
           onTextInputChange={setInput}
           onSendText={sendMessage}
           onLocationClick={() => setShowMap(true)}
-          showLocationButton={['RESTAURANTE', 'RETAIL', 'HOSPEDAJE', 'SERVICIOS'].includes(business?.category)}
+          showLocationButton={['RESTAURANTE', 'RETAIL', 'HOSPEDAJE', 'SERVICIOS'].includes(selectedBusiness?.category)}
           loading={loading}
         />
       </div>

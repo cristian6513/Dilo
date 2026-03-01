@@ -407,6 +407,17 @@
   animation: fade-in-up 0.8s ease-out forwards;
 }
 
+/* Alias for ChatMessage component */
+.animate-fade-in-up {
+  animation: fade-in-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Typing wave animation for chat indicators */
+@keyframes typingWave {
+  0%, 100% { transform: translateY(0); opacity: 0.4; }
+  50% { transform: translateY(-5px); opacity: 1; }
+}
+
 /* --- MAGNETIC BUTTON EFFECT --- */
 .magnetic-button {
   transition: transform 0.2s ease;

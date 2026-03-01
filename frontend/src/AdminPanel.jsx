@@ -139,7 +139,7 @@ export default function AdminPanel() {
       setSupportSubject('');
       setSupportMessage('');
       setIsSupportOpen(false);
-    } catch (err) {
+    } catch (_err) {
       iziToast.error({ title: 'Error', message: 'No se pudo enviar el reporte' });
     } finally {
       setSendingSupport(false);
@@ -163,6 +163,7 @@ export default function AdminPanel() {
     if (activeTab === 'reviews' && selectedBizId) {
       fetchReviews();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, selectedBizId]);
 
   // Use environment variable for API URL or fallback to localhost
@@ -175,7 +176,9 @@ export default function AdminPanel() {
   const [editProfileData, setEditProfileData] = useState({ name: '', password: '' });
 
 
-  const [rulesList, setRulesList] = useState(['']);
+  const ruleCounter = React.useRef(0);
+  const newRuleId = () => `rule_${++ruleCounter.current}`;
+  const [rulesList, setRulesList] = useState([{ id: 'rule_0', value: '' }]);
 
   /* MAGIC IMPORT STATE */
   const [isMagicImportOpen, setIsMagicImportOpen] = useState(false);
@@ -220,31 +223,32 @@ export default function AdminPanel() {
         const split = editBizData.context_text.split(/\n+/) // Split by one or more newlines
           .map(line => line.replace(/^[-•*]\s*/, '').trim()) // Remove various bullets
           .filter(line => line.length > 0);
-        setRulesList(split.length > 0 ? split : ['']);
+        const withIds = split.map((text) => ({ id: newRuleId(), value: text }));
+        setRulesList(withIds.length > 0 ? withIds : [{ id: newRuleId(), value: '' }]);
       } else {
-        setRulesList(['']);
+        setRulesList([{ id: newRuleId(), value: '' }]);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEditTab, isEditBusinessOpen]);
 
   const updateRulesParams = (newRules) => {
     setRulesList(newRules);
     // Sync back to context_text
-    const joined = newRules.filter(r => r.trim()).map(r => `- ${r}`).join('\n');
+    const joined = newRules.filter(r => r.value.trim()).map(r => `- ${r.value}`).join('\n');
     setEditBizData(prev => ({ ...prev, context_text: joined }));
   };
 
   const handleRuleChange = (index, val) => {
-    const newRules = [...rulesList];
-    newRules[index] = val;
+    const newRules = rulesList.map((r, i) => i === index ? { ...r, value: val } : r);
     updateRulesParams(newRules);
   };
 
-  const addRule = () => updateRulesParams([...rulesList, '']);
+  const addRule = () => updateRulesParams([...rulesList, { id: newRuleId(), value: '' }]);
 
   const removeRule = (index) => {
     const newRules = rulesList.filter((_, i) => i !== index);
-    updateRulesParams(newRules.length ? newRules : ['']);
+    updateRulesParams(newRules.length ? newRules : [{ id: newRuleId(), value: '' }]);
   };
 
   const fetchProducts = () => {
@@ -280,6 +284,7 @@ export default function AdminPanel() {
     const interval = setInterval(() => { fetchOrders(); fetchMetrics(); }, 15000);
 
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBizId]);
 
   const toggleBot = async () => {
@@ -287,14 +292,14 @@ export default function AdminPanel() {
       const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/toggle-bot`);
       setMetrics(prev => ({ ...prev, is_bot_active: res.data.is_active }));
       iziToast.success({ title: 'Éxito', message: `Bot ${res.data.is_active ? 'ACTIVADO' : 'DESACTIVADO'}`, position: 'topRight' });
-    } catch (err) { iziToast.error({ title: 'Error', message: 'No se pudo cambiar estado del bot', position: 'topRight' }); }
+    } catch (_err) { iziToast.error({ title: 'Error', message: 'No se pudo cambiar estado del bot', position: 'topRight' }); }
   };
 
   const changeStatus = async (orderId, newStatus) => {
     try {
       await axios.put(`${import.meta.env.VITE_API_URL}/api/orders/${orderId}/status`, { status: newStatus });
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
-    } catch (err) { iziToast.error({ title: 'Error', message: 'Error actualizando estado', position: 'topRight' }); }
+    } catch (_err) { iziToast.error({ title: 'Error', message: 'Error actualizando estado', position: 'topRight' }); }
   };
 
   const performLogout = () => {
@@ -340,7 +345,7 @@ export default function AdminPanel() {
           try {
             const imgRes = await axios.post(`${import.meta.env.VITE_API_URL}/api/products/${res.data.product.id}/image`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
             res.data.product.image_url = imgRes.data.image_url;
-          } catch (imgErr) { /* Image upload is optional, product was already created */ }
+          } catch (_imgErr) { /* Image upload is optional, product was already created */ }
         }
         setProducts(prev => [...prev, res.data.product]);
         iziToast.success({ title: 'Éxito', message: 'Producto creado' });
@@ -379,10 +384,10 @@ export default function AdminPanel() {
       setProducts(prev => prev.filter(p => p.id !== productToDelete.id));
       setProductToDelete(null);
       showAlert("Eliminado", "Producto eliminado correctamente", "success");
-    } catch (err) { showAlert("Error", "No se pudo eliminar el producto.", "error"); }
+    } catch (_err) { showAlert("Error", "No se pudo eliminar el producto.", "error"); }
   };
 
-  const handleDeleteOrder = (order) => {
+  const _handleDeleteOrder = (order) => {
     setOrderToDelete(order);
   };
 
@@ -392,7 +397,7 @@ export default function AdminPanel() {
       await axios.delete(`${import.meta.env.VITE_API_URL}/api/orders/${orderToDelete.id}`);
       setOrders(prev => prev.filter(o => o.id !== orderToDelete.id));
       setOrderToDelete(null);
-    } catch (err) {
+    } catch (_err) {
       showAlert("Permiso Denegado", "No se pudo eliminar la orden. Verifica tus permisos.", "error");
     }
   };
@@ -447,6 +452,9 @@ export default function AdminPanel() {
     if (childFormData.latitude) data.append('latitude', childFormData.latitude);
     if (childFormData.longitude) data.append('longitude', childFormData.longitude);
     if (childFormData.schedule) data.append('schedule', JSON.stringify(childFormData.schedule));
+    if (childFormData.timezone) data.append('timezone', childFormData.timezone);
+    if (childFormData.currency_code) data.append('currency_code', childFormData.currency_code);
+    if (childFormData.currency_symbol) data.append('currency_symbol', childFormData.currency_symbol);
 
     if (childFormData.file_menu) data.append('file_menu', childFormData.file_menu);
     if (childFormData.file_rules) data.append('file_rules', childFormData.file_rules);
@@ -509,7 +517,7 @@ export default function AdminPanel() {
     }
   };
 
-  const handleCreate = async (e) => {
+  const _handleCreate = async (e) => {
     e.preventDefault();
     setStatus('loading');
 
@@ -561,7 +569,7 @@ export default function AdminPanel() {
       const newProduct = res.data.product;
       setProducts(prev => [newProduct, ...prev]);
       setEditingProduct(newProduct);
-    } catch (err) {
+    } catch (_err) {
       iziToast.error({ title: 'Error', message: 'Error al crear producto. Asegúrate de ser el dueño.', position: 'topRight' });
     }
   };
@@ -577,9 +585,11 @@ export default function AdminPanel() {
         longitude: biz.longitude,
         delivery_radius_km: biz.delivery_radius_km || 5,
         context_text: biz.raw_context || biz.context_text || '',
-        schedule: biz.schedule
-          ? (typeof biz.schedule === 'string' ? JSON.parse(biz.schedule) : biz.schedule)
-          : defaultSchedule,
+        schedule: (() => {
+          if (!biz.schedule) return defaultSchedule;
+          if (typeof biz.schedule !== 'string') return biz.schedule;
+          try { return JSON.parse(biz.schedule); } catch { return defaultSchedule; }
+        })(),
         brand_color: biz.brand_color || '#F97316',
         logo_url: biz.logo_url || '',
         timezone: biz.timezone || 'America/Bogota',
@@ -629,7 +639,7 @@ export default function AdminPanel() {
       setEditBizData(prev => ({ ...prev, logo_url: finalLogoUrl }));
       setIsEditBusinessOpen(false);
       iziToast.success({ title: 'Actualizado', message: 'Información del negocio actualizada.', position: 'topRight' });
-    } catch (err) {
+    } catch (_err) {
       iziToast.error({ title: 'Error', message: 'No se pudo actualizar el negocio.', position: 'topRight' });
     }
   };
@@ -660,17 +670,20 @@ export default function AdminPanel() {
     try {
       const payload = {};
       if (editProfileData.name) payload.name = editProfileData.name;
-      if (editProfileData.password) payload.password = editProfileData.password;
+      if (editProfileData.password) {
+        payload.password = editProfileData.password;
+        payload.confirm_password = editProfileData.confirmPassword;
+      }
 
       await axios.put(`${import.meta.env.VITE_API_URL}/api/profile`, payload);
       setIsEditProfileOpen(false);
       iziToast.success({ title: 'Éxito', message: 'Perfil actualizado.', position: 'topRight' });
-    } catch (err) {
+    } catch (_err) {
       iziToast.error({ title: 'Error', message: 'No se pudo actualizar el perfil.', position: 'topRight' });
     }
   };
 
-  const getStatusColor = (status) => {
+  const _getStatusColor = (status) => {
     switch (status) {
       case 'CONFIRMADO': return "bg-blue-100 text-blue-700 border-blue-200";
       case 'PREPARANDO': return "bg-orange-100 text-orange-700 border-orange-200";
@@ -702,6 +715,8 @@ export default function AdminPanel() {
 
   return (
     <div className={cn("min-h-screen flex font-sans transition-colors duration-300", isDarkMode ? "grain-overlay bg-admin-bg-dark" : "bg-slate-50")}>
+      <title>Panel de Administración — Dilo</title>
+      <meta name="robots" content="noindex, nofollow" />
 
       {/* MOBILE HEADER */}
       <div className="md:hidden bg-secondary text-white p-4 flex justify-between items-center fixed top-0 left-0 right-0 z-50">
@@ -2261,10 +2276,12 @@ export default function AdminPanel() {
           <div className="flex md:hidden overflow-x-auto border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 shrink-0 px-2 py-1.5 gap-1 scrollbar-hide">
             {[
               { key: 'general', label: 'General', icon: <Building2 size={14} />, color: 'text-dilo-coral' },
+              { key: 'regional', label: 'Regional', icon: <span className="material-symbols-outlined text-[14px]">public</span>, color: 'text-blue-600' },
               { key: 'rules', label: 'Reglas', icon: <Bot size={14} />, color: 'text-blue-600' },
               { key: 'schedule', label: 'Horarios', icon: <Clock size={14} />, color: 'text-green-600' },
               { key: 'products', label: 'Menú', icon: <Utensils size={14} />, color: 'text-orange-600' },
               { key: 'brand', label: 'Marca', icon: <Palette size={14} />, color: 'text-primary' },
+              { key: 'billing', label: 'Facturación', icon: <CreditCard size={14} />, color: 'text-green-600' },
             ].map(tab => (
               <button
                 key={tab.key}
@@ -2431,10 +2448,13 @@ export default function AdminPanel() {
                         value={editBizData.category}
                         onChange={(e) => setEditBizData({ ...editBizData, category: e.target.value })}
                       >
-                        <option value="RESTAURANTE">Restaurante</option>
-                        <option value="HOSPEDAJE">Hospedaje</option>
-                        <option value="SERVICIOS">Servicios / Belleza</option>
-                        <option value="CITAS">Consultorio / Citas</option>
+                        <option value="RESTAURANTE">Restaurante 🍔</option>
+                        <option value="HOSPEDAJE">Hospedaje / Hotel 🏨</option>
+                        <option value="SALUD">Salud / Citas 🩺</option>
+                        <option value="SERVICIOS">Servicios / Belleza 💇</option>
+                        <option value="OTRO">Otro Servicio 📦</option>
+                        {/* Backward compat for businesses created with 'CITAS' */}
+                        {editBizData.category === 'CITAS' && <option value="CITAS">Consultorio / Citas (Legado)</option>}
                       </select>
                     </div>
                   </div>
@@ -2505,13 +2525,13 @@ export default function AdminPanel() {
                     <label className="text-sm font-medium mb-2 text-slate-700 dark:text-slate-300">Reglas y FAQs</label>
                     <div className="flex-1 overflow-y-auto pr-2 space-y-3">
                       {rulesList.map((rule, idx) => (
-                        <div key={idx} className="flex gap-2 items-center group animate-in slide-in-from-left-2 duration-300" style={{ animationDelay: `${idx * 50}ms` }}>
+                        <div key={rule.id} className="flex gap-2 items-center group animate-in slide-in-from-left-2 duration-300" style={{ animationDelay: `${idx * 50}ms` }}>
                           <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-800/50 text-blue-600 dark:text-blue-400 flex items-center justify-center text-[10px] font-bold shrink-0">
                             {idx + 1}
                           </div>
                           <input
                             className="flex-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 dark:text-white px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all shadow-sm"
-                            value={rule}
+                            value={rule.value}
                             onChange={(e) => handleRuleChange(idx, e.target.value)}
                             placeholder="Escribe una regla o pregunta frecuente..."
                             autoFocus={idx === rulesList.length - 1 && idx > 0}
@@ -2722,6 +2742,9 @@ export default function AdminPanel() {
                     ) : null;
                   })()}
 
+                  {/* Color + Logo — visually locked for FREE/BASIC plans */}
+                  <div className={cn("space-y-6", (() => { const _b = businesses.find(b => b.id == selectedBizId); const _t = _b?.plan_tier || 'FREE'; const _e = _b?.plan_expires_at; const _ok = !_e || new Date(_e.replace(' ', 'T')) > new Date(); return (_t === 'FREE' || _t === 'BASIC' || !_ok) ? 'pointer-events-none opacity-40 select-none' : ''; })())}>
+
                   {/* Color Picker */}
                   <div className="space-y-3">
                     <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Color Principal</label>
@@ -2821,6 +2844,7 @@ export default function AdminPanel() {
                       />
                     </div>
                   </div>
+                  </div>{/* end color+logo lock wrapper */}
 
                   {/* Live Preview */}
                   <div className="space-y-2">
@@ -3050,49 +3074,67 @@ export default function AdminPanel() {
       {/* MAGIC IMPORT MODAL */}
       <SimpleDialog
         isOpen={isMagicImportOpen}
-        onClose={() => setIsMagicImportOpen(false)}
+        onClose={() => { if (!isImporting) setIsMagicImportOpen(false); }}
         title="Importar Menú con IA"
+        isLoading={isImporting}
+        preventAutoClose={true}
         description={
-          <div className="space-y-4 py-4">
-            <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
-              <button
-                onClick={() => setMagicImportType('text')}
-                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'text' ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
-              >Texto / Pegar</button>
-              <button
-                onClick={() => setMagicImportType('pdf')}
-                className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'pdf' ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
-              >Subir PDF</button>
-            </div>
-
-            {magicImportType === 'text' ? (
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase text-slate-400">Pega tu menú aquí</label>
-                <textarea
-                  className="w-full h-32 p-3 text-sm border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none resize-none bg-white dark:bg-slate-800 dark:border-slate-600 dark:text-white dark:placeholder:text-slate-500"
-                  placeholder="Ej: Hamburguesa $15.000, Perro Caliente $12.000..."
-                  value={importText}
-                  onChange={(e) => setImportText(e.target.value)}
-                />
-              </div>
-            ) : (
-              <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-8 flex flex-col items-center text-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors relative">
-                <input
-                  type="file"
-                  accept=".pdf"
-                  onChange={(e) => setImportFile(e.target.files[0])}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
-                />
-                <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400 rounded-full flex items-center justify-center mb-3">
-                  <Bot size={24} />
+          isImporting ? (
+            <div className="flex flex-col items-center py-6 gap-4">
+              <div className="relative w-16 h-16">
+                <div className="absolute inset-0 border-4 border-blue-100 dark:border-blue-900 rounded-full" />
+                <div className="absolute inset-0 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <Bot className="text-blue-500" size={22} />
                 </div>
-                <p className="font-medium text-slate-700 dark:text-slate-200">{importFile ? importFile.name : "Sube tu Menú en PDF"}</p>
-                <p className="text-xs text-slate-400 mt-1">La IA extraerá productos y precios.</p>
               </div>
-            )}
-          </div>
+              <div className="text-center">
+                <p className="font-semibold text-slate-700 dark:text-slate-200">Analizando con IA...</p>
+                <p className="text-xs text-slate-400 mt-1">Extrayendo productos y precios del menú</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4 py-4">
+              <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                <button
+                  onClick={() => setMagicImportType('text')}
+                  className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'text' ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
+                >Texto / Pegar</button>
+                <button
+                  onClick={() => setMagicImportType('pdf')}
+                  className={cn("flex-1 py-1.5 text-sm font-medium rounded-md transition-all", magicImportType === 'pdf' ? "bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200")}
+                >Subir PDF</button>
+              </div>
+
+              {magicImportType === 'text' ? (
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase text-slate-400">Pega tu menú aquí</label>
+                  <textarea
+                    className="w-full h-32 p-3 text-sm border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none resize-none bg-white dark:bg-slate-800 dark:border-slate-600 dark:text-white dark:placeholder:text-slate-500"
+                    placeholder="Ej: Hamburguesa $15.000, Perro Caliente $12.000..."
+                    value={importText}
+                    onChange={(e) => setImportText(e.target.value)}
+                  />
+                </div>
+              ) : (
+                <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-8 flex flex-col items-center text-center hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors relative">
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    onChange={(e) => setImportFile(e.target.files[0])}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                  <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400 rounded-full flex items-center justify-center mb-3">
+                    <Bot size={24} />
+                  </div>
+                  <p className="font-medium text-slate-700 dark:text-slate-200">{importFile ? importFile.name : "Sube tu Menú en PDF"}</p>
+                  <p className="text-xs text-slate-400 mt-1">La IA extraerá productos y precios.</p>
+                </div>
+              )}
+            </div>
+          )
         }
-        confirmText={isImporting ? "Procesando..." : "Analizar e Importar"}
+        confirmText="Analizar e Importar"
         onConfirm={handleMagicImport}
       />
 

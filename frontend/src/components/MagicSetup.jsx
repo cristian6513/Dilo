@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import MapComponent from './MapComponent';
 import { Plus, Trash2, FileText, Type, List } from 'lucide-react';
 
-const InputModeSelector = ({ mode, setMode, label }) => (
+const InputModeSelector = ({ mode, setMode }) => (
     <div className="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-lg mb-4">
         <button
             type="button"
@@ -70,8 +70,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
     const handleAddProduct = () => setManualProducts([...manualProducts, { name: '', price: '' }]);
     const handleRemoveProduct = (index) => setManualProducts(manualProducts.filter((_, i) => i !== index));
     const handleManualProductChange = (index, field, value) => {
-        const newProds = [...manualProducts];
-        newProds[index][field] = value;
+        const newProds = manualProducts.map((p, i) => i === index ? { ...p, [field]: value } : p);
         setManualProducts(newProds);
     };
 
@@ -157,9 +156,10 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             className="w-full pl-14 pr-4 py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl text-text-main dark:text-white focus:outline-none focus:border-dilo-coral focus:ring-1 focus:ring-dilo-coral/50 transition-all text-sm font-body shadow-sm appearance-none"
                         >
                             <option value="RESTAURANTE">Restaurante 🍔</option>
-                            <option value="SALUD">Salud / Citas 🩺</option>
                             <option value="HOSPEDAJE">Hospedaje / Hotel 🏨</option>
-                            <option value="OTRO">Otro Servicio</option>
+                            <option value="SALUD">Salud / Citas 🩺</option>
+                            <option value="SERVICIOS">Servicios / Belleza 💇</option>
+                            <option value="OTRO">Otro Servicio 📦</option>
                         </select>
                     </div>
                 </div>
@@ -358,8 +358,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                         checked={formData.schedule?.[day]?.isOpen ?? true}
                                         onChange={e => {
                                             const newSchedule = { ...formData.schedule };
-                                            if (!newSchedule[day]) newSchedule[day] = { isOpen: true, start: "09:00", end: "18:00" };
-                                            newSchedule[day].isOpen = e.target.checked;
+                                            newSchedule[day] = { ...(newSchedule[day] || { isOpen: true, start: "09:00", end: "18:00" }), isOpen: e.target.checked };
                                             setFormData({ ...formData, schedule: newSchedule });
                                         }}
                                     />
@@ -380,7 +379,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                             value={formData.schedule?.[day]?.start || '09:00'}
                                             onChange={e => {
                                                 const newSchedule = { ...formData.schedule };
-                                                newSchedule[day].start = e.target.value;
+                                                newSchedule[day] = { ...newSchedule[day], start: e.target.value };
                                                 setFormData({ ...formData, schedule: newSchedule });
                                             }}
                                         />
@@ -391,7 +390,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                                             value={formData.schedule?.[day]?.end || '18:00'}
                                             onChange={e => {
                                                 const newSchedule = { ...formData.schedule };
-                                                newSchedule[day].end = e.target.value;
+                                                newSchedule[day] = { ...newSchedule[day], end: e.target.value };
                                                 setFormData({ ...formData, schedule: newSchedule });
                                             }}
                                         />
@@ -448,7 +447,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             {isLoading && <span className="w-1.5 h-1.5 rounded-full bg-dilo-coral animate-ping"></span>}
                         </span>
                     </div>
-                    <div className="text-xs text-slate-400 font-mono bg-slate-50 dark:bg-slate-700 px-2 py-1 rounded">ID: {Math.floor(Math.random() * 1000).toString().padStart(4, '0')}</div>
+                    <div className="text-xs text-slate-400 font-mono bg-slate-50 dark:bg-slate-700 px-2 py-1 rounded">ID: AI–01</div>
                 </div>
 
                 {/* SUBMIT BUTTON */}

@@ -81,7 +81,7 @@
       #dilo-chat-btn:hover { transform: scale(1.05); background: #f4511e; }
 
       /* Responsive Mobile - High Specificity */
-      @media (max-width: 480px), (max-width: 768px) {
+      @media (max-width: 768px) {
         #dilo-widget-container {
           bottom: 12px !important;
           right: 12px !important;

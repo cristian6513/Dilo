@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from "@/lib/utils";
 
-const CategoryCard = ({ name, iconUrl, colorFrom, colorTo, onClick, isActive }) => {
+const CategoryCard = ({ name, iconUrl, colorFrom, onClick, isActive }) => {
     return (
         <div
             className="flex flex-col items-center gap-2 group cursor-pointer"

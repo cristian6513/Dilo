@@ -19,6 +19,7 @@ export default function SubtleParticles() {
         const particles = [];
         const particleCount = isMobile ? 12 : 30;
 
+        // eslint-disable-next-line react-hooks/unsupported-syntax
         class Particle {
             constructor() {
                 this.reset();

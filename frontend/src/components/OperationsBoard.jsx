@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { cn } from "@/lib/utils";
+import React, { useEffect } from 'react';
 import { ChefHat, Calendar, Bed, Briefcase, CheckCircle, Eye } from 'lucide-react';
 
 const categoryConfig = {

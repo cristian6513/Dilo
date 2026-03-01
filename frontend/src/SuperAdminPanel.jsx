@@ -560,7 +560,7 @@ function SuperAdminPanel() {
                             formatter={(value, _, props) => [`${value.toLocaleString()} chats`, props.payload.tier]}
                           />
                           <Bar dataKey="chats" radius={[0, 4, 4, 0]} maxBarSize={20}>
-                            {[...topBusinesses].reverse().map((biz, idx) => (
+                            {[...topBusinesses].reverse().map((biz) => (
                               <Cell key={biz.id} fill={
                                 biz.plan_tier === 'ENTERPRISE' ? '#8b5cf6' :
                                 biz.plan_tier === 'PRO' ? '#f59e0b' :

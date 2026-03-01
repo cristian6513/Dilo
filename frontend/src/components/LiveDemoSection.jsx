@@ -2,15 +2,12 @@ import React, { useState } from 'react';
 import { Play, MessageSquare, Sparkles, Phone, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useNavigate } from 'react-router-dom';
 import TiltCard from './TiltCard';
 import ScrollReveal from './ScrollReveal';
 
 export default function LiveDemoSection() {
     const [isHovered, setIsHovered] = useState(false);
     const [message, setMessage] = useState('');
-    const navigate = useNavigate();
-
     return (
         <section id="demo" className="py-24 bg-gradient-to-b from-[#020817] to-[#0a0f1e] relative overflow-hidden">
             {/* Background Elements */}

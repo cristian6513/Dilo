@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  # --- Database ---
+  db:
+    image: ankane/pgvector:latest
+    container_name: dilo_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-dilo_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dilo_password}
+      POSTGRES_DB: ${DB_NAME:-dilo_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-dilo_user} -d ${DB_NAME:-dilo_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Redis (rate limiter store para gunicorn multi-worker) ---
+  redis:
+    image: redis:7-alpine
+    container_name: dilo_redis
+    restart: always
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+
+  # --- Backend (Flask + Gunicorn) ---
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dilo_backend
+    restart: always
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-dilo_user}:${DB_PASSWORD:-dilo_password}@db:5432/${DB_NAME:-dilo_db}
+      REDIS_URL: redis://redis:6379/0
+      FLASK_ENV: production
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # --- Frontend (React + Nginx interno) ---
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dilo_frontend
+    restart: always
+    depends_on:
+      - backend
+
+  # --- Caddy (SSL automático + reverse proxy) ---
+  caddy:
+    image: caddy:2-alpine
+    container_name: dilo_caddy
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+
+  # --- PgAdmin (Dev only) ---
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: dilo_admin
+    profiles:
+      - dev
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@dilo.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-changeme_in_prod}
+    ports:
+      - "127.0.0.1:5050:80"
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

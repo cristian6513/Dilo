@@ -37,6 +37,8 @@
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@DiloApp" />
+  <meta name="twitter:creator" content="@DiloApp" />
   <meta name="twitter:title" content="Dilo — Chatbot IA que Vende por Ti 24/7" />
   <meta name="twitter:description"
     content="Tu asistente inteligente que toma pedidos y agenda citas automáticamente." />
@@ -80,11 +82,19 @@
         "operatingSystem": "Web",
         "description": "Plataforma de Inteligencia Artificial para automatizar ventas, pedidos y citas desde cualquier web o link directo.",
         "url": "https://solodilo.cloud",
-        "offers": [
-          { "@type": "Offer", "name": "Starter", "price": "0", "priceCurrency": "COP" },
-          { "@type": "Offer", "name": "Pro", "price": "116000", "priceCurrency": "COP" },
-          { "@type": "Offer", "name": "Enterprise", "price": "200000", "priceCurrency": "COP" }
-        ]
+        "offers": {
+          "@type": "AggregateOffer",
+          "lowPrice": "0",
+          "highPrice": "200000",
+          "priceCurrency": "COP",
+          "offerCount": "4",
+          "offers": [
+            { "@type": "Offer", "name": "Starter (Trial)", "price": "0", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
+            { "@type": "Offer", "name": "Basic", "price": "59000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
+            { "@type": "Offer", "name": "Pro", "price": "116000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
+            { "@type": "Offer", "name": "Enterprise", "price": "200000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" }
+          ]
+        }
       }
     ]
   }

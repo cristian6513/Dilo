@@ -186,14 +186,15 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                 <div className="flex gap-2 mt-2">
                                     <button
                                         onClick={() => onViewDetails && onViewDetails(order)}
-                                        className="h-9 px-3 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-600 transition-colors"
+                                        className="h-11 px-3 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-600 transition-colors"
                                         title="Ver Detalles"
+                                        aria-label="Ver detalles del pedido"
                                     >
-                                        <Eye size={18} />
+                                        <Eye size={18} aria-hidden="true" />
                                     </button>
                                     <button
                                         onClick={() => onUpdateStatus(order.id, 'PREPARANDO')}
-                                        className="flex-1 h-9 flex items-center justify-center rounded-lg bg-slate-900 dark:bg-slate-600 hover:bg-slate-800 dark:hover:bg-slate-500 text-white text-sm font-bold transition-colors shadow-sm"
+                                        className="flex-1 h-11 flex items-center justify-center rounded-lg bg-slate-900 dark:bg-slate-600 hover:bg-slate-800 dark:hover:bg-slate-500 text-white text-sm font-bold transition-colors shadow-sm"
                                     >
                                         {config.actionBtn}
                                     </button>
@@ -243,14 +244,15 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                 <div className="flex gap-2 mt-2">
                                     <button
                                         onClick={() => onViewDetails && onViewDetails(order)}
-                                        className="h-9 px-3 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-600 transition-colors"
+                                        className="h-11 px-3 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-600 transition-colors"
                                         title="Ver Detalles"
+                                        aria-label="Ver detalles del pedido"
                                     >
-                                        <Eye size={18} />
+                                        <Eye size={18} aria-hidden="true" />
                                     </button>
                                     <button
                                         onClick={() => onUpdateStatus(order.id, 'ENTREGADO')}
-                                        className={`flex-1 h-9 flex items-center justify-center rounded-lg ${config.doingBg} hover:opacity-80 ${config.doingColor} text-xs font-bold transition-colors`}
+                                        className={`flex-1 h-11 flex items-center justify-center rounded-lg ${config.doingBg} hover:opacity-80 ${config.doingColor} text-xs font-bold transition-colors`}
                                     >
                                         {config.nextBtn}
                                     </button>
@@ -286,10 +288,11 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                     </div>
                                     <button
                                         onClick={() => onViewDetails && onViewDetails(order)}
-                                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                                        className="p-2.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                                         title="Ver Detalles"
+                                        aria-label="Ver detalles del pedido"
                                     >
-                                        <Eye size={18} />
+                                        <Eye size={18} aria-hidden="true" />
                                     </button>
                                 </div>
                                 <div className="p-2 rounded bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-700 mt-2">

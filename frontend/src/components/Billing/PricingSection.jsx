@@ -23,7 +23,7 @@ export default function PricingSection({ businessId, currentPlan }) {
                     <h4 className="font-bold text-slate-800 dark:text-white text-sm mb-1 flex items-center gap-2">
                         <Rocket size={16} className="text-orange-500" /> Recargar Mensajes
                     </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-medium">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 font-medium">
                         Tus recargas extras <span className="text-orange-600 font-bold">JAMÁS vencen</span> y se acumulan mes a mes.
                     </p>
                     <div className="grid grid-cols-2 gap-3">
@@ -77,7 +77,7 @@ export default function PricingSection({ businessId, currentPlan }) {
                     <h4 className="font-bold text-slate-800 dark:text-white text-sm mb-1 flex items-center gap-2">
                         <Rocket size={16} className="text-orange-500" /> Recargar Mensajes
                     </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-medium">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 font-medium">
                         Tus recargas extras <span className="text-orange-600 font-bold">JAMÁS vencen</span> y se acumulan mes a mes.
                     </p>
                     <div className="grid grid-cols-2 gap-3">

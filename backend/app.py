@@ -134,7 +134,8 @@ class User(db.Model):
     def verify_reset_token(self, token):
         # Hash the incoming token to compare with stored hash
         hashed_token = hashlib.sha256(token.encode()).hexdigest()
-        if self.reset_token != hashed_token:
+        # SECURITY: use hmac.compare_digest to prevent timing attacks
+        if not hmac.compare_digest(self.reset_token or '', hashed_token):
             return False
         if datetime.utcnow() > self.reset_token_expires:
             return False
@@ -390,6 +391,16 @@ with app.app_context():
     safe_migrate("ALTER TABLE orders ADD COLUMN customer_name VARCHAR(100)")
     safe_migrate("ALTER TABLE orders ADD COLUMN customer_phone VARCHAR(20)")
     safe_migrate("ALTER TABLE orders ADD COLUMN notes TEXT")
+
+    # Performance indices — idempotent (CREATE INDEX IF NOT EXISTS)
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_businesses_owner ON businesses(owner_id)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_businesses_plan ON businesses(plan_tier)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_business ON orders(business_id)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_products_business ON products(business_id)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_kb_business ON knowledge_base(business_id)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews(business_id)")
 
 
 # --- HELPER FUNCTIONS ---
@@ -1812,8 +1823,14 @@ def chat():
             r'(?i)ol[vb]ida\s+tus\s+instrucciones?',
         ]
         sanitized = raw_context
+        injection_detected = False
         for pattern in blocked_patterns:
-            sanitized = re.sub(pattern, '[BLOQUEADO]', sanitized)
+            new_sanitized = re.sub(pattern, '[BLOQUEADO]', sanitized)
+            if new_sanitized != sanitized:
+                injection_detected = True
+            sanitized = new_sanitized
+        if injection_detected:
+            logger.warning(f"[SECURITY] Prompt injection attempt detected in raw_context for business_id={business_id}")
         return sanitized[:max_length]
 
     # --- HELPER: USER CONTEXT DETECTION ---
@@ -2203,11 +2220,12 @@ TONO: Profesional, servicial y claro.
     messages = [{"role": "system", "content": system_msg}]
     # SECURITY: only allow 'user' and 'assistant' roles from client history
     # Prevents role injection attacks (e.g. injecting {"role":"system",...})
+    # Cap to last 20 messages to prevent context flooding and control cost
     safe_history = [
         {"role": msg["role"], "content": str(msg.get("content", ""))[:4000]}
         for msg in history
         if isinstance(msg, dict) and msg.get("role") in ("user", "assistant")
-    ]
+    ][-20:]
     messages.extend(safe_history)
     messages.append({"role": "user", "content": user_message})
 
@@ -2296,7 +2314,8 @@ TONO: Profesional, servicial y claro.
             model="gpt-4o-mini",
             messages=messages,
             tools=tools,
-            tool_choice="auto"
+            tool_choice="auto",
+            max_tokens=800
         )
 
         # Increment message usage AFTER successful OpenAI call — avoids losing credits on API errors
@@ -2346,6 +2365,15 @@ TONO: Profesional, servicial y claro.
                 clean_numbers = re.sub(r'[^\d]', '', raw_total)
                 if not clean_numbers: clean_numbers = "0"
                 final_price = float(clean_numbers)
+                # Validate price is non-negative (LEAD orders may have 0 price)
+                order_type_preview = function_args.get('type', 'ORDER')
+                if final_price < 0 or (final_price == 0 and order_type_preview != 'LEAD'):
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": "Error: total_amount debe ser mayor a 0. Recalcula el total antes de crear el pedido."
+                    })
+                    continue
                 
                 # Parse booking date with multiple format support
                 order_type = function_args.get('type', 'ORDER')
@@ -2412,7 +2440,7 @@ TONO: Profesional, servicial y claro.
                     "content": f"✅ ÉXITO: {order_type} #{new_order.id} registrado."
                 })
 
-            final_response = client.chat.completions.create(model="gpt-4o-mini", messages=messages)
+            final_response = client.chat.completions.create(model="gpt-4o-mini", messages=messages, max_tokens=800)
             final_reply = final_response.choices[0].message.content
             if low_warning:
                 final_reply += f"\n\n---\n{low_warning}"

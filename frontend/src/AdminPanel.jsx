@@ -212,6 +212,13 @@ export default function AdminPanel() {
     localStorage.setItem('adminActiveTab', activeTab);
   }, [activeTab]);
 
+  // M5 SEO: dynamic page title based on selected business
+  useEffect(() => {
+    const biz = businesses.find(b => b.id === selectedBizId);
+    document.title = biz ? `${biz.name} — Panel | Dilo` : 'Panel de Control | Dilo';
+    return () => { document.title = 'Dilo — Chatbot IA para Restaurantes, Citas y Negocios'; };
+  }, [selectedBizId, businesses]);
+
   useEffect(() => {
     localStorage.setItem('dilo_dismissed_broadcasts', JSON.stringify(dismissedBroadcasts));
   }, [dismissedBroadcasts]);
@@ -260,21 +267,34 @@ export default function AdminPanel() {
 
   useEffect(() => {
     if (!selectedBizId) return;
+
+    // A10: reset product modal state when switching businesses
+    setEditingProduct(null);
+    setIsProductModalOpen(false);
+
+    // M3: AbortController cancels in-flight requests on business switch or unmount
+    const ctrl = new AbortController();
+    const { signal } = ctrl;
+
     const fetchOrders = () => {
-      axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/orders`)
+      axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/orders`, { signal })
         .then(res => setOrders(Array.isArray(res.data) ? res.data : []))
         .catch(err => {
-          console.error(err);
-          iziToast.error({ title: 'Error', message: 'No se pudieron cargar los pedidos.' });
+          if (!axios.isCancel(err)) {
+            console.error(err);
+            iziToast.error({ title: 'Error', message: 'No se pudieron cargar los pedidos.' });
+          }
         });
     };
 
     const fetchMetrics = () => {
-      axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/metrics`)
+      axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/metrics`, { signal })
         .then(res => setMetrics(res.data || { sales_today: 0, bookings_tomorrow: 0, conversations_used: 0, is_bot_active: true }))
         .catch(err => {
-          console.log("Error fetching metrics", err);
-          iziToast.warning({ title: 'Alerta', message: 'No se cargaron las métricas.' });
+          if (!axios.isCancel(err)) {
+            console.log("Error fetching metrics", err);
+            iziToast.warning({ title: 'Alerta', message: 'No se cargaron las métricas.' });
+          }
         });
     };
 
@@ -283,7 +303,7 @@ export default function AdminPanel() {
     fetchMetrics();
     const interval = setInterval(() => { fetchOrders(); fetchMetrics(); }, 15000);
 
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); ctrl.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBizId]);
 
@@ -296,10 +316,15 @@ export default function AdminPanel() {
   };
 
   const changeStatus = async (orderId, newStatus) => {
+    // Optimistic update — revert on error so the UI stays consistent
+    const previousOrders = orders;
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
     try {
       await axios.put(`${import.meta.env.VITE_API_URL}/api/orders/${orderId}/status`, { status: newStatus });
-      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
-    } catch (_err) { iziToast.error({ title: 'Error', message: 'Error actualizando estado', position: 'topRight' }); }
+    } catch (_err) {
+      setOrders(previousOrders);
+      iziToast.error({ title: 'Error', message: 'Error actualizando estado', position: 'topRight' });
+    }
   };
 
   const performLogout = () => {
@@ -2495,6 +2520,7 @@ export default function AdminPanel() {
                       <span className="text-xs font-medium">Cobertura:</span>
                       <input
                         type="range" min="1" max="20" step="1"
+                        aria-label={`Radio de cobertura: ${editBizData.delivery_radius_km} km`}
                         className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                         value={editBizData.delivery_radius_km}
                         onChange={(e) => setEditBizData({ ...editBizData, delivery_radius_km: parseInt(e.target.value) })}

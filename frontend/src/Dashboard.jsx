@@ -46,7 +46,8 @@ function Dashboard() {
 
   // PARA AUDIO
   const [isRecording, setIsRecording] = useState(false)
-  const mediaRecorderRef = useRef(null) // Chat Input Height Animation
+  const mediaRecorderRef = useRef(null)
+  const chatAbortRef = useRef(null) // A11: cancel in-flight chat requests
   const chunksRef = useRef([])
   const [_inputHeight, _setInputHeight] = useState('56px')
 
@@ -157,6 +158,16 @@ function Dashboard() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, loading])
 
+  // M5 SEO: dynamic page title based on open chat
+  useEffect(() => {
+    if (selectedBusiness?.name) {
+      document.title = `${selectedBusiness.name} | Dilo AI`
+    } else {
+      document.title = 'Dilo — Chatbot IA para Restaurantes, Citas y Negocios'
+    }
+    return () => { document.title = 'Dilo — Chatbot IA para Restaurantes, Citas y Negocios' }
+  }, [selectedBusiness])
+
   const openChat = (business) => {
     setSelectedBusiness(business)
     setMessages([{ role: 'bot', text: `¡Hola! Bienvenido a **${business.name}**. ¿En qué puedo ayudarte hoy?` }])
@@ -173,7 +184,11 @@ function Dashboard() {
   }
 
   const sendMessage = async (textToSend = input) => {
-    if (!textToSend.trim()) return
+    if (!textToSend.trim() || loading) return  // A11: prevent concurrent sends
+
+    // A11: cancel any in-flight request before starting a new one
+    if (chatAbortRef.current) chatAbortRef.current.abort()
+    chatAbortRef.current = new AbortController()
 
     const userMsg = { role: 'user', text: textToSend }
     const newMessages = [...messages, userMsg]
@@ -192,7 +207,7 @@ function Dashboard() {
         business_id: selectedBusiness.id,
         message: userMsg.text,
         history: conversationHistory
-      })
+      }, { signal: chatAbortRef.current.signal })
 
       setMessages(prev => [...prev, {
         role: 'bot',
@@ -201,8 +216,10 @@ function Dashboard() {
         products: response.data.products // Products for menu view
       }])
     } catch (_error) {
-      setMessages(prev => [...prev, { role: 'bot', text: '🔴 Error de conexión.' }])
-      showAlert("Error de Conexión", "No pude conectar con el asistente. Intenta de nuevo.", "error");
+      if (!axios.isCancel(_error)) {
+        setMessages(prev => [...prev, { role: 'bot', text: '🔴 Error de conexión.' }])
+        showAlert("Error de Conexión", "No pude conectar con el asistente. Intenta de nuevo.", "error");
+      }
     } finally {
       setLoading(false)
     }
@@ -483,12 +500,14 @@ function Dashboard() {
             onMouseUp={stopRecording}
             onTouchStart={startRecording}
             onTouchEnd={stopRecording}
+            aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
+            aria-pressed={isRecording}
             className={cn(
               "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]">{isRecording ? "stop" : "mic"}</span>
+            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
           </button>
 
           <button onClick={() => setView('orders')} className={cn("flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl transition-colors", view === 'orders' ? "text-primary" : "text-gray-400 hover:text-gray-600")}>
@@ -593,12 +612,14 @@ function Dashboard() {
           <button
             onMouseDown={startRecording} onMouseUp={stopRecording}
             onTouchStart={startRecording} onTouchEnd={stopRecording}
+            aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
+            aria-pressed={isRecording}
             className={cn(
               "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]">{isRecording ? "stop" : "mic"}</span>
+            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
           </button>
           <button onClick={() => setView('orders')} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-gray-400 hover:text-gray-600 transition-colors">
             <span className="material-symbols-outlined text-[28px]">receipt_long</span>
@@ -836,12 +857,14 @@ function Dashboard() {
           <button
             onMouseDown={startRecording} onMouseUp={stopRecording}
             onTouchStart={startRecording} onTouchEnd={stopRecording}
+            aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
+            aria-pressed={isRecording}
             className={cn(
               "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]">{isRecording ? "stop" : "mic"}</span>
+            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
           </button>
           <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10 shadow-[0_0_14px_rgba(255,77,28,0.25)]">
             <span className="material-symbols-outlined text-[28px] font-variation-settings-fill">receipt_long</span>
@@ -1023,12 +1046,14 @@ function Dashboard() {
           <button
             onMouseDown={startRecording} onMouseUp={stopRecording}
             onTouchStart={startRecording} onTouchEnd={stopRecording}
+            aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
+            aria-pressed={isRecording}
             className={cn(
               "flex items-center justify-center w-14 h-14 -mt-8 bg-gradient-to-tr from-primary to-[#ff8040] rounded-full shadow-[0_8px_24px_rgba(255,77,28,0.45)] border-4 border-[#f8f6f5] dark:border-[#0D111F] text-white transition-transform",
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]">{isRecording ? "stop" : "mic"}</span>
+            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
           </button>
           <button onClick={() => setView('orders')} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-gray-400 hover:text-gray-600 transition-colors">
             <span className="material-symbols-outlined text-[28px]">receipt_long</span>

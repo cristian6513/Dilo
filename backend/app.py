@@ -656,6 +656,14 @@ def stripe_webhook():
     return jsonify({"status": "success"}), 200
 
 
+# --- HEALTH CHECK ---
+
+@app.route('/api/health', methods=['GET'])
+def health_check():
+    """Load balancer / uptime monitor probe."""
+    return jsonify({"status": "ok", "timestamp": datetime.utcnow().isoformat()})
+
+
 # --- BUSINESS ROUTES ---
 
 @app.route('/api/businesses', methods=['GET'])
@@ -676,8 +684,11 @@ def get_businesses():
     for b in businesses:
         avg_rating, total_reviews = rating_map.get(b.id, (0, 0))
         b_dict = b.to_dict()
-        b_dict.pop('raw_context', None)  # SECURITY: Never expose knowledge base publicly
-        b_dict.pop('owner_id', None)     # SECURITY: Never expose owner ID publicly
+        b_dict.pop('raw_context', None)           # SECURITY: Never expose knowledge base publicly
+        b_dict.pop('owner_id', None)              # SECURITY: Never expose owner ID publicly
+        b_dict.pop('plan_tier', None)             # SECURITY: Never expose billing plan publicly
+        b_dict.pop('conversations_count', None)   # SECURITY: Internal metric
+        b_dict.pop('extra_messages', None)        # SECURITY: Internal metric
         b_dict['average_rating'] = avg_rating
         b_dict['review_count'] = total_reviews
         result.append(b_dict)
@@ -1264,11 +1275,24 @@ def upload_product_image(product_id):
     if file.filename == '':
         return jsonify({"error": "Archivo vacío"}), 400
 
-    # Validate file type
+    # Validate file type by extension AND magic bytes (prevents .php.png bypass)
     allowed = {'png', 'jpg', 'jpeg', 'webp', 'gif'}
     ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
     if ext not in allowed:
         return jsonify({"error": "Formato no permitido. Usa: png, jpg, webp"}), 400
+
+    magic_map = {
+        b'\xff\xd8\xff': 'jpeg',
+        b'\x89PNG\r\n': 'png',
+        b'RIFF': 'webp',
+        b'GIF87a': 'gif',
+        b'GIF89a': 'gif',
+    }
+    file_header = file.read(16)
+    file.seek(0)
+    if not any(file_header.startswith(sig) for sig in magic_map):
+        logger.warning(f"⚠️ [Upload] Archivo con extensión '{ext}' rechazado por magic bytes inválidos")
+        return jsonify({"error": "El archivo no es una imagen válida"}), 400
 
     upload_dir = os.path.join(app.root_path, 'static', 'product_images')
     os.makedirs(upload_dir, exist_ok=True)
@@ -1311,6 +1335,17 @@ def upload_business_logo(business_id):
     ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
     if ext not in allowed:
         return jsonify({"error": "Formato no permitido. Usa: png, jpg, webp"}), 400
+
+    logo_magic_map = {
+        b'\xff\xd8\xff': 'jpeg',
+        b'\x89PNG\r\n': 'png',
+        b'RIFF': 'webp',
+    }
+    logo_header = file.read(16)
+    file.seek(0)
+    if not any(logo_header.startswith(sig) for sig in logo_magic_map):
+        logger.warning(f"⚠️ [Upload] Logo con extensión '{ext}' rechazado por magic bytes inválidos")
+        return jsonify({"error": "El archivo no es una imagen válida"}), 400
 
     upload_dir = os.path.join(app.root_path, 'static', 'business_logos')
     os.makedirs(upload_dir, exist_ok=True)
@@ -1733,7 +1768,11 @@ def get_business_metrics(business_id):
 # --- AI CHAT AGENT ---
 @app.route('/api/chat', methods=['POST'])
 @jwt_required(optional=True)
-@limiter.limit("10 per minute") # Prevent spamming the AI
+@limiter.limit("10 per minute")  # Global IP limit — prevents general spam
+@limiter.limit(  # Per-IP+business limit — prevents flooding a single business
+    "20 per minute",
+    key_func=lambda: f"{get_remote_address()}:{(request.get_json(silent=True) or {}).get('business_id', 'x')}"
+)
 def chat():
     data = request.json
     business_id = data.get('business_id')
@@ -2320,7 +2359,8 @@ TONO: Profesional, servicial y claro.
 
         # Increment message usage AFTER successful OpenAI call — avoids losing credits on API errors
         business.conversations_count = used + 1
-        if used >= limit:
+        # SECURITY: FREE plan has no extra_messages — never deduct from it
+        if used >= limit and plan != 'FREE':
             business.extra_messages = max(extra_msgs - 1, 0)
         db.session.commit()
 
@@ -2329,7 +2369,8 @@ TONO: Profesional, servicial y claro.
         if response_msg.tool_calls:
             messages.append(response_msg)
 
-            for tool_call in response_msg.tool_calls:
+            # SECURITY: limit to 1 tool call per turn — prevents multiple simultaneous order creation
+            for tool_call in response_msg.tool_calls[:1]:
                 function_args = json.loads(tool_call.function.arguments)
 
                 # Resolve customer identity: token > AI-provided data
@@ -2377,6 +2418,9 @@ TONO: Profesional, servicial y claro.
                 
                 # Parse booking date with multiple format support
                 order_type = function_args.get('type', 'ORDER')
+                # SECURITY: validate order_type against known enum values
+                if order_type not in ('ORDER', 'BOOKING', 'LEAD', 'QUOTE'):
+                    order_type = 'ORDER'
                 booking_dt = None
                 if function_args.get('booking_date'):
                     date_str = function_args.get('booking_date')
@@ -2392,16 +2436,29 @@ TONO: Profesional, servicial y claro.
                             booking_dt = datetime.fromisoformat(date_str)
                         except (ValueError, TypeError) as e:
                             logger.warning(f"⚠️ [Chat] No se pudo parsear booking_date '{date_str}': {e}")
-                            # Return error to AI so it can ask the user to retype the date
-                            tool_result = {"error": f"Fecha inválida '{date_str}'. Pide al cliente que escriba la fecha en formato YYYY-MM-DD HH:MM (ej: 2026-03-15 14:30)."}
+                            # CRITICAL: return error to AI and skip order creation
+                            messages.append({
+                                "role": "tool",
+                                "tool_call_id": tool_call.id,
+                                "content": f"Error: Fecha inválida '{date_str}'. Pide al cliente que escriba la fecha en formato YYYY-MM-DD HH:MM (ej: 2026-03-15 14:30)."
+                            })
+                            continue
 
                 # SECURITY: validate booking_date is not in the past
                 if booking_dt and booking_dt < datetime.utcnow():
-                    tool_result = {"error": "La fecha de reserva no puede ser en el pasado. Pide al cliente una fecha futura válida."}
                     messages.append({
                         "role": "tool",
                         "tool_call_id": tool_call.id,
-                        "content": str(tool_result)
+                        "content": "Error: La fecha de reserva no puede ser en el pasado. Pide al cliente una fecha futura válida."
+                    })
+                    continue
+
+                # SECURITY: validate booking_date is not more than 1 year in the future
+                if booking_dt and booking_dt > datetime.utcnow() + timedelta(days=365):
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": "Error: La fecha de reserva no puede ser más de 1 año en el futuro."
                     })
                     continue
 
@@ -2413,6 +2470,21 @@ TONO: Profesional, servicial y claro.
                         "role": "tool",
                         "tool_call_id": tool_call.id,
                         "content": str(tool_result)
+                    })
+                    continue
+
+                # SECURITY: Prevent duplicate orders within a 5-minute window
+                five_min_ago = datetime.utcnow() - timedelta(minutes=5)
+                dup_order = Order.query.filter(
+                    Order.business_id == business_id,
+                    Order.items_summary == items_summary_val,
+                    Order.created_at >= five_min_ago
+                ).first()
+                if dup_order:
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": f"⚠️ Ya existe un pedido similar (#{dup_order.id}) registrado hace menos de 5 minutos. No crear duplicado. Informa al cliente que su pedido ya fue confirmado."
                     })
                     continue
 
@@ -2887,6 +2959,7 @@ def delete_broadcast(broadcast_id):
 
 @app.route('/api/support', methods=['POST'])
 @jwt_required()
+@limiter.limit("5 per hour")  # Prevent support ticket spam
 def create_support_ticket():
     identity = get_jwt_identity()
     # Handle dict or JSON string identity

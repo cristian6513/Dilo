@@ -139,7 +139,11 @@ export default function MapComponent({
 
     return (
         <div className="flex flex-col gap-2 w-full relative" style={{ height }}>
-            <div className="absolute inset-0 w-full h-full rounded-xl overflow-hidden z-0">
+            <div
+            className="absolute inset-0 w-full h-full rounded-xl overflow-hidden z-0"
+            role="application"
+            aria-label="Mapa interactivo para seleccionar ubicación"
+        >
                 <MapContainer
                     center={position || defaultCenter}
                     zoom={13}

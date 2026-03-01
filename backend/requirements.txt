@@ -12,3 +12,4 @@ Flask-Limiter
 stripe
 pytz
 resend
+gunicorn

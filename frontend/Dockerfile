@@ -3,6 +3,17 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Install native build tools required by gifsicle and other native addons
+RUN apk add --no-cache \
+    autoconf \
+    automake \
+    libtool \
+    nasm \
+    gcc \
+    g++ \
+    make \
+    python3
+
 # Copy package files and install dependencies
 COPY package*.json ./
 RUN npm ci --frozen-lockfile

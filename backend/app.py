@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 from flask import Flask, jsonify, request
 from sqlalchemy.sql import func
 from sqlalchemy.orm import joinedload, subqueryload
+from sqlalchemy.exc import IntegrityError
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -180,11 +181,21 @@ class Business(db.Model):
     orders = db.relationship('Order', backref='business', lazy=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    def _parse_schedule(self):
+        if not self.schedule:
+            return None
+        if isinstance(self.schedule, dict):
+            return self.schedule
+        try:
+            return json.loads(self.schedule)
+        except (json.JSONDecodeError, TypeError):
+            return None
+
     def to_dict(self):
         return {
-            'id': self.id, 
-            'name': self.name, 
-            'category': self.category, 
+            'id': self.id,
+            'name': self.name,
+            'category': self.category,
             'owner_id': self.owner_id,
             'plan_tier': self.plan_tier,
             'address': self.address,
@@ -202,7 +213,7 @@ class Business(db.Model):
             'plan_expires_at': self.plan_expires_at.isoformat() if self.plan_expires_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'is_bot_active': self.is_bot_active,
-            'schedule': json.loads(self.schedule) if self.schedule else None
+            'schedule': self._parse_schedule()
         }
 
 
@@ -447,10 +458,8 @@ def register():
     password = data.get('password')
     name = data.get('name') or "Usuario"
 
-    # SECURITY: Whitelist allowed roles — prevent SUPER_ADMIN escalation
-    role = data.get('role', 'CLIENT')
-    if role not in ('CLIENT', 'ADMIN'):
-        role = 'CLIENT'
+    # SECURITY: Force CLIENT role — users cannot self-assign any privileged role
+    role = 'CLIENT'
 
     # Email validation
     if not email or not re.match(r"[^@]+@[^@]+\.[^@]+", email):
@@ -474,7 +483,11 @@ def register():
     hashed_password = bcrypt.generate_password_hash(password).decode('utf-8')
     new_user = User(email=email, password=hashed_password, role=role, name=name)
     db.session.add(new_user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "El correo ya está registrado"}), 400
 
     return jsonify({"message": "Usuario creado exitosamente"}), 201
 
@@ -591,9 +604,16 @@ def stripe_webhook():
         # Fulfill the purchase...
         user_id = session.get('client_reference_id')
         business_id = session.get('metadata', {}).get('business_id')
-        
+
+        try:
+            user_id = int(user_id) if user_id else None
+            business_id = int(business_id) if business_id else None
+        except (ValueError, TypeError):
+            logger.error(f"⚠️ [Stripe] IDs inválidos: user_id={user_id}, business_id={business_id}")
+            return jsonify({"error": "Invalid metadata IDs"}), 400
+
         if user_id:
-            user = db.session.get(User, int(user_id))
+            user = db.session.get(User, user_id)
             if user:
                 user.is_pro = True
                 logger.info(f"✅ [Stripe] User {user.email} upgraded to PRO")
@@ -756,6 +776,16 @@ def setup_business():
     
     latitude = data.get('latitude')
     longitude = data.get('longitude')
+    if latitude is not None or longitude is not None:
+        try:
+            latitude = float(latitude) if latitude is not None else None
+            longitude = float(longitude) if longitude is not None else None
+            if latitude is not None and not (-90 <= latitude <= 90):
+                return jsonify({"error": "Latitud inválida (debe estar entre -90 y 90)"}), 400
+            if longitude is not None and not (-180 <= longitude <= 180):
+                return jsonify({"error": "Longitud inválida (debe estar entre -180 y 180)"}), 400
+        except (ValueError, TypeError):
+            return jsonify({"error": "Las coordenadas deben ser números"}), 400
 
     # PDF processing for menu
     if 'file_menu' in request.files:
@@ -767,7 +797,8 @@ def setup_business():
                 for page in pdf.pages: extracted += page.extract_text() + "\n"
                 menu_text += "\n" + extracted
             except Exception as e:
-                return jsonify({"error": f"Error parsing Menu PDF: {str(e)}"}), 400
+                logger.warning(f"⚠️ [Setup] Error parsing Menu PDF: {e}")
+                return jsonify({"error": "No se pudo leer el PDF del menú. Verifica que sea un archivo válido."}), 400
 
     if 'file_rules' in request.files:
         file = request.files['file_rules']
@@ -778,7 +809,8 @@ def setup_business():
                 for page in pdf.pages: extracted += page.extract_text() + "\n"
                 rules_text += "\n" + extracted
             except Exception as e:
-                return jsonify({"error": f"Error parsing Rules PDF: {str(e)}"}), 400
+                logger.warning(f"⚠️ [Setup] Error parsing Rules PDF: {e}")
+                return jsonify({"error": "No se pudo leer el PDF de reglas. Verifica que sea un archivo válido."}), 400
 
     # Legacy 'file' key fallback
     if 'file' in request.files:
@@ -914,6 +946,7 @@ def setup_business():
         db.session.commit()
         return jsonify({"message": "Business created!", "business": new_biz.to_dict()}), 201
     except Exception as e:
+        db.session.rollback()
         logger.error(f"Setup business error: {e}")
         return jsonify({"error": "Error interno del servidor"}), 500
 
@@ -1498,7 +1531,11 @@ def update_business(business_id):
          return jsonify({"error": "No autorizado"}), 403
 
     data = request.json
-    
+
+    # SECURITY: strip privileged fields — users cannot escalate their own plan
+    for _protected in ('plan_tier', 'conversations_count', 'extra_messages', 'owner_id', 'last_payment_reference'):
+        data.pop(_protected, None)
+
     if 'name' in data and data['name']:
          business.name = data['name']
     
@@ -1507,8 +1544,22 @@ def update_business(business_id):
 
 
     if 'address' in data: business.address = data['address']
-    if 'latitude' in data: business.latitude = data['latitude']
-    if 'longitude' in data: business.longitude = data['longitude']
+    if 'latitude' in data:
+        try:
+            lat = float(data['latitude']) if data['latitude'] is not None else None
+            if lat is not None and not (-90 <= lat <= 90):
+                return jsonify({"error": "Latitud inválida"}), 400
+            business.latitude = lat
+        except (ValueError, TypeError):
+            return jsonify({"error": "Latitud debe ser un número"}), 400
+    if 'longitude' in data:
+        try:
+            lng = float(data['longitude']) if data['longitude'] is not None else None
+            if lng is not None and not (-180 <= lng <= 180):
+                return jsonify({"error": "Longitud inválida"}), 400
+            business.longitude = lng
+        except (ValueError, TypeError):
+            return jsonify({"error": "Longitud debe ser un número"}), 400
     if 'delivery_radius_km' in data: business.delivery_radius_km = data['delivery_radius_km']
     
 
@@ -1558,10 +1609,13 @@ def toggle_bot(business_id):
 @app.route('/api/business/<int:business_id>/reviews', methods=['GET'])
 @jwt_required()
 def get_business_reviews(business_id):
-    """Returns review stats and feed for a business (any logged-in user)."""
-    
+    """Returns review stats and feed for the business owner."""
+    current_user = json.loads(get_jwt_identity())
     business = db.session.get(Business, business_id)
     if not business: return jsonify({"error": "Negocio no encontrado"}), 404
+
+    if business.owner_id != current_user['id'] and not current_user.get('is_super_admin'):
+        return jsonify({"error": "No autorizado"}), 403
 
 
     stats = db.session.query(
@@ -1672,8 +1726,8 @@ def get_business_metrics(business_id):
 def chat():
     data = request.json
     business_id = data.get('business_id')
-    user_message = data.get('message')
-    history = data.get('history', [])
+    user_message = (data.get('message') or '')[:4000]
+    history = data.get('history', [])[-30:]
 
     business = db.session.get(Business, business_id)
     if not business:
@@ -1726,6 +1780,41 @@ def chat():
         except Exception as e:
             logger.warning(f"⚠️ [Schedule] Error formateando horario: {e}")
             return "Horarios no disponibles"  # Fallback limpio para la IA
+
+    # --- HELPER: SANITIZE RAW CONTEXT ---
+    def sanitize_raw_context(raw_context: str, max_length: int = 2000) -> str:
+        """Elimina patrones de inyección de prompt y trunca a max_length."""
+        if not raw_context:
+            return ''
+        # Bloquear intentos de inyección comunes (inglés y español)
+        blocked_patterns = [
+            # English patterns
+            r'(?i)ignore\s+(all\s+)?(previous|above|prior)\s+instructions?',
+            r'(?i)forget\s+(everything|all)',
+            r'(?i)new\s+instructions?:',
+            r'(?i)system\s*prompt',
+            r'(?i)you\s+are\s+now',
+            r'(?i)act\s+as\s+(if\s+)?',
+            r'(?i)do\s+not\s+follow',
+            r'(?i)override\s+',
+            r'(?i)disregard\s+(all\s+)?(previous|prior)\s+instructions?',
+            r'(?i)jailbreak',
+            # Spanish patterns
+            r'(?i)ignora\s+(todas?\s+)?(las?\s+)?(instrucciones?|reglas?)\s+(anteriores?|previas?)',
+            r'(?i)olvida\s+(todo|todas?\s+las?\s+instrucciones?)',
+            r'(?i)nuevas?\s+instrucciones?:',
+            r'(?i)ahora\s+eres\s+',
+            r'(?i)act[uú]a\s+como\s+',
+            r'(?i)no\s+sigas\s+las?\s+instrucciones?',
+            r'(?i)eres\s+(ahora|un?\s+nuevo)',
+            r'(?i)prompt\s+del?\s+sistema',
+            r'(?i)instrucciones?\s+del?\s+sistema',
+            r'(?i)ol[vb]ida\s+tus\s+instrucciones?',
+        ]
+        sanitized = raw_context
+        for pattern in blocked_patterns:
+            sanitized = re.sub(pattern, '[BLOQUEADO]', sanitized)
+        return sanitized[:max_length]
 
     # --- HELPER: USER CONTEXT DETECTION ---
     def get_user_context():
@@ -1883,7 +1972,7 @@ FLUJO DE VENTA (Sigue estos pasos en orden):
    {'- customer_phone: teléfono que te dio' if not user_context['is_logged_in'] else ''}
 
 REGLAS DEL NEGOCIO:
-{business.raw_context or 'Ninguna regla adicional.'}
+{sanitize_raw_context(business.raw_context) or 'Ninguna regla adicional.'}
 
 VALIDACIONES:
 - NO vendas productos que no estén en el menú
@@ -1926,7 +2015,7 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
    {'- customer_phone: teléfono que te dio el paciente' if not user_context['is_logged_in'] else ''}
 
 POLÍTICAS MÉDICAS:
-{business.raw_context or 'Ninguna política adicional.'}
+{sanitize_raw_context(business.raw_context) or 'Ninguna política adicional.'}
 
 PROHIBIDO ESTRICTAMENTE:
 - Dar diagnósticos médicos
@@ -1975,7 +2064,7 @@ FLUJO DE RESERVA (Sigue estos pasos en orden):
 POLÍTICAS DEL HOTEL:
 - Check-in: 3:00 PM
 - Check-out: 12:00 PM (mediodía)
-{business.raw_context or 'Ninguna política adicional.'}
+{sanitize_raw_context(business.raw_context) or 'Ninguna política adicional.'}
 
 CÁLCULOS:
 - Siempre muestra el desglose: "X noches × $Y = $Total"
@@ -2028,7 +2117,7 @@ FLUJO DE ATENCIÓN (Sigue estos pasos en orden):
 5. Sé amable y profesional
 
 CONTEXTO DEL NEGOCIO:
-{business.raw_context or 'Ningún contexto adicional.'}
+{sanitize_raw_context(business.raw_context) or 'Ningún contexto adicional.'}
 
 PROHIBIDO:
 - Crear pedidos/citas para atención INMEDIATA si estamos cerrados AHORA (sí puedes crear para fechas futuras dentro del horario)
@@ -2112,7 +2201,14 @@ TONO: Profesional, servicial y claro.
 
 
     messages = [{"role": "system", "content": system_msg}]
-    messages.extend(history)
+    # SECURITY: only allow 'user' and 'assistant' roles from client history
+    # Prevents role injection attacks (e.g. injecting {"role":"system",...})
+    safe_history = [
+        {"role": msg["role"], "content": str(msg.get("content", ""))[:4000]}
+        for msg in history
+        if isinstance(msg, dict) and msg.get("role") in ("user", "assistant")
+    ]
+    messages.extend(safe_history)
     messages.append({"role": "user", "content": user_message})
 
     tools = [{
@@ -2271,9 +2367,30 @@ TONO: Profesional, servicial y claro.
                             # Return error to AI so it can ask the user to retype the date
                             tool_result = {"error": f"Fecha inválida '{date_str}'. Pide al cliente que escriba la fecha en formato YYYY-MM-DD HH:MM (ej: 2026-03-15 14:30)."}
 
+                # SECURITY: validate booking_date is not in the past
+                if booking_dt and booking_dt < datetime.utcnow():
+                    tool_result = {"error": "La fecha de reserva no puede ser en el pasado. Pide al cliente una fecha futura válida."}
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": str(tool_result)
+                    })
+                    continue
+
+                # Validate items_summary is not empty
+                items_summary_val = (function_args.get("items_summary") or "").strip()
+                if not items_summary_val:
+                    tool_result = {"error": "items_summary no puede estar vacío. Confirma con el cliente qué productos desea antes de crear el pedido."}
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": str(tool_result)
+                    })
+                    continue
+
                 new_order = Order(
                     business_id=business_id,
-                    items_summary=function_args.get("items_summary"),
+                    items_summary=items_summary_val,
                     total_amount=final_price,
                     status='PENDIENTE' if order_type == 'LEAD' else 'CONFIRMADO',
                     type=order_type,
@@ -2450,6 +2567,9 @@ def update_user_plan(user_id):
 @app.route('/api/super-admin/users/<int:user_id>', methods=['DELETE'])
 @super_admin_required()
 def delete_user(user_id):
+    current_user = json.loads(get_jwt_identity())
+    if user_id == current_user['id']:
+        return jsonify({"error": "No puedes eliminar tu propia cuenta de super admin"}), 400
     user = db.session.get(User, user_id)
     if not user: return jsonify({"error": "Usuario no encontrado"}), 404
     
@@ -2566,28 +2686,29 @@ def wompi_webhook():
     wompi_events_secret = os.getenv('WOMPI_EVENTS_SECRET')
     
     if not wompi_events_secret:
-        if os.getenv('FLASK_ENV') == 'production':
-            logger.error("🚨 WOMPI_EVENTS_SECRET no configurado en PRODUCCIÓN.")
-            return jsonify({"error": "Webhook no configurado"}), 503
-        logger.warning("⚠️ WOMPI_EVENTS_SECRET no configurado. Saltando validación (SOLO PARA DEV)")
-    
-    if wompi_events_secret and signature:
-        try:
-            # Extraer campos en el orden exacto de Wompi: id + status + amount_in_cents + timestamp + secret
-            trans_id = str(transaction.get('id', ''))
-            status = str(transaction.get('status', ''))
-            amount = str(transaction.get('amount_in_cents', ''))
-            timestamp = str(data.get('timestamp', ''))
-            
-            raw_string = f"{trans_id}{status}{amount}{timestamp}{wompi_events_secret}"
-            computed_signature = hashlib.sha256(raw_string.encode('utf-8')).hexdigest()
-            
-            if computed_signature != signature:
-                logger.error(f"⚠️ [Wompi] Firma inválida. Recibida: {signature}, Calculada: {computed_signature}")
-                return jsonify({"error": "Invalid signature"}), 401
-        except Exception as e:
-            logger.error(f"⚠️ [Wompi] Error al validar firma: {e}")
-            return jsonify({"error": "Signature validation error"}), 500
+        logger.error("🚨 WOMPI_EVENTS_SECRET no configurado.")
+        return jsonify({"error": "Webhook no configurado"}), 503
+
+    if not signature:
+        logger.error("⚠️ [Wompi] Petición sin header de firma.")
+        return jsonify({"error": "Missing signature"}), 401
+
+    try:
+        # Extraer campos en el orden exacto de Wompi: id + status + amount_in_cents + timestamp + secret
+        trans_id = str(transaction.get('id', ''))
+        status = str(transaction.get('status', ''))
+        amount = str(transaction.get('amount_in_cents', ''))
+        timestamp = str(data.get('timestamp', ''))
+
+        raw_string = f"{trans_id}{status}{amount}{timestamp}{wompi_events_secret}"
+        computed_signature = hashlib.sha256(raw_string.encode('utf-8')).hexdigest()
+
+        if not hmac.compare_digest(computed_signature, signature):
+            logger.error(f"⚠️ [Wompi] Firma inválida.")
+            return jsonify({"error": "Invalid signature"}), 401
+    except Exception as e:
+        logger.error(f"⚠️ [Wompi] Error al validar firma: {e}")
+        return jsonify({"error": "Signature validation error"}), 500
     status = transaction.get('status')
     reference = transaction.get('reference', '')
     transaction_id = transaction.get('id', '')
@@ -2618,7 +2739,8 @@ def wompi_webhook():
             }
             amount_in_cents = int(transaction.get('amount_in_cents', 0))
             expected_amount = EXPECTED_AMOUNTS.get(plan_or_addon)
-            if expected_amount and amount_in_cents < expected_amount:
+            TOLERANCE = 100  # 1 COP de tolerancia
+            if expected_amount and abs(amount_in_cents - expected_amount) > TOLERANCE:
                 logger.warning(f"⚠️ [Wompi] Monto inválido para {plan_or_addon}: esperado {expected_amount}, recibido {amount_in_cents}")
                 return jsonify({"error": "Invalid payment amount"}), 400
 
@@ -2650,6 +2772,10 @@ def wompi_webhook():
                 logger.info(f"✅ [Wompi] UPGRADE exitoso: Negocio #{business_id} a {plan_or_addon}")
 
             elif 'ADDON' in plan_or_addon:
+                # SECURITY: addons require a paid plan — FREE trial cannot buy addons
+                if business.plan_tier == 'FREE':
+                    logger.warning(f"⚠️ [Wompi] Addon rechazado para plan FREE: BIZ {business_id}")
+                    return jsonify({"error": "Los addons requieren un plan de pago activo"}), 400
                 amount_to_add = 2000 if '2K' in plan_or_addon else 5000
                 business.extra_messages = (business.extra_messages or 0) + amount_to_add
                 logger.info(f"✅ [Wompi] RECARGA exitosa: +{amount_to_add} msgs para Negocio #{business_id}. (Extra total: {business.extra_messages})")
@@ -2796,4 +2922,5 @@ def toggle_ticket_status(ticket_id):
 
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    # PRODUCTION: debug=False. Use Gunicorn in prod: gunicorn -w 4 -b 0.0.0.0:5000 app:app
+    app.run(debug=False, port=5000)

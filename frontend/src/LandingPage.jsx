@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,12 +13,13 @@ import WorkflowAnimation from './components/WorkflowAnimation';
 import ScrollReveal from './components/ScrollReveal';
 import SubtleParticles from './components/SubtleParticles';
 
-import ProblemSectionFinal from './components/ProblemSectionFinal';
-import ComparisonSection from './components/ComparisonSection';
-import UseCasesSection from './components/UseCasesSection';
-import LiveDemoSection from './components/LiveDemoSection';
-import PricingSection from './components/Billing/PricingSection';
-import DiloJourneySection from './components/DiloJourneySection';
+// Lazy-load below-the-fold sections to reduce initial bundle
+const ProblemSectionFinal = lazy(() => import('./components/ProblemSectionFinal'));
+const ComparisonSection = lazy(() => import('./components/ComparisonSection'));
+const UseCasesSection = lazy(() => import('./components/UseCasesSection'));
+const LiveDemoSection = lazy(() => import('./components/LiveDemoSection'));
+const PricingSection = lazy(() => import('./components/Billing/PricingSection'));
+const DiloJourneySection = lazy(() => import('./components/DiloJourneySection'));
 
 // Lazy GSAP import for performance
 let gsapModule = null;
@@ -178,9 +179,6 @@ export default function LandingPage() {
 
   return (
     <div ref={heroRef} className="grain-overlay min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-primary/30 overflow-x-hidden">
-      <title>Dilo — Chatbot IA para Restaurantes, Citas y Negocios | Automatiza Ventas 24/7</title>
-      <meta name="description" content="Dilo es tu asistente IA 24/7. Cotiza, toma pedidos, agenda citas y responde dudas automáticamente. Sin instalar apps. Listo en minutos." />
-      <meta name="robots" content="index, follow" />
       {/* Cinematic Preloader */}
       <AnimatePresence>
         {loading && (
@@ -330,9 +328,9 @@ export default function LandingPage() {
               transition={{ duration: 0.8, delay: 1.9 }}
               className="font-display text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-bold leading-[1.0] tracking-tight text-white mb-6"
             >
-              Tus clientes odian <br className="hidden sm:block" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-200 to-slate-500">formularios</span>.<br />
-              Deja que chateen.
+              El chatbot IA <br className="hidden sm:block" />
+              que vende por tu <span className="text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-200 to-slate-500">negocio</span><br />
+              las 24 horas.
             </motion.h1>
 
             <motion.p
@@ -505,6 +503,7 @@ export default function LandingPage() {
       {/* ═══════════════ SECTION DIVIDER ═══════════════ */}
       <div className="section-divider" />
 
+      <Suspense fallback={<div className="h-24" />}>
       {/* ═══════════ PROBLEM SECTION ═══════════ */}
       <KineticReveal direction="from-left">
         <ProblemSectionFinal />
@@ -647,6 +646,7 @@ export default function LandingPage() {
 
       {/* ═══════════ PRICING (kept static per user feedback — no over-animation) ═══════════ */}
       <PricingSection />
+      </Suspense>
 
       {/* ═══════════════ CTA FINAL — Kinetic Crescendo ═══════════════ */}
       <section className="py-24 relative overflow-hidden bg-[#03040B]">

@@ -225,7 +225,7 @@ export default function PricingSection({ businessId, currentPlan }) {
                             </ul>
                             <Button
                                 className="w-full rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-200 hover:bg-blue-600/40 hover:text-white h-11 transition-all duration-300 text-sm"
-                                onClick={() => businessId
+                                onClick={() => businessId != null
                                     ? openWompiCheckout(businessId, 'BASIC', 5900000)
                                     : window.location.href = '/login'
                                 }
@@ -281,7 +281,7 @@ export default function PricingSection({ businessId, currentPlan }) {
 
                             <Button
                                 className="w-full rounded-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 text-white font-bold h-11 shadow-lg shadow-orange-500/20 transition-all hover:shadow-orange-500/40 relative text-sm"
-                                onClick={() => businessId
+                                onClick={() => businessId != null
                                     ? openWompiCheckout(businessId, 'PRO', 11600000)
                                     : window.location.href = '/login'
                                 }
@@ -327,7 +327,7 @@ export default function PricingSection({ businessId, currentPlan }) {
 
                             <Button
                                 className="w-full rounded-full bg-purple-600/20 border border-purple-500/40 text-purple-200 hover:bg-purple-600/40 hover:border-purple-400/60 hover:text-white h-11 transition-all duration-300 hover:shadow-[0_0_20px_rgba(168,85,247,0.3)] text-sm"
-                                onClick={() => businessId
+                                onClick={() => businessId != null
                                     ? openWompiCheckout(businessId, 'ENTERPRISE', 20000000)
                                     : window.location.href = '/login'
                                 }

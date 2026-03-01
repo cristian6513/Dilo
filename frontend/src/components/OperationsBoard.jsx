@@ -111,6 +111,7 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
 
                     osc.start();
                     osc.stop(ctx.currentTime + 0.5);
+                    osc.addEventListener('ended', () => { try { ctx.close(); } catch {} });
                 }
             } catch (e) {
                 console.error("Audio playback failed", e);
@@ -146,9 +147,9 @@ export default function OperationsBoard({ orders, onUpdateStatus, onViewDetails,
                                         </p>
 
                                         {/* TIPO DE PEDIDO / EXTRA INFO */}
-                                        {order.order_type === 'BOOKING' && (
+                                        {order.order_type === 'BOOKING' && order.booking_date && (
                                             <p className="text-xs italic text-blue-600 font-medium bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 px-2 py-0.5 rounded w-fit mb-1">
-                                                📅 {new Date(order.booking_date).toLocaleDateString()}
+                                                📅 {new Date(order.booking_date.replace(' ', 'T')).toLocaleDateString()}
                                             </p>
                                         )}
                                         {order.delivery_address && (

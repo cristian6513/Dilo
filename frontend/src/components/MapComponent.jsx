@@ -61,25 +61,12 @@ export default function MapComponent({
         return null;
     };
 
-    // ... (Resizing effects remain same) ...
-    // Robust resizing fix
+    // Re-invalidate at 100ms (immediate) and 500ms (after CSS transitions)
     useEffect(() => {
-        if (map) {
-            const timer = setTimeout(() => {
-                map.invalidateSize();
-            }, 100); // 100ms
-            return () => clearTimeout(timer);
-        }
-    }, [map]);
-
-    // Also re-invalidate when modal might have finished transitioning
-    useEffect(() => {
-        if (map) {
-            const timer = setTimeout(() => {
-                map.invalidateSize();
-            }, 500); // 500ms safety net
-            return () => clearTimeout(timer);
-        }
+        if (!map) return;
+        const t1 = setTimeout(() => map.invalidateSize(), 100);
+        const t2 = setTimeout(() => map.invalidateSize(), 500);
+        return () => { clearTimeout(t1); clearTimeout(t2); };
     }, [map]);
 
 

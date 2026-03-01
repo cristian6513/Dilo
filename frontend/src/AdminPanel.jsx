@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import iziToast from 'izitoast';
 import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star } from 'lucide-react';
@@ -167,7 +167,7 @@ export default function AdminPanel() {
   }, [activeTab, selectedBizId]);
 
   // Use environment variable for API URL or fallback to localhost
-  const API_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_URL;
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   const [isEditBusinessOpen, setIsEditBusinessOpen] = useState(false);
   const [editBizData, setEditBizData] = useState({ name: '', category: '' });
@@ -713,6 +713,62 @@ export default function AdminPanel() {
     iziToast.success({ title: 'Copiado', message: '¡Código copiado al portapapeles!', position: 'topRight' });
   };
 
+  // --- MEMOIZED ENTERPRISE ANALYTICS ---
+  const enterpriseStats = useMemo(() => {
+    if (!orders || orders.length === 0) return null;
+    const customerCounts = {};
+    orders.forEach(o => {
+      if (o.customer_phone) customerCounts[o.customer_phone] = (customerCounts[o.customer_phone] || 0) + 1;
+    });
+    const totalCust = Object.keys(customerCounts).length;
+    const returning = Object.values(customerCounts).filter(c => c > 1).length;
+    const retentionRate = totalCust ? Math.round((returning / totalCust) * 100) : 0;
+
+    const hourCounts = new Array(24).fill(0);
+    orders.forEach(o => {
+      const d = new Date((o.date || '').replace(' ', 'T'));
+      if (!isNaN(d)) hourCounts[d.getHours()]++;
+    });
+    const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
+    const peakHourStr = `${peakHour}:00 - ${peakHour + 1}:00`;
+
+    const confirmedOrders = orders.filter(o => o.status === 'CONFIRMADO' || o.status === 'COMPLETADO').length;
+    const totalOrders = orders.filter(o => o.status !== 'CANCELADO').length;
+    const aiEfficacy = totalOrders > 0 ? Math.round((confirmedOrders / totalOrders) * 100) : null;
+
+    return { retentionRate, peakHourStr, aiEfficacy, confirmedOrders, totalOrders };
+  }, [orders]);
+
+  const enterpriseWeeklyData = useMemo(() => {
+    if (!orders) return null;
+    const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push({ date: d, label: dayNames[d.getDay()] + ' ' + d.getDate(), orders: 0, revenue: 0 });
+    }
+    orders.forEach(o => {
+      const od = new Date((o.date || '').replace(' ', 'T'));
+      if (isNaN(od)) return;
+      const dayEntry = days.find(d =>
+        d.date.getDate() === od.getDate() &&
+        d.date.getMonth() === od.getMonth() &&
+        d.date.getFullYear() === od.getFullYear()
+      );
+      if (dayEntry) { dayEntry.orders++; dayEntry.revenue += (o.total_amount || 0); }
+    });
+    const totalWeekRevenue = days.reduce((s, d) => s + d.revenue, 0);
+    const totalWeekOrders = days.reduce((s, d) => s + d.orders, 0);
+    return { days, totalWeekRevenue, totalWeekOrders };
+  }, [orders]);
+
+  // --- MEMOIZED PRODUCT HANDLERS ---
+  const handleEditProductClick = useCallback((product) => {
+    setEditingProduct({ ...product });
+    setIsProductModalOpen(true);
+  }, []);
+
   return (
     <div className={cn("min-h-screen flex font-sans transition-colors duration-300", isDarkMode ? "grain-overlay bg-admin-bg-dark" : "bg-slate-50")}>
       <title>Panel de Administración — Dilo</title>
@@ -1101,28 +1157,8 @@ export default function AdminPanel() {
 
               {/* ENTERPRISE ANALYTICS */}
               {/* ENTERPRISE ANALYTICS */}
-              {isEnterprise && orders && (() => {
-                const customerCounts = {};
-                (orders || []).forEach(o => {
-                  if (o.customer_phone) customerCounts[o.customer_phone] = (customerCounts[o.customer_phone] || 0) + 1;
-                });
-                const totalCust = Object.keys(customerCounts).length;
-                const returning = Object.values(customerCounts).filter(c => c > 1).length;
-                const retentionRate = totalCust ? Math.round((returning / totalCust) * 100) : 0;
-
-                const hourCounts = new Array(24).fill(0);
-                (orders || []).forEach(o => {
-                  const d = new Date((o.date || '').replace(' ', 'T'));
-                  if (!isNaN(d)) hourCounts[d.getHours()]++;
-                });
-                const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
-                const peakHourStr = `${peakHour}:00 - ${peakHour + 1}:00`;
-
-                // Eficacia real: órdenes confirmadas / total órdenes (excluye leads cancelados)
-                const confirmedOrders = (orders || []).filter(o => o.status === 'CONFIRMADO' || o.status === 'COMPLETADO').length;
-                const totalOrders = (orders || []).filter(o => o.status !== 'CANCELADO').length;
-                const aiEfficacy = totalOrders > 0 ? Math.round((confirmedOrders / totalOrders) * 100) : null;
-
+              {isEnterprise && enterpriseStats && (() => {
+                const { retentionRate, peakHourStr, aiEfficacy, confirmedOrders, totalOrders } = enterpriseStats;
                 return (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-500">
                     <div className="bg-gradient-to-br from-blue-50 to-sky-50 dark:from-blue-950/40 dark:to-sky-950/40 rounded-xl p-4 border border-blue-100 dark:border-blue-800/30 relative overflow-hidden">
@@ -1164,37 +1200,8 @@ export default function AdminPanel() {
               })()}
 
               {/* ENTERPRISE WEEKLY CHART */}
-              {isEnterprise && orders && (() => {
-                // Build last 7 days data
-                const days = [];
-                const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-                for (let i = 6; i >= 0; i--) {
-                  const d = new Date();
-                  d.setDate(d.getDate() - i);
-                  days.push({
-                    date: d,
-                    label: dayNames[d.getDay()] + ' ' + d.getDate(),
-                    orders: 0,
-                    revenue: 0
-                  });
-                }
-                (orders || []).forEach(o => {
-                  const od = new Date((o.date || '').replace(' ', 'T'));
-                  if (isNaN(od)) return;
-                  const dayEntry = days.find(d =>
-                    d.date.getDate() === od.getDate() &&
-                    d.date.getMonth() === od.getMonth() &&
-                    d.date.getFullYear() === od.getFullYear()
-                  );
-                  if (dayEntry) {
-                    dayEntry.orders++;
-                    dayEntry.revenue += (o.total_amount || 0);
-                  }
-                });
-
-                const totalWeekRevenue = days.reduce((s, d) => s + d.revenue, 0);
-                const totalWeekOrders = days.reduce((s, d) => s + d.orders, 0);
-
+              {isEnterprise && enterpriseWeeklyData && (() => {
+                const { days, totalWeekRevenue, totalWeekOrders } = enterpriseWeeklyData;
                 return (
                   <div className={cn(
                     "rounded-xl border p-5 mb-2 animate-in fade-in slide-in-from-bottom-4 duration-500",
@@ -1731,7 +1738,7 @@ export default function AdminPanel() {
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
                                   {product.image_url ? (
-                                    <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
+                                    <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt="" width="36" height="36" loading="lazy" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
                                   ) : (
                                     <span className="text-2xl shrink-0">{product.icon || '📦'}</span>
                                   )}
@@ -1753,7 +1760,7 @@ export default function AdminPanel() {
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => { setEditingProduct({ ...product }); setIsProductModalOpen(true); }}
+                                    onClick={() => handleEditProductClick(product)}
                                     className="h-8 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                                   >
                                     Editar
@@ -1798,7 +1805,7 @@ export default function AdminPanel() {
                   const d = new Date(dateStr);
                   return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
                 } catch { return false; }
-              }).sort((a, b) => new Date(a.booking_date || a.date) - new Date(b.booking_date || b.date));
+              }).sort((a, b) => new Date((a.booking_date || a.date || '').replace(' ', 'T')) - new Date((b.booking_date || b.date || '').replace(' ', 'T')));
             };
 
             const today = new Date();
@@ -1837,7 +1844,7 @@ export default function AdminPanel() {
                         <h3 className="text-lg font-bold text-slate-800 dark:text-white">{monthNames[month]} {year}</h3>
                         <p className="text-xs text-slate-400">{bookings.filter(b => {
                           try {
-                            const d = new Date((b.booking_date || (b.date || '').replace(' ', 'T')));
+                            const d = new Date((b.booking_date || b.date || '').replace(' ', 'T'));
                             return d.getFullYear() === year && d.getMonth() === month;
                           } catch { return false; }
                         }).length} citas este mes</p>
@@ -2566,7 +2573,8 @@ export default function AdminPanel() {
                   </div>
                   <div className="space-y-3 bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
                     {DAYS_ORDER.map(day => {
-                      const times = (editBizData.schedule || defaultSchedule)[day] || { isOpen: false, start: '09:00', end: '18:00' };
+                      const scheduleObj = typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule;
+                      const times = scheduleObj[day] || { isOpen: false, start: '09:00', end: '18:00' };
                       return (
                         <div key={day} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 shadow-sm rounded-lg hover:border-dilo-coral/30 transition-colors gap-2">
                           <div className="flex items-center gap-3 min-w-[140px]">
@@ -2575,7 +2583,7 @@ export default function AdminPanel() {
                                 type="checkbox"
                                 checked={times.isOpen}
                                 onChange={(e) => {
-                                  const newSchedule = { ...editBizData.schedule };
+                                  const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
                                   if (!newSchedule[day]) newSchedule[day] = {};
                                   newSchedule[day] = { ...newSchedule[day], isOpen: e.target.checked };
                                   setEditBizData({ ...editBizData, schedule: newSchedule });
@@ -2591,13 +2599,13 @@ export default function AdminPanel() {
                           {times.isOpen ? (
                             <div className="flex items-center gap-2">
                               <input type="time" value={times.start} onChange={(e) => {
-                                const newSchedule = { ...editBizData.schedule };
+                                const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
                                 newSchedule[day] = { ...times, start: e.target.value };
                                 setEditBizData({ ...editBizData, schedule: newSchedule });
                               }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />
                               <span className="text-slate-300">-</span>
                               <input type="time" value={times.end} onChange={(e) => {
-                                const newSchedule = { ...editBizData.schedule };
+                                const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
                                 newSchedule[day] = { ...times, end: e.target.value };
                                 setEditBizData({ ...editBizData, schedule: newSchedule });
                               }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />

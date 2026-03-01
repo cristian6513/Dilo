@@ -23,8 +23,9 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
 
     const handlePrint = () => {
         const printWindow = window.open('', '', 'width=400,height=600');
-        const date = new Date(order.booking_date || order.date).toLocaleDateString('es-CO');
-        const time = new Date(order.booking_date || order.date).toLocaleTimeString('es-CO', { timeStyle: 'short' });
+        const rawDate = (order.booking_date || order.date || '').replace(' ', 'T');
+        const date = new Date(rawDate).toLocaleDateString('es-CO');
+        const time = new Date(rawDate).toLocaleTimeString('es-CO', { timeStyle: 'short' });
 
         const styles = `
             <style>
@@ -56,7 +57,7 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                     ${order.notes ? `<p><strong>Notas:</strong> ${order.notes}</p>` : ''}
                 </div>
                 <div class="items">
-                    ${order.items_summary.split('\n').filter(Boolean).map(item => `<div class="item">• ${item}</div>`).join('')}
+                    ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">• ${item}</div>`).join('')}
                 </div>
                 <div class="total">Total: $${order.total_amount?.toLocaleString() || order.total?.toLocaleString() || '0'}</div>
             `;
@@ -72,7 +73,7 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                     <p><strong>Hora:</strong> ${time}</p>
                     <p><strong>Profesional/Servicio:</strong></p>
                     <div class="items">
-                        ${order.items_summary.split('\n').filter(Boolean).map(item => `<div class="item">${item}</div>`).join('')}
+                        ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">${item}</div>`).join('')}
                     </div>
                 </div>
                 <div class="footer">Por favor llegar 10 minutos antes.</div>
@@ -88,7 +89,7 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                     <p><strong>Check-in Estimado:</strong> ${date} ${time}</p>
                     <p><strong>Detalle Habitación:</strong></p>
                     <div class="items">
-                        ${order.items_summary.split('\n').filter(Boolean).map(item => `<div class="item">${item}</div>`).join('')}
+                        ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">${item}</div>`).join('')}
                     </div>
                 </div>
                 <div class="total">Total: $${order.total_amount?.toLocaleString() || order.total?.toLocaleString() || '0'}</div>
@@ -106,7 +107,7 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                     ${order.notes ? `<p><strong>Notas:</strong> ${order.notes}</p>` : ''}
                 </div>
                 <div class="items">
-                    ${order.items_summary.split('\n').filter(Boolean).map(item => `<div class="item">• ${item}</div>`).join('')}
+                    ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">• ${item}</div>`).join('')}
                 </div>
                 <div class="total">Total: $${order.total_amount?.toLocaleString() || order.total?.toLocaleString() || '0'}</div>
             `;
@@ -136,10 +137,10 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                         </DialogTitle>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
                             <Calendar size={12} />
-                            {new Date(order.booking_date || order.date).toLocaleDateString()}
+                            {new Date((order.booking_date || order.date || '').replace(' ', 'T')).toLocaleDateString()}
                             <span className="mx-1">·</span>
                             <Clock size={12} />
-                            {new Date(order.booking_date || order.date).toLocaleTimeString([], { timeStyle: 'short' })}
+                            {new Date((order.booking_date || order.date || '').replace(' ', 'T')).toLocaleTimeString([], { timeStyle: 'short' })}
                         </p>
                     </div>
                     <Button variant="ghost" size="icon" onClick={handlePrint} title="Imprimir Ticket">
@@ -238,7 +239,7 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                             Resumen del Pedido
                         </h4>
                         <div className="space-y-3">
-                            {order.items_summary.split('\n').filter(Boolean).map((line, idx) => (
+                            {(order.items_summary || '').split('\n').filter(Boolean).map((line, idx) => (
                                 <div key={idx} className="flex items-start justify-between text-sm group">
                                     <span className="text-slate-700 dark:text-slate-300 leading-relaxed font-medium group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
                                         • {line}

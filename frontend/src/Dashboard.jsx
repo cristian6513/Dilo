@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import axios from 'axios'
 import iziToast from 'izitoast'
 import ReactMarkdown from 'react-markdown'
@@ -71,6 +71,7 @@ function Dashboard() {
   const [history, setHistory] = useState([]);
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'history'
   const [userData, setUserData] = useState({ name: '', email: '', phone: '', password: '' });
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [cancelOrderId, setCancelOrderId] = useState(null);
@@ -99,7 +100,7 @@ function Dashboard() {
 
     try {
       const res = await axios.get(`${API_URL}/api/business/${biz.id}/reviews`);
-      setCurrentReviews(res.data.reviews);
+      setCurrentReviews(res.data?.reviews || []);
     } catch (err) {
       console.error(err);
       iziToast.error({ title: 'Error', message: 'No se pudieron cargar las reseñas' });
@@ -109,6 +110,15 @@ function Dashboard() {
   };
 
 
+
+  const activeOrders = useMemo(
+    () => history.filter(o => ['PENDIENTE', 'CONFIRMADO', 'PREPARANDO', 'COCINANDO'].includes(o.status)),
+    [history]
+  );
+  const pastOrders = useMemo(
+    () => history.filter(o => ['ENTREGADO', 'COMPLETADO', 'CANCELADO'].includes(o.status)),
+    [history]
+  );
 
   useEffect(() => {
     if (view === 'orders' || view === 'profile') {
@@ -216,7 +226,10 @@ function Dashboard() {
         try {
           const res = await axios.post(`${API_URL}/api/voice`, formData)
           sendMessage(res.data.text)
-        } catch (err) { console.error(err); setLoading(false) }
+        } catch (err) {
+          console.error(err)
+          setLoading(false)
+        }
       }
       mediaRecorderRef.current.start()
       setIsRecording(true)
@@ -604,10 +617,6 @@ function Dashboard() {
   if (view === 'orders') {
 
 
-    // Filter Logic
-    const activeOrders = history.filter(o => ['PENDIENTE', 'CONFIRMADO', 'PREPARANDO', 'COCINANDO'].includes(o.status));
-    const pastOrders = history.filter(o => ['ENTREGADO', 'COMPLETADO', 'CANCELADO'].includes(o.status));
-
     const displayedOrders = activeTab === 'active' ? activeOrders : pastOrders;
 
     const handleCancelOrder = async (orderId) => {
@@ -852,15 +861,20 @@ function Dashboard() {
 
 
     const handleSaveProfile = async () => {
+      if (userData.password && userData.password !== confirmPassword) {
+        showAlert("Error", "Las contraseñas no coinciden.", "error");
+        return;
+      }
       try {
         const payload = { name: userData.name, phone: userData.phone };
         if (userData.password) {
           payload.password = userData.password;
-          payload.confirm_password = userData.password;
+          payload.confirm_password = confirmPassword;
         }
         await axios.put(`${API_URL}/api/profile`, payload);
         setIsEditing(false);
         setUserData(prev => ({ ...prev, password: '' }));
+        setConfirmPassword('');
         showAlert("Guardado", "Perfil actualizado correctamente.", "success");
       } catch (_error) {
         showAlert("Error", "No se pudo guardar los cambios.", "error");
@@ -908,7 +922,7 @@ function Dashboard() {
             <CardHeader className="bg-white dark:bg-slate-800 border-b border-slate-50 dark:border-slate-700 pb-4">
               <CardTitle className="text-lg flex justify-between items-center">
                 Datos Personales
-                <Button size="sm" variant="ghost" className="text-primary hover:bg-primary/5" onClick={() => setIsEditing(!isEditing)}>
+                <Button size="sm" variant="ghost" className="text-primary hover:bg-primary/5" onClick={() => { setIsEditing(!isEditing); setConfirmPassword(''); setUserData(prev => ({ ...prev, password: '' })); }}>
                   {isEditing ? 'Cancelar' : 'Editar'}
                 </Button>
               </CardTitle>
@@ -939,10 +953,23 @@ function Dashboard() {
                   type="password"
                   disabled={!isEditing}
                   placeholder="********"
+                  value={userData.password}
                   onChange={e => setUserData({ ...userData, password: e.target.value })}
                   className="mt-1 bg-slate-50 dark:bg-slate-800"
                 />
               </div>
+              {isEditing && userData.password && (
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Confirmar Contraseña</label>
+                  <Input
+                    type="password"
+                    placeholder="Repite la contraseña"
+                    value={confirmPassword}
+                    onChange={e => setConfirmPassword(e.target.value)}
+                    className="mt-1 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+              )}
               {isEditing && (
                 <Button className="w-full bg-primary hover:bg-orange-600" onClick={handleSaveProfile}>Guardar Cambios</Button>
               )}

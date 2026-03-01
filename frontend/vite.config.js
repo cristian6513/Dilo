@@ -31,14 +31,16 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules')) {
             if (id.includes('react')) return 'vendor-react';
+            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
             if (id.includes('gsap')) return 'vendor-gsap';
             if (id.includes('lucide')) return 'vendor-icons';
+            if (id.includes('leaflet')) return 'vendor-maps';
             if (id.includes('axios')) return 'vendor-networking';
             return 'vendor-core';
           }
         }
       }
     },
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 500,
   }
 })

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { cn } from "@/lib/utils";
 import MapComponent from './MapComponent';
-import { Plus, Trash2, FileText, Type, List } from 'lucide-react';
+import { Plus, Trash2, FileText, Type, List, Bot } from 'lucide-react';
 
 const InputModeSelector = ({ mode, setMode }) => (
     <div className="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-lg mb-4">
@@ -114,6 +114,44 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
 
     return (
         <div className="flex flex-col flex-grow w-full max-w-md mx-auto relative px-5 pb-28 z-10" >
+
+            {/* FULL-SCREEN LOADING OVERLAY — bloquea toda la pantalla mientras la IA procesa */}
+            {isLoading && (
+                <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center gap-6 px-8">
+                    {/* Spinner con ícono central */}
+                    <div className="relative w-24 h-24">
+                        <div className="absolute inset-0 border-4 border-white/10 rounded-full" />
+                        <div className="absolute inset-0 border-4 border-dilo-coral border-t-transparent rounded-full animate-spin" />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <Bot className="text-dilo-coral" size={32} />
+                        </div>
+                    </div>
+
+                    {/* Texto */}
+                    <div className="text-center">
+                        <p className="font-bold text-white text-lg">Procesando con IA</p>
+                        <p className="text-white/60 text-sm mt-1">Analizando tu menú, extrayendo productos y configurando el bot...</p>
+                    </div>
+
+                    {/* Barra de progreso */}
+                    {progress > 0 && (
+                        <div className="w-64">
+                            <div className="flex justify-between text-xs text-white/50 mb-1">
+                                <span>Subiendo archivo</span>
+                                <span>{progress}%</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                                <div
+                                    className="h-full bg-dilo-coral rounded-full transition-all duration-300"
+                                    style={{ width: `${progress}%` }}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    <p className="text-white/30 text-xs">Por favor espera, esto puede tomar unos segundos...</p>
+                </div>
+            )}
 
             <div className="relative flex flex-col items-center mb-8 mt-2">
                 <h2 className="text-text-main tracking-tight text-[28px] font-bold leading-tight text-center pt-4">
@@ -433,23 +471,6 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                     </p>
                 </div>
 
-                {/* STATUS BAR */}
-                <div className="w-full bg-white/70 dark:bg-slate-800/70 backdrop-blur-sm rounded-xl p-3 flex items-center gap-4 border border-white dark:border-slate-700 shadow-crisp mb-6">
-                    <div className="w-10 h-10 bg-slate-50 dark:bg-slate-700 rounded-lg flex items-center justify-center relative overflow-hidden shrink-0 border border-slate-100 dark:border-slate-600">
-                        <span className="material-symbols-outlined text-dilo-coral animate-pulse" style={{ fontSize: '20px' }}>memory</span>
-                    </div>
-                    <div className="flex flex-col flex-1">
-                        <span className="text-[10px] font-bold text-dilo-coral uppercase tracking-wider mb-0.5">Procesador IA</span>
-                        <span className="text-text-main text-xs font-semibold flex items-center gap-2">
-                            {isLoading
-                                ? `Analizando... ${progress}%`
-                                : "Listo para iniciar"}
-                            {isLoading && <span className="w-1.5 h-1.5 rounded-full bg-dilo-coral animate-ping"></span>}
-                        </span>
-                    </div>
-                    <div className="text-xs text-slate-400 font-mono bg-slate-50 dark:bg-slate-700 px-2 py-1 rounded">ID: AI–01</div>
-                </div>
-
                 {/* SUBMIT BUTTON */}
                 <div className="sticky bottom-4 w-full flex justify-center z-40 mt-4">
                     <button
@@ -457,8 +478,8 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                         disabled={isLoading}
                         className="px-8 h-12 bg-gradient-to-r from-dilo-coral to-[#ff8a65] hover:from-[#f4511e] hover:to-[#ff7043] text-white font-bold rounded-full flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl transform active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed text-sm"
                     >
-                        <span className="material-symbols-outlined text-[20px]">{isLoading ? 'hourglass_top' : 'rocket_launch'}</span>
-                        <span>{isLoading ? 'Procesando...' : 'Inicializar IA'}</span>
+                        <span className="material-symbols-outlined text-[20px]">rocket_launch</span>
+                        <span>Inicializar IA</span>
                     </button>
                 </div>
 

@@ -794,13 +794,20 @@ def get_public_business(business_id):
         return jsonify({"error": "Negocio no encontrado"}), 404
     
 
+    # Calcular tier efectivo (si el plan expiró, se trata como FREE)
+    _effective_tier = business.plan_tier or 'FREE'
+    if _effective_tier != 'FREE' and business.plan_expires_at:
+        if datetime.now(timezone.utc).replace(tzinfo=None) > business.plan_expires_at:
+            _effective_tier = 'FREE'
+
     return jsonify({
         "id": business.id,
         "name": business.name,
         "category": business.category,
         "is_bot_active": business.is_bot_active,
         "brand_color": business.brand_color,
-        "logo_url": business.logo_url
+        "logo_url": business.logo_url,
+        "plan_tier": _effective_tier
     })
 
 

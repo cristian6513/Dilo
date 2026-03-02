@@ -323,9 +323,9 @@ export default function LandingPage() {
             </motion.div>
 
             <motion.h1
-              initial={{ opacity: 0, y: 30 }}
+              initial={{ opacity: 1, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 1.9 }}
+              transition={{ duration: 0.5, delay: 0 }}
               className="font-display text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-bold leading-[1.0] tracking-tight text-white mb-6"
             >
               El chatbot IA <br className="hidden sm:block" />

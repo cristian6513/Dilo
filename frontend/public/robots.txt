@@ -1,3 +1,9 @@
 User-agent: *
 Allow: /
+
+# Rutas internas — sin valor SEO
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /reset-password
+
 Sitemap: https://solodilo.cloud/sitemap.xml

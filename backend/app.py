@@ -704,6 +704,53 @@ def health_check():
     return jsonify({"status": "ok", "timestamp": datetime.utcnow().isoformat()})
 
 
+# --- SITEMAP DINÁMICO ---
+
+@app.route('/sitemap.xml', methods=['GET'])
+def sitemap_xml():
+    """Sitemap dinámico — páginas estáticas + todos los negocios activos."""
+    BASE = 'https://solodilo.cloud'
+    today = datetime.utcnow().strftime('%Y-%m-%d')
+
+    static_urls = [
+        {'loc': f'{BASE}/',               'lastmod': today,        'changefreq': 'weekly',  'priority': '1.0'},
+        {'loc': f'{BASE}/app',            'lastmod': today,        'changefreq': 'weekly',  'priority': '0.9'},
+        {'loc': f'{BASE}/precios',        'lastmod': today,        'changefreq': 'monthly', 'priority': '0.8'},
+        {'loc': f'{BASE}/legal/terminos', 'lastmod': '2026-02-12', 'changefreq': 'yearly',  'priority': '0.5'},
+        {'loc': f'{BASE}/legal/privacy',  'lastmod': '2026-02-12', 'changefreq': 'yearly',  'priority': '0.5'},
+    ]
+
+    businesses = Business.query.filter_by(is_bot_active=True).order_by(Business.id).all()
+    business_urls = [
+        {
+            'loc': f'{BASE}/embed/{biz.id}',
+            'lastmod': biz.created_at.strftime('%Y-%m-%d') if biz.created_at else today,
+            'changefreq': 'weekly',
+            'priority': '0.7',
+        }
+        for biz in businesses
+    ]
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    for u in static_urls + business_urls:
+        lines += [
+            '  <url>',
+            f'    <loc>{u["loc"]}</loc>',
+            f'    <lastmod>{u["lastmod"]}</lastmod>',
+            f'    <changefreq>{u["changefreq"]}</changefreq>',
+            f'    <priority>{u["priority"]}</priority>',
+            '  </url>',
+        ]
+    lines.append('</urlset>')
+
+    resp = Response('\n'.join(lines), mimetype='application/xml')
+    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    return resp
+
+
 # --- BUSINESS ROUTES ---
 
 @app.route('/api/businesses', methods=['GET'])

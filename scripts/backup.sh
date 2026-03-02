@@ -6,6 +6,15 @@
 # ============================================================
 set -euo pipefail
 
+# ── Cargar .env para obtener DB_USER, DB_NAME, BACKUP_ALERT_WEBHOOK ──────────
+APP_DIR="/var/www/dilo"
+if [ -f "${APP_DIR}/.env" ]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "${APP_DIR}/.env"
+  set +a
+fi
+
 # ── Configuración ──────────────────────────────────────────
 BACKUP_DIR="/var/backups/dilo"
 CONTAINER="dilo_db"

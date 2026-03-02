@@ -47,24 +47,30 @@ alert() {
 # ── Checks ─────────────────────────────────────────────────
 FAILURES=()
 
-# 1. Verificar contenedores Docker
+# 1. Verificar contenedores Docker (también detecta restart loops)
 for container in "${CONTAINERS[@]}"; do
   STATUS=$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null || echo "missing")
+  RESTARTS=$(docker inspect -f '{{.RestartCount}}' "$container" 2>/dev/null || echo "0")
   if [ "$STATUS" != "true" ]; then
     FAILURES+=("Contenedor $container está DOWN (status: $STATUS)")
     log "❌ $container: DOWN"
+  elif [ "$RESTARTS" -gt 3 ]; then
+    FAILURES+=("Contenedor $container en crash loop (${RESTARTS} reinicios)")
+    log "⚠️  $container: crash loop (${RESTARTS} reinicios)"
   fi
 done
 
-# 2. HTTP check al frontend
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$APP_URL" --max-time 15 || echo "000")
+# 2. HTTP check al frontend (curl -w siempre escribe http_code, no usar || echo)
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$APP_URL" --max-time 15 || true)
+HTTP_CODE="${HTTP_CODE:-000}"
 if [ "$HTTP_CODE" != "200" ]; then
   FAILURES+=("Frontend devuelve HTTP $HTTP_CODE (esperado 200)")
   log "❌ HTTP $APP_URL → $HTTP_CODE"
 fi
 
 # 3. API health check
-API_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$API_URL" --max-time 10 || echo "000")
+API_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$API_URL" --max-time 10 || true)
+API_CODE="${API_CODE:-000}"
 if [ "$API_CODE" != "200" ]; then
   FAILURES+=("API /health devuelve HTTP $API_CODE")
   log "❌ API health → $API_CODE"

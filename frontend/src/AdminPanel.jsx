@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import axios from 'axios';
 import iziToast from 'izitoast';
 import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star } from 'lucide-react';
@@ -20,7 +20,8 @@ import MagicSetup from "./components/MagicSetup"
 import PricingSection from "./components/Billing/PricingSection"
 import { openWompiCheckout } from "./utils/wompiUtils"
 import { cn } from "@/lib/utils"
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+
+const SalesCharts = lazy(() => import('./components/SalesCharts'))
 
 // --- DEFAULT SCHEDULE ---
 const defaultSchedule = {
@@ -1260,51 +1261,9 @@ export default function AdminPanel() {
                         </div>
                       </div>
                     </div>
-                    {/* Pedidos chart */}
-                    <p className={cn("text-[10px] font-bold uppercase tracking-wider mb-1", isDarkMode ? "text-slate-500" : "text-slate-400")}>Pedidos <span className="font-normal normal-case">(unidades)</span></p>
-                    <div className="h-[110px] w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={days} margin={{ top: 4, right: 10, left: -20, bottom: 0 }}>
-                          <defs>
-                            <linearGradient id="colorOrders" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#FF4D1C" stopOpacity={0.25} />
-                              <stop offset="95%" stopColor="#FF4D1C" stopOpacity={0} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#334155' : '#e2e8f0'} vertical={false} />
-                          <XAxis dataKey="label" tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
-                          <YAxis tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} width={28} />
-                          <Tooltip
-                            contentStyle={{ backgroundColor: isDarkMode ? '#1e293b' : '#fff', border: `1px solid ${isDarkMode ? '#334155' : '#e2e8f0'}`, borderRadius: '10px', fontSize: '12px', color: isDarkMode ? '#e2e8f0' : '#334155' }}
-                            formatter={(value) => [value + ' pedidos', '📦 Pedidos']}
-                          />
-                          <Area type="monotone" dataKey="orders" stroke="#FF4D1C" strokeWidth={2.5} fillOpacity={1} fill="url(#colorOrders)" dot={false} />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-                    {/* Ingresos chart */}
-                    <p className={cn("text-[10px] font-bold uppercase tracking-wider mb-1 mt-3", isDarkMode ? "text-slate-500" : "text-slate-400")}>Ingresos <span className="font-normal normal-case">(COP)</span></p>
-                    <div className="h-[110px] w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={days} margin={{ top: 4, right: 10, left: -20, bottom: 0 }}>
-                          <defs>
-                            <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
-                              <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#334155' : '#e2e8f0'} vertical={false} />
-                          <XAxis dataKey="label" tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} />
-                          <YAxis tick={{ fontSize: 10, fill: isDarkMode ? '#94a3b8' : '#64748b' }} axisLine={false} tickLine={false} width={42}
-                            tickFormatter={v => v >= 1000 ? `$${(v/1000).toFixed(0)}K` : `$${v}`} />
-                          <Tooltip
-                            contentStyle={{ backgroundColor: isDarkMode ? '#1e293b' : '#fff', border: `1px solid ${isDarkMode ? '#334155' : '#e2e8f0'}`, borderRadius: '10px', fontSize: '12px', color: isDarkMode ? '#e2e8f0' : '#334155' }}
-                            formatter={(value) => ['$' + value.toLocaleString() + ' COP', '💰 Ingresos']}
-                          />
-                          <Area type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorRevenue)" dot={false} />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
+                    <Suspense fallback={<div className="h-[240px] flex items-center justify-center text-slate-400 text-sm">Cargando gráficos...</div>}>
+                      <SalesCharts days={days} isDarkMode={isDarkMode} />
+                    </Suspense>
                   </div>
                 );
               })()}
@@ -1768,7 +1727,7 @@ export default function AdminPanel() {
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
                                   {product.image_url ? (
-                                    <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt="" width="36" height="36" loading="lazy" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
+                                    <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt={product.name} width="36" height="36" loading="lazy" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
                                   ) : (
                                     <span className="text-2xl shrink-0">{product.icon || '📦'}</span>
                                   )}

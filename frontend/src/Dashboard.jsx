@@ -1115,7 +1115,7 @@ function Dashboard() {
 
         {/* Chat Area */}
         {chatActiveView === 'chat' ? (
-          <main className="flex-1 overflow-y-auto px-4 pb-48 pt-2 scrollbar-hide z-10 flex flex-col gap-6 scroll-smooth">
+          <main role="log" aria-live="polite" aria-label="Historial de conversación" className="flex-1 overflow-y-auto px-4 pb-48 pt-2 scrollbar-hide z-10 flex flex-col gap-6 scroll-smooth">
             {/* Date Divider */}
             <div className="flex justify-center my-2">
               <span className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest bg-white/30 dark:bg-black/20 px-3 py-1 rounded-full backdrop-blur-sm">Hoy</span>

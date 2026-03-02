@@ -499,8 +499,9 @@ def register():
     password = data.get('password')
     name = data.get('name') or "Usuario"
 
-    # SECURITY: Force CLIENT role — users cannot self-assign any privileged role
-    role = 'CLIENT'
+    # SECURITY: Allow ADMIN (business owner) but never SUPER_ADMIN via self-registration
+    requested_role = data.get('role', 'CLIENT')
+    role = 'ADMIN' if requested_role == 'ADMIN' else 'CLIENT'
 
     # Email validation
     if not email or not re.match(r"[^@]+@[^@]+\.[^@]+", email):

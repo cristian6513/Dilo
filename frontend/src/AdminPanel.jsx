@@ -197,6 +197,12 @@ export default function AdminPanel() {
   const [pdfWarningMessage, setPdfWarningMessage] = useState('');
   const [pendingCreationData, setPendingCreationData] = useState(null);
 
+  const fetchBroadcasts = React.useCallback(() => {
+    axios.get(`${import.meta.env.VITE_API_URL}/api/broadcasts`)
+      .then(res => setBroadcasts(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setBroadcasts([]));
+  }, []);
+
   useEffect(() => {
     document.body.className = "bg-slate-50"
 
@@ -207,15 +213,15 @@ export default function AdminPanel() {
         if (list.length > 0) setSelectedBizId(list[0].id);
       })
       .catch(() => setBusinesses([]));
-    // Fetch active broadcasts
-    axios.get(`${import.meta.env.VITE_API_URL}/api/broadcasts`)
-      .then(res => setBroadcasts(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setBroadcasts([]));
-  }, []);
+    // Fetch active broadcasts al montar
+    fetchBroadcasts();
+  }, [fetchBroadcasts]);
 
   useEffect(() => {
     localStorage.setItem('adminActiveTab', activeTab);
-  }, [activeTab]);
+    // Recargar broadcasts al navegar a la tab de notificaciones
+    if (activeTab === 'notifications') fetchBroadcasts();
+  }, [activeTab, fetchBroadcasts]);
 
   // M5 SEO: handled by PageMeta component in JSX (React 19 native metadata hoisting)
 

@@ -83,3 +83,11 @@ VPS_SETUP.md
 # Logs and databases
 *.log
 *.sql
+
+# Tests (solo locales, no van al VPS)
+backend/tests/
+backend/pytest.ini
+backend/requirements-test.txt
+.coverage
+htmlcov/
+.pytest_cache/

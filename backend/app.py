@@ -34,7 +34,7 @@ from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, decode_token
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 load_dotenv()
 
@@ -160,7 +160,7 @@ class User(db.Model):
         reset_token = str(uuid.uuid4())
         # Hash the token before storing it
         self.reset_token = hashlib.sha256(reset_token.encode()).hexdigest()
-        self.reset_token_expires = datetime.utcnow() + timedelta(hours=1)
+        self.reset_token_expires = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1)
         db.session.commit()
         return reset_token
 
@@ -170,7 +170,7 @@ class User(db.Model):
         # SECURITY: use hmac.compare_digest to prevent timing attacks
         if not hmac.compare_digest(self.reset_token or '', hashed_token):
             return False
-        if datetime.utcnow() > self.reset_token_expires:
+        if datetime.now(timezone.utc).replace(tzinfo=None) > self.reset_token_expires:
             return False
         return True
 
@@ -677,11 +677,11 @@ def stripe_webhook():
                         biz.plan_tier = 'PRO'
                         biz.conversations_count = 0
                         # Accumulate days: if plan hasn't expired, add remaining days
-                        if biz.plan_expires_at and biz.plan_expires_at > datetime.utcnow():
-                            remaining = biz.plan_expires_at - datetime.utcnow()
-                            biz.plan_expires_at = datetime.utcnow() + timedelta(days=31) + remaining
+                        if biz.plan_expires_at and biz.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None):
+                            remaining = biz.plan_expires_at - datetime.now(timezone.utc).replace(tzinfo=None)
+                            biz.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31) + remaining
                         else:
-                            biz.plan_expires_at = datetime.utcnow() + timedelta(days=31) 
+                            biz.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31) 
                 
                 db.session.commit()
 
@@ -701,7 +701,7 @@ def stripe_webhook():
 @app.route('/api/health', methods=['GET'])
 def health_check():
     """Load balancer / uptime monitor probe."""
-    return jsonify({"status": "ok", "timestamp": datetime.utcnow().isoformat()})
+    return jsonify({"status": "ok", "timestamp": datetime.now(timezone.utc).replace(tzinfo=None).isoformat()})
 
 
 # --- SITEMAP DINÁMICO ---
@@ -710,7 +710,7 @@ def health_check():
 def sitemap_xml():
     """Sitemap dinámico — páginas estáticas + todos los negocios activos."""
     BASE = 'https://solodilo.cloud'
-    today = datetime.utcnow().strftime('%Y-%m-%d')
+    today = datetime.now(timezone.utc).replace(tzinfo=None).strftime('%Y-%m-%d')
 
     static_urls = [
         {'loc': f'{BASE}/',               'lastmod': today,        'changefreq': 'weekly',  'priority': '1.0'},
@@ -814,7 +814,7 @@ def get_public_products(business_id):
     # Hide images for FREE plan to incentivize upgrade (handles lazy DB updates & nulls)
     default_tier = business.plan_tier or 'FREE'
     is_free = default_tier == 'FREE' or (
-        business.plan_expires_at and datetime.utcnow() > business.plan_expires_at
+        business.plan_expires_at and datetime.now(timezone.utc).replace(tzinfo=None) > business.plan_expires_at
     )
 
     return jsonify([
@@ -856,7 +856,7 @@ def setup_business():
     has_active_paid_biz = Business.query.filter(
         Business.owner_id == current_user['id'],
         Business.plan_tier.in_(['BASIC', 'PRO', 'ENTERPRISE']),
-        db.or_(Business.plan_expires_at == None, Business.plan_expires_at > datetime.utcnow())
+        db.or_(Business.plan_expires_at == None, Business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None))
     ).first()
     USER_IS_PRO = has_active_paid_biz is not None
 
@@ -1416,7 +1416,7 @@ def upload_business_logo(business_id):
 
     # Logo upload is a PRO/ENTERPRISE feature
     _logo_plan = business.plan_tier or 'FREE'
-    _logo_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.utcnow()
+    _logo_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
     if _logo_plan not in ('PRO', 'ENTERPRISE') or not _logo_plan_active:
         return jsonify({"error": "El logo personalizado requiere plan PRO o ENTERPRISE"}), 403
 
@@ -1485,7 +1485,7 @@ def magic_import_products(business_id):
 
     # Enforce product limit before mass import (same rule as individual creation)
     plan = business.plan_tier or 'FREE'
-    is_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.utcnow()
+    is_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
     is_free = plan == 'FREE' or not is_plan_active
     current_product_count = Product.query.filter_by(business_id=business_id).count()
     if is_free and current_product_count >= 15:
@@ -1718,7 +1718,7 @@ def update_business(business_id):
 
     # Brand customization (logo & color) is a PRO/ENTERPRISE feature
     _plan = business.plan_tier or 'FREE'
-    _plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.utcnow()
+    _plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
     _is_paid = _plan in ('PRO', 'ENTERPRISE') and _plan_active
     if 'brand_color' in data:
         if _is_paid:
@@ -1818,12 +1818,12 @@ def get_business_metrics(business_id):
     # Dynamic Timezone (i18n)
     try:
         tz = pytz.timezone(business.timezone or 'America/Bogota')
-        utc_now = datetime.utcnow().replace(tzinfo=pytz.utc)
+        utc_now = datetime.now(timezone.utc)
         local_now = utc_now.astimezone(tz)
     except Exception:
         # Fallback if timezone is invalid
         tz = pytz.timezone('America/Bogota')
-        utc_now = datetime.utcnow().replace(tzinfo=pytz.utc)
+        utc_now = datetime.now(timezone.utc)
         local_now = utc_now.astimezone(tz)
 
     local_today = local_now.date()
@@ -2015,12 +2015,12 @@ def chat():
         """Genera contexto temporal localizado para que la IA entienda fechas relativas"""
         try:
             tz = pytz.timezone(business_tz_name or 'America/Bogota')
-            utc_now = datetime.utcnow().replace(tzinfo=pytz.utc)
+            utc_now = datetime.now(timezone.utc)
             local_now = utc_now.astimezone(tz)
         except pytz.exceptions.UnknownTimeZoneError:
             logger.warning(f"⚠️ [Timezone] Zona horaria desconocida '{business_tz_name}', usando Bogotá")
             tz = pytz.timezone('America/Bogota')
-            local_now = datetime.utcnow().replace(tzinfo=pytz.utc).astimezone(tz)
+            local_now = datetime.now(timezone.utc).astimezone(tz)
 
         days_es = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
         months_es = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", 
@@ -2450,7 +2450,7 @@ TONO: Profesional, servicial y claro.
         # Schedule enforcement — dead code removed (AI handles schedule in prompt) 
 
         # Conversation counter monthly reset (reliable, date-based)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         last_reset = business.last_reset_at or business.created_at or month_start
         
@@ -2462,11 +2462,11 @@ TONO: Profesional, servicial y claro.
 
         # Plan expiration check
         if business.plan_tier in ('BASIC', 'PRO', 'ENTERPRISE') and business.plan_expires_at:
-            if datetime.utcnow() > business.plan_expires_at:
+            if datetime.now(timezone.utc).replace(tzinfo=None) > business.plan_expires_at:
                 business.plan_tier = 'FREE'
                 business.conversations_count = 0
                 business.extra_messages = 0  # SECURITY: clear extras on plan expiry
-                business.last_reset_at = datetime.utcnow()
+                business.last_reset_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 db.session.commit()
                 return jsonify({
                     "reply": "⚠️ Tu plan ha vencido. Tu negocio bajó al Trial gratuito. ¡Renueva desde tu panel para recuperar la IA avanzada!",
@@ -2632,7 +2632,7 @@ TONO: Profesional, servicial y claro.
                             continue
 
                 # SECURITY: validate booking_date is not in the past
-                if booking_dt and booking_dt < datetime.utcnow():
+                if booking_dt and booking_dt < datetime.now(timezone.utc).replace(tzinfo=None):
                     messages.append({
                         "role": "tool",
                         "tool_call_id": tool_call.id,
@@ -2641,7 +2641,7 @@ TONO: Profesional, servicial y claro.
                     continue
 
                 # SECURITY: validate booking_date is not more than 1 year in the future
-                if booking_dt and booking_dt > datetime.utcnow() + timedelta(days=365):
+                if booking_dt and booking_dt > datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=365):
                     messages.append({
                         "role": "tool",
                         "tool_call_id": tool_call.id,
@@ -2661,7 +2661,7 @@ TONO: Profesional, servicial y claro.
                     continue
 
                 # SECURITY: Prevent duplicate orders within a 5-minute window (scoped to user+items)
-                five_min_ago = datetime.utcnow() - timedelta(minutes=5)
+                five_min_ago = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=5)
                 dup_filter = [
                     Order.business_id == business_id,
                     Order.items_summary == items_summary_val,
@@ -2762,7 +2762,7 @@ def get_super_stats():
         Business.plan_tier, func.count(Business.id)
     ).filter(
         Business.plan_tier.in_(['BASIC', 'PRO', 'ENTERPRISE']),
-        Business.plan_expires_at > datetime.utcnow()
+        Business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
     ).group_by(Business.plan_tier).all()
 
     PLAN_PRICES = {'BASIC': 59000, 'PRO': 116000, 'ENTERPRISE': 200000}
@@ -2795,7 +2795,7 @@ def get_all_users_super_admin():
             current_plan = biz.plan_tier or 'FREE'
             
             if biz.plan_expires_at:
-                delta = biz.plan_expires_at - datetime.utcnow()
+                delta = biz.plan_expires_at - datetime.now(timezone.utc).replace(tzinfo=None)
                 days_remaining = max(0, delta.days)
         elif u.is_pro:
             current_plan = 'PRO' # Fallback
@@ -2851,7 +2851,7 @@ def update_user_plan(user_id):
              try:
                  days = int(days_to_add)
                  if days > 0:
-                     b.plan_expires_at = datetime.utcnow() + timedelta(days=days)
+                     b.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=days)
                  else:
                      b.plan_expires_at = None
              except (ValueError, TypeError) as e:
@@ -2859,7 +2859,7 @@ def update_user_plan(user_id):
                  return jsonify({"error": f"Valor de días inválido: '{days_to_add}'. Debe ser un número entero."}), 400
         
         elif new_plan in ['BASIC', 'PRO', 'ENTERPRISE'] and not b.plan_expires_at:
-             b.plan_expires_at = datetime.utcnow() + timedelta(days=30)
+             b.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)
         
         elif new_plan == 'FREE':
             b.plan_expires_at = None
@@ -3064,13 +3064,13 @@ def wompi_webhook():
             if plan_or_addon in ('BASIC', 'PRO', 'ENTERPRISE'):
                 business.plan_tier = plan_or_addon
                 business.conversations_count = 0 # Reiniciar contador
-                business.last_reset_at = datetime.utcnow()
+                business.last_reset_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 # Accumulate days: if plan hasn't expired, add remaining days
-                if business.plan_expires_at and business.plan_expires_at > datetime.utcnow():
-                    remaining = business.plan_expires_at - datetime.utcnow()
-                    business.plan_expires_at = datetime.utcnow() + timedelta(days=31) + remaining
+                if business.plan_expires_at and business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None):
+                    remaining = business.plan_expires_at - datetime.now(timezone.utc).replace(tzinfo=None)
+                    business.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31) + remaining
                 else:
-                    business.plan_expires_at = datetime.utcnow() + timedelta(days=31)
+                    business.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31)
                 if owner:
                     owner.is_pro = True
                 logger.info(f"✅ [Wompi] UPGRADE exitoso: Negocio #{business_id} a {plan_or_addon}")
@@ -3079,7 +3079,7 @@ def wompi_webhook():
                 # SECURITY: addons require an active paid plan — FREE or expired cannot buy addons
                 plan_is_free = business.plan_tier == 'FREE'
                 plan_is_expired = (
-                    business.plan_expires_at and datetime.utcnow() > business.plan_expires_at
+                    business.plan_expires_at and datetime.now(timezone.utc).replace(tzinfo=None) > business.plan_expires_at
                 )
                 if plan_is_free or plan_is_expired:
                     logger.warning(f"⚠️ [Wompi] Addon rechazado para plan sin pago activo: BIZ {business_id}")
@@ -3220,7 +3220,7 @@ def toggle_ticket_status(ticket_id):
         return jsonify({"error": "Ticket no encontrado"}), 404
     if ticket.status == 'OPEN':
         ticket.status = 'CLOSED'
-        ticket.closed_at = datetime.utcnow()
+        ticket.closed_at = datetime.now(timezone.utc).replace(tzinfo=None)
     else:
         ticket.status = 'OPEN'
         ticket.closed_at = None

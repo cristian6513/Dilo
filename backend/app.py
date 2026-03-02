@@ -55,8 +55,8 @@ allowed_origins = [
 ]
 CORS(app, resources={r"/api/*": {"origins": allowed_origins}}, supports_credentials=True)
 
-# SECURITY: Limit max upload/request size to 16 MB
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+# SECURITY: Limit max upload/request size to 20 MB (PDFs + product images)
+app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
 
 
 

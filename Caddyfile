@@ -2,6 +2,11 @@ solodilo.cloud {
     # Compresión automática (zstd > gzip; br no está en caddy:2-alpine estándar)
     encode zstd gzip
 
+    # Permitir uploads de hasta 20MB (PDFs, imágenes de productos)
+    request_body {
+        max_size 20MB
+    }
+
     # Caddy obtiene el certificado SSL automáticamente via Let's Encrypt
     # y reenvía todo al nginx del frontend (que ya maneja /api/)
     reverse_proxy frontend:80

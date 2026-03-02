@@ -118,7 +118,11 @@ resend.api_key = os.getenv('RESEND_API_KEY')
 @app.after_request
 def set_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
-    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    # X-Frame-Options: skip for static files and embed-related API routes
+    # so the widget iframe can load logos and make API calls from external sites
+    _path = request.path
+    if not (_path.startswith('/static/') or _path.startswith('/api/chat') or _path.startswith('/api/business/')):
+        response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     response.headers['X-XSS-Protection'] = '1; mode=block'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
@@ -134,6 +138,11 @@ def set_security_headers(response):
         "base-uri 'self'"
     )
     return response
+
+
+# Ensure upload directories exist (important for Docker volume mount)
+os.makedirs(os.path.join(app.root_path, 'static', 'business_logos'), exist_ok=True)
+os.makedirs(os.path.join(app.root_path, 'static', 'product_images'), exist_ok=True)
 
 
 # --- MODELOS DE BASE DE DATOS ---

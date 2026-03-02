@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 
 from flask import Flask, jsonify, request
 from sqlalchemy.sql import func
+from sqlalchemy import text as sa_text
 from sqlalchemy.orm import joinedload, subqueryload
 from sqlalchemy.exc import IntegrityError
 from flask_sqlalchemy import SQLAlchemy
@@ -547,7 +548,7 @@ def login():
         return jsonify({"error": "Credenciales incorrectas"}), 401
 
     if not bcrypt.check_password_hash(user.password, password):
-        return jsonify({"error": "La contraseña es incorrecta"}), 401
+        return jsonify({"error": "Credenciales incorrectas"}), 401
 
     if user.is_active is False:
         return jsonify({"error": "Tu cuenta ha sido desactivada. Contacta soporte."}), 403
@@ -839,12 +840,16 @@ def setup_business():
         except (ValueError, TypeError):
             return jsonify({"error": "Las coordenadas deben ser números"}), 400
 
+    _PDF_MAX_PAGES = 50  # DoS protection — reject PDFs with more than 50 pages
+
     # PDF processing for menu
     if 'file_menu' in request.files:
         file = request.files['file_menu']
         if file.filename != '':
             try:
                 pdf = PdfReader(file)
+                if len(pdf.pages) > _PDF_MAX_PAGES:
+                    return jsonify({"error": f"El PDF del menú no puede superar {_PDF_MAX_PAGES} páginas."}), 400
                 extracted = ""
                 for page in pdf.pages: extracted += page.extract_text() + "\n"
                 menu_text += "\n" + extracted
@@ -857,6 +862,8 @@ def setup_business():
         if file.filename != '':
             try:
                 pdf = PdfReader(file)
+                if len(pdf.pages) > _PDF_MAX_PAGES:
+                    return jsonify({"error": f"El PDF de reglas no puede superar {_PDF_MAX_PAGES} páginas."}), 400
                 extracted = ""
                 for page in pdf.pages: extracted += page.extract_text() + "\n"
                 rules_text += "\n" + extracted
@@ -870,6 +877,8 @@ def setup_business():
         if file.filename != '':
             try:
                 pdf = PdfReader(file)
+                if len(pdf.pages) > _PDF_MAX_PAGES:
+                    return jsonify({"error": f"El PDF no puede superar {_PDF_MAX_PAGES} páginas."}), 400
                 extracted = ""
                 for page in pdf.pages: extracted += page.extract_text() + "\n"
                 menu_text += "\n" + extracted
@@ -1439,6 +1448,8 @@ def magic_import_products(business_id):
             else:
                 try:
                     pdf = PdfReader(file)
+                    if len(pdf.pages) > 50:
+                        return jsonify({"error": "El PDF no puede superar 50 páginas."}), 400
                     for page in pdf.pages:
                         menu_text += "\n" + page.extract_text()
                 except Exception as e:
@@ -2297,6 +2308,28 @@ TONO: Profesional, servicial y claro.
         temporal_context=temporal_context
     )
 
+    # RAG: retrieve relevant KB chunks based on user message similarity
+    has_kb = db.session.query(KnowledgeBase.id).filter_by(business_id=business_id).limit(1).scalar()
+    if has_kb:
+        try:
+            query_emb = client.embeddings.create(
+                input=user_message[:500], model="text-embedding-3-small"
+            ).data[0].embedding
+            kb_rows = db.session.execute(sa_text("""
+                SELECT content_text, embedding <=> cast(:emb as vector) AS distance
+                FROM knowledge_base
+                WHERE business_id = :bid
+                ORDER BY distance
+                LIMIT 5
+            """), {"bid": business_id, "emb": str(query_emb)}).fetchall()
+            # Only inject chunks that are actually relevant (cosine distance < 0.45)
+            relevant_chunks = [r[0] for r in kb_rows if r[1] < 0.45]
+            if relevant_chunks:
+                kb_context = "\n\nINFORMACIÓN ADICIONAL DEL NEGOCIO (Base de Conocimiento):\n" + \
+                             "\n---\n".join(relevant_chunks)
+                system_msg = system_msg + kb_context
+        except Exception as e:
+            logger.warning(f"⚠️ [RAG] Error en retrieval: {e}")
 
     messages = [{"role": "system", "content": system_msg}]
     # SECURITY: only allow 'user' and 'assistant' roles from client history
@@ -2333,6 +2366,27 @@ TONO: Profesional, servicial y claro.
     }]
 
 
+    # SECURITY: prompt injection filter — normalize Unicode first to bypass l33t/homoglyph evasion
+    _normalized_msg = unicodedata.normalize('NFKD', user_message).encode('ascii', 'ignore').decode('ascii')
+    _injection_patterns = [
+        r'ignore\s+(previous|all|prior|every)\s+instructions?',
+        r'<\|im_start\|>',
+        r'\[SYSTEM\]',
+        r'new\s+(role|persona|instructions?|prompt|context)',
+        r'disregard\s+(your|all|previous|prior)',
+        r'act\s+as\s+(an?\s+)?(different|new|another|evil|unfiltered)',
+        r'jailbreak',
+        r'DAN\s*mode',
+        r'pretend\s+(you\s+are|to\s+be)',
+        r'system\s+prompt',
+        r'override\s+(your|all|safety)',
+        r'you\s+are\s+now\s+(a|an)',
+        r'forget\s+(everything|all|your)',
+    ]
+    for _pat in _injection_patterns:
+        if re.search(_pat, _normalized_msg, re.IGNORECASE) or re.search(_pat, user_message, re.IGNORECASE):
+            return jsonify({"reply": "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma."}), 400
+
     try:
         # Bot active check
         if not business.is_bot_active:
@@ -2356,6 +2410,7 @@ TONO: Profesional, servicial y claro.
             if datetime.utcnow() > business.plan_expires_at:
                 business.plan_tier = 'FREE'
                 business.conversations_count = 0
+                business.extra_messages = 0  # SECURITY: clear extras on plan expiry
                 business.last_reset_at = datetime.utcnow()
                 db.session.commit()
                 return jsonify({
@@ -2391,19 +2446,37 @@ TONO: Profesional, servicial y claro.
             low_warning = f"⚠️ Te quedan {remaining_total} mensajes en total. Considera renovar o recargar pronto."
 
         # All tiers use OpenAI-powered conversation (FREE gets 500 total msgs as trial)
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages,
-            tools=tools,
-            tool_choice="auto",
-            max_tokens=800
-        )
+        import openai as _openai_mod
+        try:
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=messages,
+                tools=tools,
+                tool_choice="auto",
+                max_tokens=700
+            )
+        except _openai_mod.APIConnectionError:
+            logger.error("❌ [Chat] OpenAI connection error")
+            return jsonify({"reply": "El asistente no está disponible en este momento. Intenta en unos segundos."}), 503
+        except _openai_mod.RateLimitError:
+            logger.warning("⚠️ [Chat] OpenAI rate limit reached")
+            return jsonify({"reply": "Demasiadas solicitudes al asistente. Espera un momento e intenta de nuevo."}), 429
+        except _openai_mod.APIStatusError as e:
+            logger.error(f"❌ [Chat] OpenAI API error {e.status_code}: {e.message}")
+            return jsonify({"reply": "Error del servicio de IA. Por favor intenta más tarde."}), 502
 
         # Increment message usage AFTER successful OpenAI call — avoids losing credits on API errors
-        business.conversations_count = used + 1
+        # Atomic UPDATE prevents race conditions with concurrent requests
+        db.session.execute(
+            sa_text("UPDATE businesses SET conversations_count = conversations_count + 1 WHERE id = :id"),
+            {"id": business_id}
+        )
         # SECURITY: FREE plan has no extra_messages — never deduct from it
         if used >= limit and plan != 'FREE':
-            business.extra_messages = max(extra_msgs - 1, 0)
+            db.session.execute(
+                sa_text("UPDATE businesses SET extra_messages = GREATEST(extra_messages - 1, 0) WHERE id = :id"),
+                {"id": business_id}
+            )
         db.session.commit()
 
         response_msg = response.choices[0].message
@@ -2443,6 +2516,23 @@ TONO: Profesional, servicial y claro.
                         customer_name_data = function_args.get('customer_name')
                     if function_args.get('customer_phone'):
                         customer_phone_data = function_args.get('customer_phone')
+                    # SECURITY: require name+phone for anonymous orders (not just leads)
+                    order_type_check = function_args.get('type', 'ORDER')
+                    if order_type_check in ('ORDER', 'BOOKING', 'QUOTE'):
+                        if customer_name_data == "Cliente Web" or not customer_name_data.strip():
+                            messages.append({
+                                "role": "tool",
+                                "tool_call_id": tool_call.id,
+                                "content": "Error: debes recopilar el nombre del cliente antes de crear la orden. Pregúntale su nombre."
+                            })
+                            continue
+                        if not customer_phone_data:
+                            messages.append({
+                                "role": "tool",
+                                "tool_call_id": tool_call.id,
+                                "content": "Error: debes recopilar el teléfono del cliente antes de crear la orden. Pregúntale su número."
+                            })
+                            continue
 
                 raw_total = str(function_args.get("total_amount", 0))
                 clean_numbers = re.sub(r'[^\d]', '', raw_total)
@@ -2557,7 +2647,7 @@ TONO: Profesional, servicial y claro.
                     "content": f"✅ ÉXITO: {order_type} #{new_order.id} registrado."
                 })
 
-            final_response = client.chat.completions.create(model="gpt-4o-mini", messages=messages, max_tokens=800)
+            final_response = client.chat.completions.create(model="gpt-4o-mini", messages=messages, max_tokens=700)
             final_reply = final_response.choices[0].message.content
             if low_warning:
                 final_reply += f"\n\n---\n{low_warning}"
@@ -2824,6 +2914,7 @@ def delete_business_admin(business_id):
 
 # ─── Wompi Payment Webhook (UNIFICADO Y SEGURO) ────────────────────────────
 @app.route('/api/webhook/wompi', methods=['POST'])
+@limiter.limit("60 per minute")  # DoS protection — Wompi sends at most ~1/s per transaction
 def wompi_webhook():
     """
     Recibe notificaciones de pagos de Wompi.

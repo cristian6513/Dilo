@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import {
   ArrowRight, Mic, Zap, BarChart3, ShieldCheck,
   Play, Menu, X, Sparkles, Cpu, MessageSquare, Clock, Star
@@ -178,6 +178,7 @@ export default function LandingPage() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div ref={heroRef} className="grain-overlay min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-primary/30 overflow-x-hidden">
       {/* Cinematic Preloader */}
       <AnimatePresence>
@@ -700,5 +701,6 @@ export default function LandingPage() {
         </div>
       </footer>
     </div>
+    </MotionConfig>
   );
 }

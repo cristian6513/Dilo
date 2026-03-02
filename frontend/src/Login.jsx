@@ -153,29 +153,35 @@ export default function Login() {
           isSignUp ? "opacity-100 z-20 md:translate-x-full" : "opacity-0 z-0",
         )}>
           <form className="w-full flex flex-col items-center text-center space-y-3" onSubmit={(e) => handleSubmit(e, 'register')} noValidate>
-            <h1 className="font-bold text-2xl md:text-3xl text-secondary mb-1">Crear Cuenta</h1>
+            <h2 className="font-bold text-2xl md:text-3xl text-secondary mb-1">Crear Cuenta</h2>
             <span className="text-sm text-slate-400 mb-2">Registra tu negocio o cuenta personal</span>
 
             <div className="w-full relative">
-              <User size={18} className="absolute left-3 top-3 text-slate-400" />
-              <Input name="name" placeholder="Nombre Completo" className="pl-10 bg-slate-50 border-slate-200" value={formData.name} onChange={handleChange} />
+              <label htmlFor="reg-name" className="sr-only">Nombre Completo</label>
+              <User size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
+              <Input id="reg-name" name="name" placeholder="Nombre Completo" className="pl-10 bg-slate-50 border-slate-200" value={formData.name} onChange={handleChange} />
             </div>
             <div className="w-full relative">
-              <Mail size={18} className="absolute left-3 top-3 text-slate-400" />
-              <Input name="email" type="email" placeholder="Correo Electrónico" className="pl-10 bg-slate-50 border-slate-200" value={formData.email} onChange={handleChange} />
+              <label htmlFor="reg-email" className="sr-only">Correo Electrónico</label>
+              <Mail size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
+              <Input id="reg-email" name="email" type="email" placeholder="Correo Electrónico" className="pl-10 bg-slate-50 border-slate-200" value={formData.email} onChange={handleChange} />
             </div>
             <div className="w-full relative">
-              <Lock size={18} className="absolute left-3 top-3 text-slate-400" />
-              <Input name="password" type="password" placeholder="Contraseña" className="pl-10 bg-slate-50 border-slate-200" value={formData.password} onChange={handleChange} />
+              <label htmlFor="reg-password" className="sr-only">Contraseña</label>
+              <Lock size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
+              <Input id="reg-password" name="password" type="password" placeholder="Contraseña" className="pl-10 bg-slate-50 border-slate-200" value={formData.password} onChange={handleChange} />
             </div>
             <div className="w-full relative">
-              <Lock size={18} className="absolute left-3 top-3 text-slate-400" />
-              <Input name="confirmPassword" type="password" placeholder="Confirmar Contraseña" className="pl-10 bg-slate-50 border-slate-200" value={formData.confirmPassword || ''} onChange={handleChange} />
+              <label htmlFor="reg-confirm" className="sr-only">Confirmar Contraseña</label>
+              <Lock size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
+              <Input id="reg-confirm" name="confirmPassword" type="password" placeholder="Confirmar Contraseña" className="pl-10 bg-slate-50 border-slate-200" value={formData.confirmPassword || ''} onChange={handleChange} />
             </div>
 
             <div className="w-full relative">
-              <Store size={18} className="absolute left-3 top-3 text-slate-400" />
+              <label htmlFor="reg-role" className="sr-only">Tipo de cuenta</label>
+              <Store size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
               <select
+                id="reg-role"
                 name="role"
                 className="flex h-10 w-full rounded-md border border-slate-200 bg-slate-50 px-3 pl-10 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                 value={formData.role}
@@ -218,16 +224,18 @@ export default function Login() {
                 </span>
                 Plataforma en Fase Beta
               </div>
-              <h1 className="font-bold text-2xl md:text-3xl text-secondary mb-2">Iniciar Sesión</h1>
+              <h2 className="font-bold text-2xl md:text-3xl text-secondary mb-2">Iniciar Sesión</h2>
               <span className="text-sm text-slate-400 mb-4">Bienvenido de nuevo a Dilo</span>
 
               <div className="w-full relative">
-                <Mail size={18} className="absolute left-3 top-3 text-slate-400" />
-                <Input name="email" type="email" placeholder="Correo Electrónico" className="pl-10 bg-slate-50 border-slate-200 py-6" value={formData.email} onChange={handleChange} />
+                <label htmlFor="login-email" className="sr-only">Correo Electrónico</label>
+                <Mail size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
+                <Input id="login-email" name="email" type="email" placeholder="Correo Electrónico" className="pl-10 bg-slate-50 border-slate-200 py-6" value={formData.email} onChange={handleChange} />
               </div>
               <div className="w-full relative">
-                <Lock size={18} className="absolute left-3 top-3 text-slate-400" />
-                <Input name="password" type="password" placeholder="Contraseña" className="pl-10 bg-slate-50 border-slate-200 py-6" value={formData.password} onChange={handleChange} />
+                <label htmlFor="login-password" className="sr-only">Contraseña</label>
+                <Lock size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
+                <Input id="login-password" name="password" type="password" placeholder="Contraseña" className="pl-10 bg-slate-50 border-slate-200 py-6" value={formData.password} onChange={handleChange} />
               </div>
 
               <button type="button" onClick={() => setIsRecovery(true)} className="text-orange-600 text-xs font-bold hover:underline">¿Olvidaste tu contraseña?</button>
@@ -245,12 +253,13 @@ export default function Login() {
             </form>
           ) : (
             <form className="w-full flex flex-col items-center text-center space-y-6" onSubmit={handleRecovery} noValidate>
-              <h1 className="font-bold text-2xl md:text-3xl text-secondary mb-2">Recuperar Contraseña</h1>
+              <h2 className="font-bold text-2xl md:text-3xl text-secondary mb-2">Recuperar Contraseña</h2>
               <span className="text-sm text-slate-400 mb-4">Te enviaremos un enlace a tu correo</span>
 
               <div className="w-full relative">
-                <Mail size={18} className="absolute left-3 top-3 text-slate-400" />
-                <Input name="email" type="email" placeholder="Tu Correo Registrado" className="pl-10 bg-slate-50 border-slate-200 py-6" value={formData.email} onChange={handleChange} />
+                <label htmlFor="recovery-email" className="sr-only">Tu Correo Registrado</label>
+                <Mail size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
+                <Input id="recovery-email" name="email" type="email" placeholder="Tu Correo Registrado" className="pl-10 bg-slate-50 border-slate-200 py-6" value={formData.email} onChange={handleChange} />
               </div>
 
               {error && (
@@ -292,7 +301,7 @@ export default function Login() {
 
             {/* PANEL A: "Bienvenido de nuevo" (Visible cuando estás en Registro) */}
             <div className="flex flex-col items-center justify-center w-full h-1/2 md:w-1/2 md:h-full px-10 text-center space-y-4">
-              <h1 className="font-bold text-3xl md:text-4xl">¡Hola de nuevo!</h1>
+              <h2 className="font-bold text-3xl md:text-4xl">¡Hola de nuevo!</h2>
               <p className="font-light text-sm md:text-lg opacity-90">¿Ya tienes cuenta? Inicia sesión para continuar.</p>
               <button
                 onClick={() => setIsSignUp(false)}
@@ -304,7 +313,7 @@ export default function Login() {
 
             {/* PANEL B: "Hola Amigo" (Visible cuando estás en Login) */}
             <div className="flex flex-col items-center justify-center w-full h-1/2 md:w-1/2 md:h-full px-10 text-center space-y-4">
-              <h1 className="font-bold text-3xl md:text-4xl">¡Hola, Amigo!</h1>
+              <h2 className="font-bold text-3xl md:text-4xl">¡Hola, Amigo!</h2>
               <p className="font-light text-sm md:text-lg opacity-90">¿Eres nuevo? Registra tu cuenta y comienza el viaje.</p>
               <button
                 onClick={() => setIsSignUp(true)}

@@ -34,7 +34,7 @@ export default defineConfig({
             if (id.includes('framer-motion')) return 'vendor-animation';
             if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
             if (id.includes('gsap')) return 'vendor-gsap';
-            if (id.includes('lucide')) return 'vendor-icons';
+            // lucide: NOT chunked manually — let Vite tree-shake per-page for smaller initial bundle
             if (id.includes('leaflet')) return 'vendor-maps';
             if (id.includes('axios')) return 'vendor-networking';
             if (id.includes('react')) return 'vendor-react';

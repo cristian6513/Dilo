@@ -1,9 +1,8 @@
-import React, { useId } from 'react';
+import React, { useId, useEffect, useRef } from 'react';
 import { X, AlertTriangle, CheckCircle, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-// eslint-disable-next-line no-unused-vars
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
 export function SimpleDialog({
     isOpen,
@@ -22,18 +21,55 @@ export function SimpleDialog({
     preventAutoClose = false,
 }) {
     const titleId = useId();
+    const panelRef = useRef(null);
+    const shouldReduceMotion = useReducedMotion();
+
     // Back drop animation
-    const backdropVariants = {
+    const backdropVariants = shouldReduceMotion ? {} : {
         hidden: { opacity: 0 },
         visible: { opacity: 1 },
     };
 
     // Modal animation (scale up + fade or slide up)
-    const modalVariants = {
+    const modalVariants = shouldReduceMotion ? {} : {
         hidden: { opacity: 0, scale: 0.95, y: 10 },
         visible: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", duration: 0.5, bounce: 0.3 } },
         exit: { opacity: 0, scale: 0.95, y: 10, transition: { duration: 0.2 } }
     };
+
+    // Focus trap
+    useEffect(() => {
+        if (!isOpen) return;
+        const previouslyFocused = document.activeElement;
+        const frame = requestAnimationFrame(() => {
+            const focusable = panelRef.current?.querySelectorAll(
+                'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+            );
+            if (focusable?.length) focusable[0].focus();
+        });
+        const handleKeyDown = (e) => {
+            if (!panelRef.current) return;
+            if (e.key === 'Escape' && !isLoading) { onClose(); return; }
+            if (e.key !== 'Tab') return;
+            const focusable = Array.from(panelRef.current.querySelectorAll(
+                'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+            ));
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey) {
+                if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+            } else {
+                if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            cancelAnimationFrame(frame);
+            document.removeEventListener('keydown', handleKeyDown);
+            previouslyFocused?.focus();
+        };
+    }, [isOpen, isLoading, onClose]);
 
     return (
         <AnimatePresence>
@@ -51,6 +87,7 @@ export function SimpleDialog({
 
                     {/* Modal Content */}
                     <motion.div
+                        ref={panelRef}
                         className={cn("relative w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden m-4", className)}
                         variants={modalVariants}
                         initial="hidden"

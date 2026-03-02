@@ -359,9 +359,12 @@ class SupportTicket(db.Model):
 
 
 with app.app_context():
-    db.create_all()
-    # Safe migrations: add new columns if they don't exist
     from sqlalchemy import text
+    # Enable pgvector extension before creating tables
+    with db.engine.connect() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        conn.commit()
+    db.create_all()
     def safe_migrate(sql):
         try:
             with db.engine.connect() as conn:

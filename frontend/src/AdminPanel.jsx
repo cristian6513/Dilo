@@ -182,6 +182,8 @@ export default function AdminPanel() {
   const ruleCounter = React.useRef(0);
   const newRuleId = () => `rule_${++ruleCounter.current}`;
   const [rulesList, setRulesList] = useState([{ id: 'rule_0', value: '' }]);
+  // Track whether rules have been initialized for the current modal open, to avoid overwriting live edits
+  const _rulesInitialized = React.useRef(false);
 
   /* MAGIC IMPORT STATE */
   const [isMagicImportOpen, setIsMagicImportOpen] = useState(false);
@@ -223,10 +225,18 @@ export default function AdminPanel() {
 
 
   useEffect(() => {
-    if (activeEditTab === 'rules') {
-      if (editBizData.context_text) {
-        const split = editBizData.context_text.split(/\n+/) // Split by one or more newlines
-          .map(line => line.replace(/^[-•*]\s*/, '').trim()) // Remove various bullets
+    if (!isEditBusinessOpen) {
+      // Modal cerrado: resetear flag para la próxima apertura
+      _rulesInitialized.current = false;
+      return;
+    }
+    if (activeEditTab === 'rules' && !_rulesInitialized.current) {
+      // Solo parsear UNA VEZ por apertura del modal
+      _rulesInitialized.current = true;
+      const source = editBizData.context_text || '';
+      if (source) {
+        const split = source.split(/\n+/)
+          .map(line => line.replace(/^[-•*]\s*/, '').trim())
           .filter(line => line.length > 0);
         const withIds = split.map((text) => ({ id: newRuleId(), value: text }));
         setRulesList(withIds.length > 0 ? withIds : [{ id: newRuleId(), value: '' }]);
@@ -667,7 +677,8 @@ export default function AdminPanel() {
       }
       const payload = { ...editBizData, logo_url: finalLogoUrl };
       await axios.put(`${import.meta.env.VITE_API_URL}/api/businesses/${selectedBizId}`, payload);
-      setBusinesses(prev => prev.map(b => b.id === selectedBizId ? { ...b, ...payload } : b));
+      // Sincronizar raw_context en el estado local para que la próxima apertura del modal lea el valor actualizado
+      setBusinesses(prev => prev.map(b => b.id === selectedBizId ? { ...b, ...payload, raw_context: payload.context_text } : b));
       setEditBizData(prev => ({ ...prev, logo_url: finalLogoUrl }));
       setIsEditBusinessOpen(false);
       iziToast.success({ title: 'Actualizado', message: 'Información del negocio actualizada.', position: 'topRight' });

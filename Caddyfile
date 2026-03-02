@@ -1,4 +1,7 @@
 solodilo.cloud {
+    # Compresión automática (brotli > gzip)
+    encode zstd br gzip
+
     # Caddy obtiene el certificado SSL automáticamente via Let's Encrypt
     # y reenvía todo al nginx del frontend (que ya maneja /api/)
     reverse_proxy frontend:80

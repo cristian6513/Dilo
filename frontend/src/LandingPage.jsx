@@ -233,11 +233,11 @@ export default function LandingPage() {
           </div>
 
           {/* Desktop Menu */}
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400" role="navigation" aria-label="Navegación principal">
-            <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="hover:text-white transition-colors duration-300">Cómo funciona</a>
-            <a href="#use-cases" onClick={(e) => handleSmoothScroll(e, 'use-cases')} className="hover:text-white transition-colors duration-300">Casos de uso</a>
-            <a href="#demo" onClick={(e) => handleSmoothScroll(e, 'demo')} className="hover:text-white transition-colors duration-300">Demo</a>
-            <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white transition-colors duration-300">Precios</a>
+          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300" role="navigation" aria-label="Navegación principal">
+            <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="hover:text-white hover:underline transition-colors duration-300">Cómo funciona</a>
+            <a href="#use-cases" onClick={(e) => handleSmoothScroll(e, 'use-cases')} className="hover:text-white hover:underline transition-colors duration-300">Casos de uso</a>
+            <a href="#demo" onClick={(e) => handleSmoothScroll(e, 'demo')} className="hover:text-white hover:underline transition-colors duration-300">Demo</a>
+            <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white hover:underline transition-colors duration-300">Precios</a>
           </div>
 
           <div className="flex items-center gap-4">
@@ -687,15 +687,15 @@ export default function LandingPage() {
             <span className="text-slate-300">Dilo.</span>
           </div>
 
-          <div className="text-slate-600 text-xs font-mono uppercase tracking-widest">
+          <div className="text-slate-400 text-xs font-mono uppercase tracking-widest">
             © 2026 Dilo Inc. — Built for the future.
           </div>
 
-          <div className="flex gap-8 text-slate-500 text-sm font-medium">
-            <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="hover:text-white transition-colors duration-300">Producto</a>
-            <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white transition-colors duration-300">Precios</a>
+          <div className="flex gap-8 text-slate-300 text-sm font-medium">
+            <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="hover:text-white hover:underline transition-colors duration-300">Producto</a>
+            <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white hover:underline transition-colors duration-300">Precios</a>
             <div className="w-px h-4 bg-white/10 hidden md:block"></div>
-            <a href="/legal/terminos" className="hover:text-white transition-colors duration-300 text-xs pt-0.5">Legal</a>
+            <a href="/legal/terminos" className="hover:text-white hover:underline transition-colors duration-300 text-xs pt-0.5">Legal</a>
           </div>
         </div>
       </footer>

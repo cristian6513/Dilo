@@ -114,6 +114,7 @@ export default function AdminPanel() {
   // Tab animation key (forces re-mount for entrance animation)
   const [tabKey, setTabKey] = useState(0);
   const switchTab = (tab) => {
+    if (status === 'loading') return; // Bloquear navegación mientras la IA procesa
     setActiveTab(tab);
     setTabKey(k => k + 1);
     setIsSidebarOpen(false);

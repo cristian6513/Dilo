@@ -117,7 +117,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
 
             {/* FULL-SCREEN LOADING OVERLAY — bloquea toda la pantalla mientras la IA procesa */}
             {isLoading && (
-                <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center gap-6 px-8">
+                <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center gap-6 px-8">
                     {/* Spinner con ícono central */}
                     <div className="relative w-24 h-24">
                         <div className="absolute inset-0 border-4 border-white/10 rounded-full" />

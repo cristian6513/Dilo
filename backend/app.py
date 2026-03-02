@@ -1024,6 +1024,10 @@ def setup_business():
             
 
 
+        # Plan FREE: max 15 productos en setup
+        _free_limit = 15 if (_inherited_tier == 'FREE') else None
+        _products_added = 0
+
         # Product extraction (Priority: Manual list > AI extraction)
         manual_products = data.get('products')
         if manual_products:
@@ -1035,11 +1039,15 @@ def setup_business():
                     manual_products = []
 
             for prod in manual_products:
+                if _free_limit and _products_added >= _free_limit:
+                    logger.info(f"[Setup] FREE plan: límite de {_free_limit} productos alcanzado en setup manual.")
+                    break
                 try:
                     _raw_price = prod.get('price', 0)
                     price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
                     new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
                     db.session.add(new_product)
+                    _products_added += 1
                 except Exception as e:
                     logger.warning(f"⚠️ [Setup] Producto manual omitido: {prod} — {e}")
                     continue
@@ -1048,11 +1056,15 @@ def setup_business():
             try:
                 products_list = parse_products_with_ai(menu_text)
                 for prod in products_list:
+                    if _free_limit and _products_added >= _free_limit:
+                        logger.info(f"[Setup] FREE plan: límite de {_free_limit} productos alcanzado en setup IA.")
+                        break
                     try:
                         _raw_price = prod.get('price', 0)
                         price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
                         new_product = Product(business_id=new_biz.id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
                         db.session.add(new_product)
+                        _products_added += 1
                     except Exception as e:
                         logger.warning(f"⚠️ [Setup] Producto omitido (datos inválidos): {prod} — {e}")
                         continue

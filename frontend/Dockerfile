@@ -41,9 +41,9 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 # Copy built assets
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Health check
+# Health check — verifica que nginx sirve el SPA (no el API, eso lo monitorea el backend)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -qO- http://localhost/api/health 2>/dev/null || exit 1
+    CMD wget -qO /dev/null http://localhost/ || exit 1
 
 EXPOSE 80
 

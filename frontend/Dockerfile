@@ -43,7 +43,7 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 
 # Health check — verifica que nginx sirve el SPA (no el API, eso lo monitorea el backend)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -qO /dev/null http://localhost/ || exit 1
+    CMD wget -qO /dev/null http://127.0.0.1/ || exit 1
 
 EXPOSE 80
 

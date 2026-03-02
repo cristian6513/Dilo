@@ -1,6 +1,6 @@
 solodilo.cloud {
-    # Compresión automática (brotli > gzip)
-    encode zstd br gzip
+    # Compresión automática (zstd > gzip; br no está en caddy:2-alpine estándar)
+    encode zstd gzip
 
     # Caddy obtiene el certificado SSL automáticamente via Let's Encrypt
     # y reenvía todo al nginx del frontend (que ya maneja /api/)

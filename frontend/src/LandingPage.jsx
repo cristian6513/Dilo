@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import PageMeta from './components/PageMeta';
+import SchemaOrg from './components/SchemaOrg';
 import {
   ArrowRight, Mic, Zap, BarChart3, ShieldCheck,
   Play, Menu, X, Sparkles, Cpu, MessageSquare, Clock, Star
@@ -188,6 +189,63 @@ export default function LandingPage() {
         ogTitle="Dilo — El Chatbot IA que Vende por Ti 24/7"
         ogDescription="Olvídate de perder ventas. Dilo cotiza, toma pedidos y agenda citas automáticamente. Pruébalo gratis."
       />
+      <SchemaOrg schema={[
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          'url': 'https://solodilo.cloud',
+          'name': 'Dilo',
+          'inLanguage': 'es',
+          'description': 'Plataforma de chatbot IA para pequeños negocios latinoamericanos',
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Organization',
+          'name': 'Dilo',
+          'url': 'https://solodilo.cloud',
+          'logo': 'https://solodilo.cloud/dilo-icon-512.png',
+          'description': 'Crea tu chatbot de IA en minutos. Cotiza, toma pedidos y agenda citas automáticamente 24/7.',
+          'contactPoint': {
+            '@type': 'ContactPoint',
+            'contactType': 'customer support',
+            'availableLanguage': 'Spanish',
+          },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          'name': 'Dilo',
+          'applicationCategory': 'BusinessApplication',
+          'operatingSystem': 'Web',
+          'url': 'https://solodilo.cloud',
+          'screenshot': 'https://solodilo.cloud/og-image.webp',
+          'description': 'Chatbot de IA para pequeños negocios. Cotiza, toma pedidos, agenda citas y responde preguntas automáticamente 24/7 sin instalar apps.',
+          'inLanguage': 'es',
+          'offers': [
+            {
+              '@type': 'Offer',
+              'name': 'Plan BASIC',
+              'price': '59000',
+              'priceCurrency': 'COP',
+              'description': '500 mensajes/mes, IA completa, productos ilimitados.',
+            },
+            {
+              '@type': 'Offer',
+              'name': 'Plan PRO',
+              'price': '116000',
+              'priceCurrency': 'COP',
+              'description': '2000 mensajes/mes, marca propia, imágenes en catálogo, embed widget.',
+            },
+            {
+              '@type': 'Offer',
+              'name': 'Plan ENTERPRISE',
+              'price': '200000',
+              'priceCurrency': 'COP',
+              'description': '5000 mensajes/mes, analíticas avanzadas, soporte VIP.',
+            },
+          ],
+        },
+      ]} />
       {/* Cinematic Preloader */}
       <AnimatePresence>
         {loading && (

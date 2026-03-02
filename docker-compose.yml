@@ -61,6 +61,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+    volumes:
+      - backend_uploads:/app/static
     logging:
       driver: "json-file"
       options:
@@ -124,3 +126,4 @@ volumes:
   caddy_data:
   caddy_config:
   redis_data:
+  backend_uploads:

@@ -42,8 +42,13 @@
   <link rel="icon" type="image/webp" href="/mascot.webp" />
   <link rel="apple-touch-icon" href="/mascot.webp" />
 
-  <!-- Preload LCP image -->
-  <link rel="preload" as="image" href="/mascot.webp" fetchpriority="high" />
+  <!-- Material Icons (requerido para iconos de estrella, UI, etc.) -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" media="print"
+    onload="this.media='all'" />
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+  </noscript>
 
   <!-- Performance: Preconnect & Font Preloading -->
   <link rel="preconnect" href="https://www.googletagmanager.com">
@@ -107,13 +112,16 @@
   <script type="module" src="/src/main.jsx"></script>
 
   <!-- Google Tag Manager -->
-  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-  })(window,document,'script','dataLayer','GTM-WJWVXC6R');</script>
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WJWVXC6R"
-  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <script>(function (w, d, s, l, i) {
+      w[l] = w[l] || []; w[l].push({
+        'gtm.start':
+          new Date().getTime(), event: 'gtm.js'
+      }); var f = d.getElementsByTagName(s)[0],
+        j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =
+          'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+    })(window, document, 'script', 'dataLayer', 'GTM-WJWVXC6R');</script>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WJWVXC6R" height="0" width="0"
+      style="display:none;visibility:hidden"></iframe></noscript>
   <!-- End Google Tag Manager -->
 </body>
 

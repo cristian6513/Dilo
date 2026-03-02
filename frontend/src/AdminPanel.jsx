@@ -511,7 +511,11 @@ export default function AdminPanel() {
         setProducts(resSetup.data.products || []);
       }
 
-      iziToast.success({ title: '¡Negocio Mágico Creado! ✨', message: 'Tu menú ha sido importado exitosamente.', position: 'topRight' });
+      if (resSetup.data.products_extracted === false || (resSetup.data.products || []).length === 0) {
+        iziToast.success({ title: '¡Negocio Creado! ✨', message: 'Tu negocio está listo. La IA no pudo extraer productos del PDF — puedes agregarlos manualmente en la pestaña Productos.', position: 'topRight', timeout: 8000 });
+      } else {
+        iziToast.success({ title: '¡Negocio Mágico Creado! ✨', message: `Tu menú fue importado exitosamente. ${(resSetup.data.products || []).length} productos detectados.`, position: 'topRight' });
+      }
     } catch (err) {
       if (err.response && err.response.status === 409 && err.response.data.warnings) {
         // PDF image detection handling
@@ -1333,7 +1337,7 @@ export default function AdminPanel() {
                   const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
                   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
                   const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a'); a.href = url; a.download = `dilo-ordenes-${new Date().toISOString().slice(0,10)}.csv`;
+                  const a = document.createElement('a'); a.href = url; a.download = `dilo-ordenes-${new Date().toISOString().slice(0, 10)}.csv`;
                   a.click(); URL.revokeObjectURL(url);
                 };
 
@@ -1397,11 +1401,11 @@ export default function AdminPanel() {
                       {/* Revenue by Type + CSV Export */}
                       <div className={cn("rounded-xl border p-4 flex flex-col gap-3", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
                         <h4 className={cn("text-xs font-bold uppercase tracking-wider", isDarkMode ? "text-slate-400" : "text-slate-500")}>Ingresos por Tipo</h4>
-                        {['ORDER','BOOKING','QUOTE'].map(type => {
+                        {['ORDER', 'BOOKING', 'QUOTE'].map(type => {
                           const labels = { ORDER: '📦 Pedidos', BOOKING: '📅 Citas', QUOTE: '💬 Cotizaciones' };
                           const val = revenueByType[type] || 0;
-                          const total = Object.values(revenueByType).reduce((s,v) => s+v, 0);
-                          const pct = total > 0 ? Math.round((val/total)*100) : 0;
+                          const total = Object.values(revenueByType).reduce((s, v) => s + v, 0);
+                          const pct = total > 0 ? Math.round((val / total) * 100) : 0;
                           return (
                             <div key={type}>
                               <div className="flex justify-between text-xs mb-1">
@@ -1409,7 +1413,7 @@ export default function AdminPanel() {
                                 <span className="font-bold text-slate-500">{pct}% · ${val.toLocaleString()}</span>
                               </div>
                               <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
-                                <div className={`h-1.5 rounded-full ${type==='ORDER'?'bg-orange-400':type==='BOOKING'?'bg-blue-400':'bg-purple-400'}`} style={{ width: `${pct}%` }} />
+                                <div className={`h-1.5 rounded-full ${type === 'ORDER' ? 'bg-orange-400' : type === 'BOOKING' ? 'bg-blue-400' : 'bg-purple-400'}`} style={{ width: `${pct}%` }} />
                               </div>
                             </div>
                           );
@@ -1507,7 +1511,7 @@ export default function AdminPanel() {
                       "rounded-xl p-5 border flex items-center gap-4",
                       isEnterprise ? "bg-gradient-to-br from-purple-50 to-indigo-50 border-purple-200 dark:from-purple-900/20 dark:to-indigo-900/20 dark:border-purple-800/40"
                         : isPro ? "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200 dark:from-yellow-900/20 dark:to-amber-900/20 dark:border-yellow-800/40"
-                        : "bg-gradient-to-br from-blue-50 to-sky-50 border-blue-200 dark:from-blue-900/20 dark:to-sky-900/20 dark:border-blue-800/40"
+                          : "bg-gradient-to-br from-blue-50 to-sky-50 border-blue-200 dark:from-blue-900/20 dark:to-sky-900/20 dark:border-blue-800/40"
                     )}>
                       <div className={cn(
                         "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
@@ -2901,105 +2905,105 @@ export default function AdminPanel() {
                   {/* Color + Logo — visually locked for FREE/BASIC plans */}
                   <div className={cn("space-y-6", (() => { const _b = businesses.find(b => b.id == selectedBizId); const _t = _b?.plan_tier || 'FREE'; const _e = _b?.plan_expires_at; const _ok = !_e || new Date(_e.replace(' ', 'T')) > new Date(); return (_t === 'FREE' || _t === 'BASIC' || !_ok) ? 'pointer-events-none opacity-40 select-none' : ''; })())}>
 
-                  {/* Color Picker */}
-                  <div className="space-y-3">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Color Principal</label>
-                    <div className="flex items-center gap-4 p-3 border border-slate-100 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                      <div className="relative group cursor-pointer">
-                        <div
-                          className="w-16 h-16 rounded-xl shadow-sm border-4 border-white dark:border-slate-700 ring-1 ring-slate-200 dark:ring-slate-600 flex items-center justify-center transition-transform group-hover:scale-105"
-                          style={{ backgroundColor: editBizData.brand_color || '#F97316' }}
-                        >
-                          <Palette size={24} className="text-white/80 drop-shadow-md" />
+                    {/* Color Picker */}
+                    <div className="space-y-3">
+                      <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Color Principal</label>
+                      <div className="flex items-center gap-4 p-3 border border-slate-100 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                        <div className="relative group cursor-pointer">
+                          <div
+                            className="w-16 h-16 rounded-xl shadow-sm border-4 border-white dark:border-slate-700 ring-1 ring-slate-200 dark:ring-slate-600 flex items-center justify-center transition-transform group-hover:scale-105"
+                            style={{ backgroundColor: editBizData.brand_color || '#F97316' }}
+                          >
+                            <Palette size={24} className="text-white/80 drop-shadow-md" />
+                          </div>
+                          <input
+                            type="color"
+                            value={editBizData.brand_color || '#F97316'}
+                            onChange={(e) => setEditBizData({ ...editBizData, brand_color: e.target.value })}
+                            className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                            title="Haz clic para personalizar"
+                          />
                         </div>
-                        <input
-                          type="color"
-                          value={editBizData.brand_color || '#F97316'}
-                          onChange={(e) => setEditBizData({ ...editBizData, brand_color: e.target.value })}
-                          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                          title="Haz clic para personalizar"
-                        />
+
+                        <div className="flex-1">
+                          <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Personalizar Color</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 leading-tight mb-2">
+                            Haz clic en el cuadro de color para elegir un tono personalizado si no te gustan los predeterminados.
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded text-slate-500 dark:text-slate-300">
+                              {editBizData.brand_color || '#F97316'}
+                            </span>
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Personalizar Color</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-tight mb-2">
-                          Haz clic en el cuadro de color para elegir un tono personalizado si no te gustan los predeterminados.
-                        </p>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded text-slate-500 dark:text-slate-300">
-                            {editBizData.brand_color || '#F97316'}
-                          </span>
-                        </div>
+                      {/* Quick Colors */}
+                      <div className="flex gap-2 flex-wrap">
+                        {['#F97316', '#EF4444', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B', '#0EA5E9'].map(color => (
+                          <button
+                            key={color}
+                            onClick={() => setEditBizData({ ...editBizData, brand_color: color })}
+                            className={cn("w-8 h-8 rounded-full border-2 transition-transform hover:scale-110", editBizData.brand_color === color ? "border-slate-800 dark:border-white scale-110" : "border-slate-200 dark:border-slate-600")}
+                            style={{ backgroundColor: color }}
+                            title={color}
+                          />
+                        ))}
                       </div>
                     </div>
 
-                    {/* Quick Colors */}
-                    <div className="flex gap-2 flex-wrap">
-                      {['#F97316', '#EF4444', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#F59E0B', '#0EA5E9'].map(color => (
-                        <button
-                          key={color}
-                          onClick={() => setEditBizData({ ...editBizData, brand_color: color })}
-                          className={cn("w-8 h-8 rounded-full border-2 transition-transform hover:scale-110", editBizData.brand_color === color ? "border-slate-800 dark:border-white scale-110" : "border-slate-200 dark:border-slate-600")}
-                          style={{ backgroundColor: color }}
-                          title={color}
-                        />
-                      ))}
-                    </div>
-                  </div>
+                    {/* Logo Upload */}
+                    <div className="space-y-3">
+                      <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Logo del negocio</label>
 
-                  {/* Logo Upload */}
-                  <div className="space-y-3">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Logo del negocio</label>
-
-                    {/* File Upload Zone */}
-                    <div className="flex items-center gap-4">
-                      <label className="cursor-pointer group relative">
-                        <div className="w-20 h-20 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden hover:border-primary transition-colors">
-                          {logoPreview || editBizData.logo_url ? (
-                            <img
-                              src={logoPreview || editBizData.logo_url}
-                              alt="Logo"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Camera size={24} className="text-slate-400 group-hover:text-primary transition-colors" />
-                          )}
+                      {/* File Upload Zone */}
+                      <div className="flex items-center gap-4">
+                        <label className="cursor-pointer group relative">
+                          <div className="w-20 h-20 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden hover:border-primary transition-colors">
+                            {logoPreview || editBizData.logo_url ? (
+                              <img
+                                src={logoPreview || editBizData.logo_url}
+                                alt="Logo"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Camera size={24} className="text-slate-400 group-hover:text-primary transition-colors" />
+                            )}
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files[0];
+                              if (file) {
+                                setLogoFile(file);
+                                setLogoPreview(URL.createObjectURL(file));
+                              }
+                            }}
+                          />
+                        </label>
+                        <div className="text-xs text-slate-400 space-y-1">
+                          <p>Haz clic para subir</p>
+                          <p>PNG, JPG o WebP · máx. 2MB</p>
+                          <p>Recomendado: cuadrado 256×256px</p>
                         </div>
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="hidden"
+                      </div>
+
+                      {/* URL alternative */}
+                      <div className="space-y-1">
+                        <p className="text-xs text-slate-400">O usa una URL externa:</p>
+                        <Input
+                          value={editBizData.logo_url || ''}
                           onChange={(e) => {
-                            const file = e.target.files[0];
-                            if (file) {
-                              setLogoFile(file);
-                              setLogoPreview(URL.createObjectURL(file));
-                            }
+                            setEditBizData({ ...editBizData, logo_url: e.target.value });
+                            setLogoPreview(null);
+                            setLogoFile(null);
                           }}
+                          placeholder="https://tu-dominio.com/logo.png"
                         />
-                      </label>
-                      <div className="text-xs text-slate-400 space-y-1">
-                        <p>Haz clic para subir</p>
-                        <p>PNG, JPG o WebP · máx. 2MB</p>
-                        <p>Recomendado: cuadrado 256×256px</p>
                       </div>
                     </div>
-
-                    {/* URL alternative */}
-                    <div className="space-y-1">
-                      <p className="text-xs text-slate-400">O usa una URL externa:</p>
-                      <Input
-                        value={editBizData.logo_url || ''}
-                        onChange={(e) => {
-                          setEditBizData({ ...editBizData, logo_url: e.target.value });
-                          setLogoPreview(null);
-                          setLogoFile(null);
-                        }}
-                        placeholder="https://tu-dominio.com/logo.png"
-                      />
-                    </div>
-                  </div>
                   </div>{/* end color+logo lock wrapper */}
 
                   {/* Live Preview */}

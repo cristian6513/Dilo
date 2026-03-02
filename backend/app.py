@@ -109,7 +109,7 @@ endpoint_secret = os.getenv('STRIPE_WEBHOOK_SECRET')
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
-client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'), timeout=30.0)
+client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'), timeout=90.0)
 
 resend.api_key = os.getenv('RESEND_API_KEY')
 
@@ -479,7 +479,9 @@ def parse_products_with_ai(menu_text):
         """
         try:
             ai_extract = client.chat.completions.create(
-                model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}]
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": prompt}],
+                timeout=75.0  # Timeout generoso por chunk; el cliente global es 90s
             )
             content = ai_extract.choices[0].message.content.strip()
             if content.startswith("```"):
@@ -1060,7 +1062,21 @@ def setup_business():
 
 
         db.session.commit()
-        return jsonify({"message": "Business created!", "business": new_biz.to_dict()}), 201
+
+        # Obtener productos creados para devolverlos al frontend
+        created_products = Product.query.filter_by(business_id=new_biz.id).all()
+        products_list = [
+            {'id': p.id, 'name': p.name, 'price': p.price, 'description': p.description,
+             'icon': p.icon, 'image_url': p.image_url, 'is_visible': p.is_visible}
+            for p in created_products
+        ]
+
+        return jsonify({
+            "message": "Business created!",
+            "business": new_biz.to_dict(),
+            "products": products_list,
+            "products_extracted": len(products_list) > 0
+        }), 201
     except Exception as e:
         db.session.rollback()
         logger.error(f"Setup business error: {e}")

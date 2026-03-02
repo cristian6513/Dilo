@@ -30,8 +30,10 @@ ENV PATH=/root/.local/bin:$PATH
 # Copy application code
 COPY . .
 
-# Create non-root user for security
-RUN useradd -m -u 1000 appuser && chown -R appuser /app
+# Create non-root user and grant access to installed packages
+RUN useradd -m -u 1000 appuser && \
+    chown -R appuser /app && \
+    chown -R appuser /root/.local
 USER appuser
 
 # Health check

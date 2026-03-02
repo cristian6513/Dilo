@@ -17,13 +17,32 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
-  # --- Redis (rate limiter store para gunicorn multi-worker) ---
+  # --- Redis (rate limiter + persistencia AOF) ---
   redis:
     image: redis:7-alpine
     container_name: dilo_redis
     restart: always
-    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    command: >
+      redis-server
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --appendfsync everysec
+      --save 900 1
+      --save 300 10
+    volumes:
+      - redis_data:/data
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
 
   # --- Backend (Flask + Gunicorn) ---
   backend:
@@ -42,6 +61,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   # --- Frontend (React + Nginx interno) ---
   frontend:
@@ -54,6 +78,11 @@ services:
     restart: always
     depends_on:
       - backend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # --- Caddy (SSL automático + reverse proxy) ---
   caddy:
@@ -70,6 +99,11 @@ services:
       - caddy_config:/config
     depends_on:
       - frontend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # --- PgAdmin (Dev only) ---
   pgadmin:
@@ -89,3 +123,4 @@ volumes:
   postgres_data:
   caddy_data:
   caddy_config:
+  redis_data:

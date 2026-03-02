@@ -81,6 +81,14 @@ if not _db_url:
     raise RuntimeError("CRITICAL: DATABASE_URL environment variable is not set.")
 app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+# Connection pooling: 4 workers × 2 threads = 8 concurrent connections max
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'pool_size': 5,           # Conexiones persistentes en el pool
+    'max_overflow': 10,       # Conexiones adicionales bajo pico
+    'pool_timeout': 30,       # Segundos esperando una conexión libre
+    'pool_recycle': 1800,     # Reciclar conexiones cada 30 min (evita timeouts de red)
+    'pool_pre_ping': True,    # Validar conexión antes de usarla (evita "connection closed")
+}
 
 # SECURITY: JWT secret must be set in production — crash early if missing or weak
 jwt_secret = os.getenv('JWT_SECRET_KEY')

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import MapComponent from './components/MapComponent'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+const API_URL = import.meta.env.VITE_API_URL || ''
 
 function SuperAdminPanel() {
   // Navigation State

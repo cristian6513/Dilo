@@ -22,7 +22,7 @@ import VoiceInput from './components/Chat/VoiceInput'
 import ProductCarousel from './components/Chat/ProductCarousel'
 import ProductGrid from './components/ProductGrid'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+const API_URL = import.meta.env.VITE_API_URL || ''
 
 function Dashboard() {
   const [view, setView] = useState('home')

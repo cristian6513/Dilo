@@ -167,7 +167,7 @@ export default function AdminPanel() {
   }, [activeTab, selectedBizId]);
 
   // Use environment variable for API URL or fallback to localhost
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const API_URL = import.meta.env.VITE_API_URL || '';
 
   const [isEditBusinessOpen, setIsEditBusinessOpen] = useState(false);
   const [editBizData, setEditBizData] = useState({ name: '', category: '' });

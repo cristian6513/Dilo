@@ -7,7 +7,7 @@ import axios from 'axios';
 import { User, Phone, Save } from 'lucide-react';
 import iziToast from 'izitoast';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || '';
 
 export default function CompleteProfileModal({ userId, currentName, onComplete }) {
     const [isOpen, setIsOpen] = useState(false);

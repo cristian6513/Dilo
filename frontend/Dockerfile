@@ -21,6 +21,10 @@ RUN apk add --no-cache \
 COPY package*.json ./
 RUN npm ci --frozen-lockfile
 
+# Build arg for Wompi public key (baked into JS bundle at build time)
+ARG VITE_WOMPI_PUBLIC_KEY
+ENV VITE_WOMPI_PUBLIC_KEY=$VITE_WOMPI_PUBLIC_KEY
+
 # Copy source and build
 COPY . .
 RUN npm run build

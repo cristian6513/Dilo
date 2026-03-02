@@ -9,7 +9,7 @@ import unicodedata
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, Response
 from sqlalchemy.sql import func
 from sqlalchemy import text as sa_text
 from sqlalchemy.orm import joinedload, subqueryload

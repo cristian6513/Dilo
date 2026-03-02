@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Shield, Scale, AlertTriangle, Copyright } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import PageMeta from '../components/PageMeta';
 
 export default function TermsPage() {
     // CORRECCIÓN: Fecha estática para evitar cambios diarios legales
@@ -8,8 +9,11 @@ export default function TermsPage() {
 
     return (
         <div className="min-h-screen bg-slate-50 font-sans">
-            <title>Términos y Condiciones — Dilo</title>
-            <meta name="description" content="Lee los términos y condiciones de uso de Dilo, el asistente IA para negocios en Latinoamérica." />
+            <PageMeta
+              title="Términos y Condiciones"
+              description="Lee los términos y condiciones de uso de Dilo, el asistente IA para negocios en Latinoamérica."
+              canonical="https://solodilo.cloud/legal/terminos"
+            />
             {/* Header */}
             <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
                 <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { Mail, Lock, User, Store, AlertCircle, ArrowRight, ArrowLeft, Home } from 'lucide-react';
+import PageMeta from './components/PageMeta';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -124,8 +125,7 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 font-sans">
-      <title>Iniciar Sesión — Dilo</title>
-      <meta name="robots" content="noindex, follow" />
+      <PageMeta title="Iniciar Sesión" noindex />
 
       {/* BOTÓN VOLVER AL INICIO */}
       <div className="absolute top-4 left-4 z-50">

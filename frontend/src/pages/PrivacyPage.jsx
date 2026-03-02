@@ -1,12 +1,16 @@
 import React from 'react';
 import { ArrowLeft, Lock, Eye, Database, Server, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import PageMeta from '../components/PageMeta';
 
 export default function PrivacyPage() {
     return (
         <div className="min-h-screen bg-slate-50 font-sans">
-            <title>Política de Privacidad — Dilo</title>
-            <meta name="description" content="Conoce cómo Dilo protege tus datos personales de acuerdo con la Ley 1581 de 2012 de Colombia." />
+            <PageMeta
+              title="Política de Privacidad"
+              description="Conoce cómo Dilo protege tus datos personales de acuerdo con la Ley 1581 de 2012 de Colombia."
+              canonical="https://solodilo.cloud/legal/privacy"
+            />
             <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
                 <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
                     <div className="flex items-center gap-2">

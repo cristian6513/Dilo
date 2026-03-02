@@ -20,6 +20,7 @@ import MagicSetup from "./components/MagicSetup"
 import PricingSection from "./components/Billing/PricingSection"
 import { openWompiCheckout } from "./utils/wompiUtils"
 import { cn } from "@/lib/utils"
+import PageMeta from './components/PageMeta'
 
 const SalesCharts = lazy(() => import('./components/SalesCharts'))
 
@@ -213,12 +214,7 @@ export default function AdminPanel() {
     localStorage.setItem('adminActiveTab', activeTab);
   }, [activeTab]);
 
-  // M5 SEO: dynamic page title based on selected business
-  useEffect(() => {
-    const biz = businesses.find(b => b.id === selectedBizId);
-    document.title = biz ? `${biz.name} — Panel | Dilo` : 'Panel de Control | Dilo';
-    return () => { document.title = 'Dilo — Chatbot IA para Restaurantes, Citas y Negocios'; };
-  }, [selectedBizId, businesses]);
+  // M5 SEO: handled by PageMeta component in JSX (React 19 native metadata hoisting)
 
   useEffect(() => {
     localStorage.setItem('dilo_dismissed_broadcasts', JSON.stringify(dismissedBroadcasts));
@@ -767,7 +763,60 @@ export default function AdminPanel() {
     const totalOrders = orders.filter(o => o.status !== 'CANCELADO').length;
     const aiEfficacy = totalOrders > 0 ? Math.round((confirmedOrders / totalOrders) * 100) : null;
 
-    return { retentionRate, peakHourStr, aiEfficacy, confirmedOrders, totalOrders };
+    // Revenue by order type
+    const revenueByType = { ORDER: 0, BOOKING: 0, QUOTE: 0, LEAD: 0 };
+    orders.forEach(o => {
+      if (o.status !== 'CANCELADO') revenueByType[o.type] = (revenueByType[o.type] || 0) + (o.total_amount || 0);
+    });
+
+    // Month-over-month comparison
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+
+    let thisMonthRevenue = 0, lastMonthRevenue = 0;
+    let thisMonthOrders = 0, lastMonthOrders = 0;
+    orders.forEach(o => {
+      if (o.status === 'CANCELADO') return;
+      const d = new Date((o.date || '').replace(' ', 'T'));
+      if (isNaN(d)) return;
+      if (d >= thisMonthStart) { thisMonthRevenue += (o.total_amount || 0); thisMonthOrders++; }
+      else if (d >= lastMonthStart && d <= lastMonthEnd) { lastMonthRevenue += (o.total_amount || 0); lastMonthOrders++; }
+    });
+    const revenueGrowth = lastMonthRevenue > 0
+      ? Math.round(((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100)
+      : null;
+    const ordersGrowth = lastMonthOrders > 0
+      ? Math.round(((thisMonthOrders - lastMonthOrders) / lastMonthOrders) * 100)
+      : null;
+
+    // Top 5 products from items_summary parsing
+    const productCounts = {};
+    orders.forEach(o => {
+      if (!o.items_summary || o.status === 'CANCELADO') return;
+      // items_summary format: "2x Hamburguesa, 1x Coca-Cola"
+      const parts = (o.items_summary || '').split(',');
+      parts.forEach(part => {
+        const m = part.trim().match(/^(\d+)x?\s+(.+)$/i);
+        if (m) {
+          const qty = parseInt(m[1], 10);
+          const name = m[2].trim();
+          productCounts[name] = (productCounts[name] || 0) + qty;
+        }
+      });
+    });
+    const topProducts = Object.entries(productCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count }));
+
+    return {
+      retentionRate, peakHourStr, aiEfficacy, confirmedOrders, totalOrders,
+      revenueByType, revenueGrowth, ordersGrowth,
+      thisMonthRevenue, lastMonthRevenue, thisMonthOrders, lastMonthOrders,
+      topProducts,
+    };
   }, [orders]);
 
   const enterpriseWeeklyData = useMemo(() => {
@@ -802,8 +851,12 @@ export default function AdminPanel() {
 
   return (
     <div className={cn("min-h-screen flex font-sans transition-colors duration-300", isDarkMode ? "grain-overlay bg-admin-bg-dark" : "bg-slate-50")}>
-      <title>Panel de Administración — Dilo</title>
-      <meta name="robots" content="noindex, nofollow" />
+      <PageMeta
+        title={businesses.find(b => b.id === selectedBizId)?.name
+          ? `${businesses.find(b => b.id === selectedBizId).name} — Panel`
+          : 'Panel de Control'}
+        noindex
+      />
 
       {/* MOBILE HEADER */}
       <div className="md:hidden bg-secondary text-white p-4 flex justify-between items-center fixed top-0 left-0 right-0 z-50">
@@ -1187,7 +1240,6 @@ export default function AdminPanel() {
               }
 
               {/* ENTERPRISE ANALYTICS */}
-              {/* ENTERPRISE ANALYTICS */}
               {isEnterprise && enterpriseStats && (() => {
                 const { retentionRate, peakHourStr, aiEfficacy, confirmedOrders, totalOrders } = enterpriseStats;
                 return (
@@ -1265,6 +1317,112 @@ export default function AdminPanel() {
                       <SalesCharts days={days} isDarkMode={isDarkMode} />
                     </Suspense>
                   </div>
+                );
+              })()}
+
+              {/* ENTERPRISE: MoM COMPARISON + TOP PRODUCTS + CSV */}
+              {isEnterprise && enterpriseStats && (() => {
+                const { revenueGrowth, ordersGrowth, thisMonthRevenue, lastMonthRevenue, thisMonthOrders, lastMonthOrders, topProducts, revenueByType } = enterpriseStats;
+
+                const exportCSV = () => {
+                  const headers = ['ID', 'Fecha', 'Cliente', 'Teléfono', 'Tipo', 'Estado', 'Total', 'Detalle'];
+                  const rows = orders.map(o => [
+                    o.id, o.date || '', o.customer_name || '', o.customer_phone || '',
+                    o.type || '', o.status || '', o.total_amount || 0, `"${(o.items_summary || '').replace(/"/g, '""')}"`
+                  ]);
+                  const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
+                  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a'); a.href = url; a.download = `dilo-ordenes-${new Date().toISOString().slice(0,10)}.csv`;
+                  a.click(); URL.revokeObjectURL(url);
+                };
+
+                const growthBadge = (pct) => {
+                  if (pct === null) return <span className="text-xs text-slate-400">Sin comparativa</span>;
+                  const up = pct >= 0;
+                  return <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${up ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{up ? '▲' : '▼'} {Math.abs(pct)}% vs mes anterior</span>;
+                };
+
+                return (
+                  <>
+                    {/* MoM Comparison */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                      <div className={cn("rounded-xl border p-4", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className={cn("text-xs font-bold uppercase tracking-wider", isDarkMode ? "text-slate-400" : "text-slate-500")}>Ingresos este mes</h4>
+                          {growthBadge(revenueGrowth)}
+                        </div>
+                        <p className={cn("text-2xl font-black", isDarkMode ? "text-emerald-400" : "text-emerald-600")}>${thisMonthRevenue.toLocaleString()}</p>
+                        <p className={cn("text-xs mt-1", isDarkMode ? "text-slate-500" : "text-slate-400")}>Mes anterior: ${lastMonthRevenue.toLocaleString()}</p>
+                      </div>
+                      <div className={cn("rounded-xl border p-4", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className={cn("text-xs font-bold uppercase tracking-wider", isDarkMode ? "text-slate-400" : "text-slate-500")}>Órdenes este mes</h4>
+                          {growthBadge(ordersGrowth)}
+                        </div>
+                        <p className={cn("text-2xl font-black", isDarkMode ? "text-white" : "text-slate-800")}>{thisMonthOrders}</p>
+                        <p className={cn("text-xs mt-1", isDarkMode ? "text-slate-500" : "text-slate-400")}>Mes anterior: {lastMonthOrders} órdenes</p>
+                      </div>
+                    </div>
+
+                    {/* Top Products + Revenue by Type + CSV Export */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                      {/* Top 5 Products */}
+                      <div className={cn("rounded-xl border p-4", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                        <h4 className={cn("text-xs font-bold uppercase tracking-wider mb-3", isDarkMode ? "text-slate-400" : "text-slate-500")}>Top 5 Más Pedidos</h4>
+                        {topProducts.length === 0 ? (
+                          <p className="text-xs text-slate-400">Sin datos de productos aún</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {topProducts.map((p, i) => (
+                              <div key={p.name} className="flex items-center gap-2">
+                                <span className={cn("w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0",
+                                  i === 0 ? "bg-orange-500 text-white" : isDarkMode ? "bg-slate-700 text-slate-300" : "bg-slate-100 text-slate-500"
+                                )}>{i + 1}</span>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex justify-between items-center">
+                                    <span className={cn("text-xs font-medium truncate", isDarkMode ? "text-slate-200" : "text-slate-700")}>{p.name}</span>
+                                    <span className="text-xs font-bold text-orange-500 shrink-0 ml-2">{p.count}x</span>
+                                  </div>
+                                  <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1 mt-1">
+                                    <div className="bg-orange-400 h-1 rounded-full" style={{ width: `${Math.round((p.count / topProducts[0].count) * 100)}%` }} />
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Revenue by Type + CSV Export */}
+                      <div className={cn("rounded-xl border p-4 flex flex-col gap-3", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
+                        <h4 className={cn("text-xs font-bold uppercase tracking-wider", isDarkMode ? "text-slate-400" : "text-slate-500")}>Ingresos por Tipo</h4>
+                        {['ORDER','BOOKING','QUOTE'].map(type => {
+                          const labels = { ORDER: '📦 Pedidos', BOOKING: '📅 Citas', QUOTE: '💬 Cotizaciones' };
+                          const val = revenueByType[type] || 0;
+                          const total = Object.values(revenueByType).reduce((s,v) => s+v, 0);
+                          const pct = total > 0 ? Math.round((val/total)*100) : 0;
+                          return (
+                            <div key={type}>
+                              <div className="flex justify-between text-xs mb-1">
+                                <span className={isDarkMode ? "text-slate-300" : "text-slate-600"}>{labels[type]}</span>
+                                <span className="font-bold text-slate-500">{pct}% · ${val.toLocaleString()}</span>
+                              </div>
+                              <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5">
+                                <div className={`h-1.5 rounded-full ${type==='ORDER'?'bg-orange-400':type==='BOOKING'?'bg-blue-400':'bg-purple-400'}`} style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <button
+                          onClick={exportCSV}
+                          className="mt-auto flex items-center justify-center gap-2 text-xs font-bold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg px-3 py-2 transition-colors"
+                        >
+                          <Download size={14} /> Exportar CSV de Órdenes
+                        </button>
+                      </div>
+                    </div>
+                  </>
                 );
               })()}
 

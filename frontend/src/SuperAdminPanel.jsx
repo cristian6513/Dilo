@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { SimpleDialog } from "@/components/ui/simple-dialog"
 import { Input } from "@/components/ui/input"
 import MapComponent from './components/MapComponent'
+import PageMeta from './components/PageMeta'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 
 const API_URL = import.meta.env.VITE_API_URL || ''
@@ -350,6 +351,7 @@ function SuperAdminPanel() {
 
   return (
     <div className="dark bg-admin-bg-dark min-h-screen relative flex flex-col overflow-hidden text-white">
+      <PageMeta title="Super Admin" noindex />
       {/* Top App Bar */}
       <div className="flex items-center justify-between p-4 pb-2 bg-admin-bg-light dark:bg-admin-bg-dark border-b border-gray-200 dark:border-gray-800 sticky top-0 z-50">
         <button

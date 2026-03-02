@@ -21,6 +21,7 @@ import ChatMessage from './components/Chat/ChatMessage'
 import VoiceInput from './components/Chat/VoiceInput'
 import ProductCarousel from './components/Chat/ProductCarousel'
 import ProductGrid from './components/ProductGrid'
+import PageMeta from './components/PageMeta'
 
 const API_URL = import.meta.env.VITE_API_URL || ''
 
@@ -158,15 +159,7 @@ function Dashboard() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, loading])
 
-  // M5 SEO: dynamic page title based on open chat
-  useEffect(() => {
-    if (selectedBusiness?.name) {
-      document.title = `${selectedBusiness.name} | Dilo AI`
-    } else {
-      document.title = 'Dilo — Chatbot IA para Restaurantes, Citas y Negocios'
-    }
-    return () => { document.title = 'Dilo — Chatbot IA para Restaurantes, Citas y Negocios' }
-  }, [selectedBusiness])
+  // M5 SEO: handled by PageMeta component in JSX (React 19 native metadata hoisting)
 
   const openChat = (business) => {
     setSelectedBusiness(business)
@@ -1078,8 +1071,13 @@ function Dashboard() {
   // --- VISTA CHAT: FUTURISTIC INTERFACE ---
   return (
     <div className="bg-background-light dark:bg-background-dark min-h-screen relative overflow-hidden flex flex-col group/design-root">
-      <title>Explora Negocios con IA — Dilo</title>
-      <meta name="description" content="Descubre restaurantes, clínicas y negocios con chatbot IA. Haz pedidos, reserva citas y consulta disponibilidad 24/7." />
+      <PageMeta
+        title={selectedBusiness?.name || 'Explora Negocios con IA'}
+        description={selectedBusiness
+          ? `Chatea con el asistente IA de ${selectedBusiness.name}. Haz pedidos, reservas y consultas 24/7.`
+          : 'Descubre restaurantes, clínicas y negocios con chatbot IA. Haz pedidos, reserva citas y consulta disponibilidad 24/7.'}
+        canonical="https://solodilo.cloud/app"
+      />
       {/* Mesh Background */}
       <div className="absolute inset-0 bg-[#f8f6f5] dark:bg-[#0D111F] bg-[radial-gradient(at_0%_0%,hsla(14,91%,91%,1)_0,transparent_50%),radial-gradient(at_50%_0%,hsla(14,100%,86%,1)_0,transparent_50%),radial-gradient(at_100%_0%,hsla(14,91%,91%,1)_0,transparent_50%)] dark:bg-[radial-gradient(at_80%_0%,hsla(16,90%,12%,1)_0,transparent_50%),radial-gradient(at_0%_50%,hsla(220,40%,8%,1)_0,transparent_50%),radial-gradient(at_80%_50%,hsla(16,85%,10%,1)_0,transparent_50%),radial-gradient(at_0%_100%,hsla(220,40%,7%,1)_0,transparent_50%)] z-0"></div>
 

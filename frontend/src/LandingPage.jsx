@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import PageMeta from './components/PageMeta';
 import {
   ArrowRight, Mic, Zap, BarChart3, ShieldCheck,
   Play, Menu, X, Sparkles, Cpu, MessageSquare, Clock, Star
@@ -180,6 +181,13 @@ export default function LandingPage() {
   return (
     <MotionConfig reducedMotion="user">
     <div ref={heroRef} className="grain-overlay min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-primary/30 overflow-x-hidden">
+      <PageMeta
+        title={null}
+        description="Dilo es tu asistente IA 24/7. Cotiza, toma pedidos, agenda citas y responde preguntas automáticamente desde tu web o un link directo. Sin instalar apps. Listo en minutos."
+        canonical="https://solodilo.cloud/"
+        ogTitle="Dilo — El Chatbot IA que Vende por Ti 24/7"
+        ogDescription="Olvídate de perder ventas. Dilo cotiza, toma pedidos y agenda citas automáticamente. Pruébalo gratis."
+      />
       {/* Cinematic Preloader */}
       <AnimatePresence>
         {loading && (

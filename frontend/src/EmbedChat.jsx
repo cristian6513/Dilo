@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { SimpleDialog } from "@/components/ui/simple-dialog";
 import MapComponent from "@/components/MapComponent";
 import ProductGrid from "@/components/ProductGrid";
+import PageMeta from "@/components/PageMeta";
 
 export default function EmbedChat() {
     const { businessId } = useParams();
@@ -168,7 +169,7 @@ export default function EmbedChat() {
             "flex flex-col h-screen font-sans relative overflow-hidden transition-colors duration-300",
             isChatMode ? "bg-transparent" : embedDarkMode ? "bg-slate-950" : "bg-slate-50"
         )}>
-            <meta name="robots" content="noindex, nofollow" />
+            <PageMeta title={businessName !== 'Asistente IA' ? businessName : null} noindex />
 
             {/* ─── STORE HEADER ─────────────────────────────────────────────── */}
             {!isChatMode && (

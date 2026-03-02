@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Lock, AlertCircle, CheckCircle } from 'lucide-react';
+import PageMeta from './components/PageMeta';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -84,6 +85,7 @@ export default function ResetPassword() {
 
     return (
         <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 font-sans">
+            <PageMeta title="Restablecer Contraseña" noindex />
             <div className="bg-white rounded-2xl shadow-2xl overflow-hidden w-full max-w-md p-8 flex flex-col items-center text-center">
 
                 {success ? (

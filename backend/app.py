@@ -2343,7 +2343,18 @@ TONO: Profesional, servicial y claro.
     products = Product.query.filter_by(business_id=business_id, is_visible=True).all()
     _sym = business.currency_symbol or '$'
     _code = business.currency_code or 'COP'
-    products_text = "\n".join([f"- {p.name}: {_sym}{p.price:,.0f} {_code} ({p.description or 'Sin descripción'})" for p in products]) or "No hay productos/servicios configurados aún."
+    # JSON format to prevent price hallucination — the model reads structured data more accurately
+    if products:
+        products_json = json.dumps(
+            [{"nombre": p.name, "precio": int(p.price), "moneda": _code, "descripcion": p.description or ""} for p in products],
+            ensure_ascii=False, indent=2
+        )
+        products_text = f"""```json
+{products_json}
+```
+⚠️ PRECIOS OBLIGATORIOS: Cada producto tiene su precio EXACTO arriba. NUNCA inventes, redondees ni copies el precio de un producto a otro. Verifica CADA precio individualmente en este JSON antes de mencionarlo."""
+    else:
+        products_text = "No hay productos/servicios configurados aún."
 
     # Haversine distance calculation
     def haversine(lat1, lon1, lat2, lon2):

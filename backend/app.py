@@ -1964,7 +1964,25 @@ def chat():
         try:
             sched = schedule_json if isinstance(schedule_json, dict) else json.loads(schedule_json)
             lines = []
-            
+
+            # Normalize 12h → 24h so the AI can compare times numerically
+            def normalize_to_24h(time_str):
+                if not time_str or not isinstance(time_str, str):
+                    return str(time_str) if time_str else '00:00'
+                t = time_str.strip().upper().replace('.', '').replace(' ', '')
+                # Already 24h format (e.g. "18:00", "9:00")
+                if 'AM' not in t and 'PM' not in t:
+                    return time_str.strip()
+                is_pm = 'PM' in t
+                t = t.replace('AM', '').replace('PM', '').strip()
+                parts = t.split(':')
+                hour = int(parts[0])
+                minute = parts[1] if len(parts) > 1 else '00'
+                if is_pm and hour != 12:
+                    hour += 12
+                elif not is_pm and hour == 12:
+                    hour = 0
+                return f"{hour:02d}:{minute}"
 
             day_map = {
                 "Monday": "Lunes", "Tuesday": "Martes", "Wednesday": "Miércoles",
@@ -1991,11 +2009,11 @@ def chat():
                         continue
                     
                     if isinstance(times, dict):
-                        start = times.get('start', '9:00')
-                        end = times.get('end', '18:00')
-                        lines.append(f"- {day_es}: {start} - {end}")
+                        start = normalize_to_24h(times.get('start', '9:00'))
+                        end = normalize_to_24h(times.get('end', '18:00'))
+                        lines.append(f"- {day_es}: {start} - {end} (formato 24h)")
                     elif isinstance(times, list) and len(times) == 2:
-                         lines.append(f"- {day_es}: {times[0]} - {times[1]}")
+                         lines.append(f"- {day_es}: {normalize_to_24h(times[0])} - {normalize_to_24h(times[1])} (formato 24h)")
                     else:
                         lines.append(f"- {day_es}: {times}")
             return "\n".join(lines)

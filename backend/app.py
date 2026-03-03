@@ -2352,7 +2352,7 @@ TONO: Profesional, servicial y claro.
         products_text = f"""```json
 {products_json}
 ```
-⚠️ PRECIOS OBLIGATORIOS: Cada producto tiene su precio EXACTO arriba. NUNCA inventes, redondees ni copies el precio de un producto a otro. Verifica CADA precio individualmente en este JSON antes de mencionarlo."""
+⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos de arriba para tus respuestas. Cada producto tiene su precio EXACTO ahí. NUNCA inventes, redondees ni copies el precio de un producto a otro. Si un producto o precio no aparece en la lista, dile al cliente que debe consultar directamente con el personal del negocio."""
     else:
         products_text = "No hay productos/servicios configurados aún."
 

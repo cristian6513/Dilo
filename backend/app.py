@@ -690,9 +690,9 @@ def stripe_webhook():
                         # Accumulate days: if plan hasn't expired, add remaining days
                         if biz.plan_expires_at and biz.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None):
                             remaining = biz.plan_expires_at - datetime.now(timezone.utc).replace(tzinfo=None)
-                            biz.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31) + remaining
+                            biz.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30) + remaining
                         else:
-                            biz.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31) 
+                            biz.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)
                 
                 db.session.commit()
 
@@ -3138,9 +3138,9 @@ def wompi_webhook():
                 # Accumulate days: if plan hasn't expired, add remaining days
                 if business.plan_expires_at and business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None):
                     remaining = business.plan_expires_at - datetime.now(timezone.utc).replace(tzinfo=None)
-                    business.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31) + remaining
+                    business.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30) + remaining
                 else:
-                    business.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=31)
+                    business.plan_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)
                 if owner:
                     owner.is_pro = True
                 logger.info(f"✅ [Wompi] UPGRADE exitoso: Negocio #{business_id} a {plan_or_addon}")

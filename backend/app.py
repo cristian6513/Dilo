@@ -2095,9 +2095,9 @@ def chat():
         
         return user_context
 
-    # --- HELPER: TEMPORAL CONTEXT ---
-    def get_temporal_context(business_tz_name):
-        """Genera contexto temporal localizado para que la IA entienda fechas relativas"""
+    # --- HELPER: TEMPORAL CONTEXT + BUSINESS STATUS SEMAPHORE ---
+    def get_temporal_context(business_tz_name, schedule_json=None):
+        """Genera contexto temporal + calcula si el negocio está ABIERTO o CERRADO ahora."""
         try:
             tz = pytz.timezone(business_tz_name or 'America/Bogota')
             utc_now = datetime.now(timezone.utc)
@@ -2108,16 +2108,67 @@ def chat():
             local_now = datetime.now(timezone.utc).astimezone(tz)
 
         days_es = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+        days_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         months_es = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", 
                      "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
         
         day_name = days_es[local_now.weekday()]
         month_name = months_es[local_now.month - 1]
-        
-        # CHANGED to 24-hour format (%H instead of %I %p) so the AI can compare "15:11" vs "09:00 - 18:00"
         time_str = local_now.strftime("%H:%M")
-        
-        return f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {business_tz_name})"
+        current_hour = local_now.hour
+        current_minute = local_now.minute
+
+        # --- SEMAPHORE: Calculate OPEN/CLOSED in Python —  no AI guesswork ---
+        status_line = ""
+        if schedule_json:
+            try:
+                sched = schedule_json if isinstance(schedule_json, dict) else json.loads(schedule_json)
+                today_key = days_en[local_now.weekday()]
+                today_times = sched.get(today_key)
+
+                if not today_times or (isinstance(today_times, dict) and not today_times.get('isOpen', True)):
+                    status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ❌ CERRADO (hoy {day_name} no abrimos). NO proceses pedidos para HOY. Puedes tomar pedidos para días futuros que sí estén abiertos."
+                else:
+                    # Parse opening hours
+                    if isinstance(today_times, dict):
+                        start_str = today_times.get('start', '9:00')
+                        end_str = today_times.get('end', '18:00')
+                    elif isinstance(today_times, list) and len(today_times) == 2:
+                        start_str, end_str = today_times[0], today_times[1]
+                    else:
+                        start_str, end_str = '9:00', '18:00'
+
+                    def parse_time_to_minutes(t):
+                        """Parse any time format to total minutes since midnight."""
+                        if not t or not isinstance(t, str):
+                            return 0
+                        t = t.strip().upper().replace('.', '').replace(' ', '')
+                        is_pm = 'PM' in t
+                        is_am = 'AM' in t
+                        t = t.replace('AM', '').replace('PM', '').strip()
+                        parts = t.split(':')
+                        h = int(parts[0])
+                        m = int(parts[1]) if len(parts) > 1 else 0
+                        if is_pm and h != 12:
+                            h += 12
+                        elif is_am and h == 12:
+                            h = 0
+                        return h * 60 + m
+
+                    open_mins = parse_time_to_minutes(start_str)
+                    close_mins = parse_time_to_minutes(end_str)
+                    now_mins = current_hour * 60 + current_minute
+
+                    if open_mins <= now_mins < close_mins:
+                        mins_remaining = close_mins - now_mins
+                        status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ✅ ABIERTO (faltan {mins_remaining} minutos para cerrar). Tienes permiso total para procesar pedidos AHORA."
+                    else:
+                        status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ❌ CERRADO en este momento. NO proceses pedidos para HOY. Puedes tomar pedidos para días/horarios futuros dentro de nuestro horario."
+            except Exception as e:
+                logger.warning(f"⚠️ [Semaphore] Error calculando estado: {e}")
+                status_line = ""
+
+        return f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {business_tz_name}){status_line}"
 
     # --- HELPER: CATEGORY-SPECIFIC PROMPTS ---
     def get_category_prompt(business, products_text, schedule_text, location_context, social_proof, user_context, temporal_context):
@@ -2437,7 +2488,7 @@ TONO: Profesional, servicial y claro.
     user_context = get_user_context()
 
 
-    temporal_context = get_temporal_context(business.timezone)
+    temporal_context = get_temporal_context(business.timezone, business.schedule)
 
     # Social proof context
     stats = db.session.query(

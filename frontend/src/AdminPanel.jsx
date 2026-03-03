@@ -263,7 +263,7 @@ export default function AdminPanel() {
     localStorage.setItem('adminActiveTab', activeTab);
     // Recargar broadcasts al navegar a la tab de notificaciones
     if (activeTab === 'notifications') fetchBroadcasts();
-    if (activeTab === 'export') fetchWaConfig();
+    if (activeTab === 'whatsapp') fetchWaConfig();
   }, [activeTab, fetchBroadcasts, selectedBizId]);
 
   // M5 SEO: handled by PageMeta component in JSX (React 19 native metadata hoisting)
@@ -1063,6 +1063,32 @@ export default function AdminPanel() {
                 <Code size={17} /> Integrar Chatbot
               </Button>
             </div>
+
+            {/* --- Premium Features --- */}
+            {(() => {
+              const biz = businesses.find(b => b.id == selectedBizId);
+              const isProOrEnterprise = biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE';
+              if (!isProOrEnterprise) return null;
+              return (
+                <div className="space-y-0.5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/60 px-3 pb-1 flex items-center gap-1 mt-2">
+                    <Crown size={12} /> Premium
+                  </p>
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "w-full justify-start gap-3 rounded-lg transition-all",
+                      activeTab === 'whatsapp'
+                        ? "border-l-2 border-emerald-500 bg-emerald-500/10 text-white pl-[calc(0.75rem-2px)]"
+                        : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                    )}
+                    onClick={() => switchTab('whatsapp')}
+                  >
+                    <MessageCircle size={17} className={activeTab === 'whatsapp' ? "text-emerald-400" : "text-emerald-500/70"} /> WhatsApp API
+                  </Button>
+                </div>
+              );
+            })()}
 
             {/* --- Sistema --- */}
             <div className="space-y-0.5">
@@ -2386,142 +2412,6 @@ export default function AdminPanel() {
                     </Card>
                   );
                 })()}
-
-                {/* WHATSAPP INTEGRATION - PRO/Enterprise Only */}
-                {(() => {
-                  const biz = businesses.find(b => b.id == selectedBizId);
-                  const isProOrEnterprise = biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE';
-                  const isPlanActive = biz?.plan_expires_at && new Date(biz.plan_expires_at.replace(' ', 'T')) > new Date();
-
-                  if (!isProOrEnterprise || !isPlanActive) return null;
-
-                  return (
-                    <Card className="bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                      <div className="h-1 bg-gradient-to-r from-green-400 to-emerald-600"></div>
-                      <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800/50 pb-4">
-                        <div className="flex justify-between items-center">
-                          <div className="flex items-center gap-2">
-                            <div className="bg-green-100 dark:bg-green-900/30 p-1.5 rounded-lg text-green-600 dark:text-green-400">
-                              {/* Simple Whatsapp-like icon using SVG since lucide doesn't have a perfect match */}
-                              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
-                                <path d="M13.601 2.326A7.854 7.854 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.933 7.933 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.898 7.898 0 0 0 13.6 2.326zM7.994 14.521a6.573 6.573 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.557 6.557 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592zm3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.729.729 0 0 0-.529.247c-.182.198-.691.677-.691 1.654 0 .977.71 1.916.81 2.049.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232z" />
-                              </svg>
-                            </div>
-                            <div>
-                              <CardTitle className="text-lg text-slate-800 dark:text-white">Opción C: WhatsApp Business API</CardTitle>
-                              <p className="text-xs font-normal text-slate-500 dark:text-slate-400 mt-0.5">La misma IA conectada a tu número oficial de Meta.</p>
-                            </div>
-                          </div>
-                          {waConfig && (
-                            <div className="flex items-center gap-2 text-xs">
-                              Sincronización:
-                              <span className={cn("px-2 py-0.5 rounded-full font-bold", waConfig.whatsapp_enabled ? "bg-green-100 text-green-700" : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400")}>
-                                {waConfig.whatsapp_enabled ? 'Activada' : 'Pausada'}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </CardHeader>
-                      <CardContent className="p-4 sm:p-6 space-y-5">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {/* Left: Instructions */}
-                          <div className="space-y-4">
-                            <div className="prose prose-sm dark:prose-invert prose-p:leading-snug">
-                              <h4 className="font-bold text-slate-800 dark:text-slate-200 m-0 mb-2">Requisitos previos</h4>
-                              <ol className="pl-4 text-slate-600 dark:text-slate-300">
-                                <li>Crea una app en <a href="https://developers.facebook.com/" target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">Meta for Developers</a>.</li>
-                                <li>Añade el producto <strong>WhatsApp</strong> a tu app.</li>
-                                <li>Configura un número de teléfono en la API.</li>
-                                <li>Genera un Token de Acceso Permanente.</li>
-                              </ol>
-                            </div>
-
-                            <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 p-3 rounded-lg">
-                              <h5 className="text-xs font-bold text-blue-800 dark:text-blue-300 mb-2 flex items-center gap-2">
-                                <Link2 size={14} /> URL del Webhook
-                              </h5>
-                              <div className="flex items-center gap-2">
-                                <code className="flex-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded text-xs text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 select-all overflow-hidden text-ellipsis whitespace-nowrap">
-                                  {waConfig?.webhook_url || "Cargando..."}
-                                </code>
-                                <Button variant="secondary" size="sm" className="h-7 shrink-0" onClick={() => {
-                                  if (waConfig?.webhook_url) {
-                                    navigator.clipboard.writeText(waConfig.webhook_url);
-                                    iziToast.success({ title: 'Copiado' });
-                                  }
-                                }}>Copiar</Button>
-                              </div>
-                              <p className="text-[10px] text-blue-600/80 dark:text-blue-400/80 mt-2">
-                                Pega esta URL en Meta al configurar el Webhook y usa el "Verify Token" que definas a la derecha. Escucha el evento <strong>messages</strong>.
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Right: Form */}
-                          <div className="space-y-4 bg-white dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-                            <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm">Credenciales de Meta</h4>
-
-                            <div className="space-y-3">
-                              <div>
-                                <label className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1 block">Phone Number ID</label>
-                                <Input
-                                  className="h-8 text-sm bg-slate-50 dark:bg-slate-800"
-                                  placeholder="Ej. 104561239845"
-                                  value={waForm.phone_id}
-                                  onChange={e => setWaForm({ ...waForm, phone_id: e.target.value })}
-                                />
-                              </div>
-
-                              <div>
-                                <label className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1 flex items-center justify-between">
-                                  Access Token
-                                  {waConfig?.has_token && <span className="text-[10px] text-green-600 bg-green-100 px-1.5 rounded">Guardado</span>}
-                                </label>
-                                <Input
-                                  type="password"
-                                  className="h-8 text-sm bg-slate-50 dark:bg-slate-800"
-                                  placeholder={waConfig?.has_token ? "••••••••••••••••••••• (Déjalo vacío para no cambiarlo)" : "EAALxxxxx..."}
-                                  value={waForm.token}
-                                  onChange={e => setWaForm({ ...waForm, token: e.target.value })}
-                                />
-                              </div>
-
-                              <div>
-                                <label className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1 block">Verify Token (Invéntalo)</label>
-                                <Input
-                                  className="h-8 text-sm bg-slate-50 dark:bg-slate-800"
-                                  placeholder="Ej. mi_token_secreto_dilo_123"
-                                  value={waForm.verify_token}
-                                  onChange={e => setWaForm({ ...waForm, verify_token: e.target.value })}
-                                />
-                              </div>
-
-                              <div className="pt-2 border-t border-slate-100 dark:border-slate-700/50 flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <Switch
-                                    id="wa-enable"
-                                    checked={waForm.enabled}
-                                    onCheckedChange={v => setWaForm({ ...waForm, enabled: v })}
-                                  />
-                                  <label htmlFor="wa-enable" className="text-sm font-medium cursor-pointer select-none">
-                                    Activar Bot en WhatsApp
-                                  </label>
-                                </div>
-                                <Button
-                                  onClick={saveWaConfig}
-                                  disabled={isSavingWa}
-                                  className="h-8 bg-green-600 hover:bg-green-500 text-white"
-                                >
-                                  {isSavingWa ? 'Validando...' : 'Guardar y Validar'}
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })()}
               </div>
 
               <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-100 dark:border-yellow-800/40 rounded-lg p-4 flex gap-3 text-yellow-800 dark:text-yellow-300">
@@ -2533,6 +2423,180 @@ export default function AdminPanel() {
               </div>
             </div>
           )
+        }
+
+        {/* VIEW: WHATSAPP PREMIUM */}
+        {
+          activeTab === 'whatsapp' && (() => {
+            const biz = businesses.find(b => b.id == selectedBizId);
+            const isProOrEnterprise = biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE';
+            const isPlanActive = biz?.plan_expires_at && new Date(biz.plan_expires_at.replace(' ', 'T')) > new Date();
+
+            return (
+              <div className="max-w-5xl mx-auto space-y-6">
+                <header className="pb-4 border-b border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-3">
+                    <MessageCircle size={32} className="text-emerald-500" />
+                    <div>
+                      <h2 className="text-3xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
+                        WhatsApp API
+                        <span className="bg-gradient-to-r from-emerald-500 to-green-600 text-white text-[10px] uppercase font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm ml-2">
+                          <Crown size={12} /> Exclusivo Premium
+                        </span>
+                      </h2>
+                      <p className="text-slate-500 dark:text-slate-400 mt-1">Sincroniza el cerebro de tu IA a un número oficial de WhatsApp conectado con Meta.</p>
+                    </div>
+                  </div>
+                </header>
+
+                {!isProOrEnterprise || !isPlanActive ? (
+                  <div className="text-center py-16 px-4 bg-white dark:bg-slate-800/40 rounded-xl border border-dashed border-emerald-500/30">
+                    <Crown size={48} className="mx-auto text-emerald-500 mb-4 drop-shadow-sm" />
+                    <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Función Premium</h3>
+                    <p className="max-w-md mx-auto text-slate-500 dark:text-slate-400 text-sm mb-6">
+                      La integración avanzada con WhatsApp Business API está disponible únicamente para usuarios de los planes PRO y Enterprise.
+                    </p>
+                    <Button onClick={() => switchTab('billing')} className="bg-emerald-600 hover:bg-emerald-500 shadow-md">
+                      Ver planes y mejorar
+                    </Button>
+                  </div>
+                ) : (
+                  <Card className="bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-emerald-900/30 shadow-sm overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+                    <div className="h-1.5 bg-gradient-to-r from-emerald-400 to-green-600"></div>
+                    <CardHeader className="border-b border-slate-100 dark:border-emerald-900/20 bg-white dark:bg-slate-800/40 pb-4">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-3">
+                          <div className="bg-emerald-100 dark:bg-emerald-900/30 p-2 rounded-xl text-emerald-600 dark:text-emerald-400 shadow-sm">
+                            <Smartphone size={20} />
+                          </div>
+                          <div>
+                            <CardTitle className="text-lg text-slate-800 dark:text-white leading-none mb-1">Conexión con Meta Developers</CardTitle>
+                            <p className="text-xs font-normal text-slate-500 dark:text-slate-400">Ingresa las credenciales de tu aplicación de WhatsApp.</p>
+                          </div>
+                        </div>
+                        {waConfig && (
+                          <div className="flex items-center gap-2 text-xs">
+                            Sincronización:
+                            <span className={cn("px-2.5 py-1 rounded-full font-bold shadow-sm", waConfig.whatsapp_enabled ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400" : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400")}>
+                              {waConfig.whatsapp_enabled ? 'En línea y Activa' : 'Pausada'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-4 sm:p-6 space-y-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+                        {/* Left: Instructions */}
+                        <div className="space-y-4">
+                          <div className="prose prose-sm dark:prose-invert prose-p:leading-snug bg-white/50 dark:bg-slate-900/30 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <h4 className="font-bold text-slate-800 dark:text-slate-200 m-0 mb-3 flex items-center gap-2">
+                              <CheckCircle size={16} className="text-emerald-500" />
+                              Requisitos Previos
+                            </h4>
+                            <ol className="pl-4 text-slate-600 dark:text-slate-300 space-y-1">
+                              <li>Crea una app en <a href="https://developers.facebook.com/" target="_blank" rel="noreferrer" className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Meta for Developers</a>.</li>
+                              <li>Añade el producto <strong>WhatsApp</strong> a tu aplicación empresarial.</li>
+                              <li>Añade un número de teléfono en la configuración de la API.</li>
+                              <li>Genera un Token de Acceso Permanente.</li>
+                            </ol>
+                          </div>
+
+                          <div className="bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 rounded-xl shadow-inner relative overflow-hidden">
+                            <div className="absolute top-0 right-0 p-2 opacity-5">
+                              <Link2 size={64} />
+                            </div>
+                            <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-2 z-10 relative">
+                              <Link2 size={16} className="text-blue-500" /> URL del Webhook
+                            </h5>
+                            <div className="flex items-center gap-2 z-10 relative">
+                              <code className="flex-1 bg-white dark:bg-slate-800 px-3 py-2 rounded-lg text-xs font-mono text-slate-800 dark:text-slate-200 shadow-sm border border-slate-200 dark:border-slate-700 select-all overflow-hidden text-ellipsis whitespace-nowrap">
+                                {waConfig?.webhook_url || "Cargando..."}
+                              </code>
+                              <Button variant="outline" size="sm" className="h-9 shrink-0 gap-2 border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => {
+                                if (waConfig?.webhook_url) {
+                                  navigator.clipboard.writeText(waConfig.webhook_url);
+                                  iziToast.success({ title: 'Copiado', message: 'URL del Webhook copiada' });
+                                }
+                              }}><Copy size={14} /> Copiar</Button>
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-3 leading-relaxed z-10 relative">
+                              Pega esta URL en el panel de Meta al configurar el Webhook y usa el "Verify Token" que definas en el formulario de al lado. Asegúrate de suscribirte al evento <strong>messages</strong>.
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Right: Form */}
+                        <div className="space-y-5 bg-white dark:bg-slate-900/60 p-5 md:p-6 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-md">
+                          <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm border-b border-slate-100 dark:border-slate-800 pb-2">Credenciales de Acceso</h4>
+
+                          <div className="space-y-4">
+                            <div>
+                              <label className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 block">Phone Number ID <span className="text-red-500 font-normal">*</span></label>
+                              <Input
+                                className="h-10 text-sm bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus-visible:ring-emerald-500"
+                                placeholder="Ej. 104561239845"
+                                value={waForm.phone_id}
+                                onChange={e => setWaForm({ ...waForm, phone_id: e.target.value })}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 flex items-center justify-between">
+                                <span>Access Token <span className="text-red-500 font-normal">*</span></span>
+                                {waConfig?.has_token && <span className="text-[10px] text-emerald-600 font-bold bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 rounded-full shadow-sm">Guardado de forma segura</span>}
+                              </label>
+                              <Input
+                                type="password"
+                                className="h-10 text-sm bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus-visible:ring-emerald-500 font-mono tracking-widest placeholder:tracking-normal"
+                                placeholder={waConfig?.has_token ? "(Déjalo vacío para mantener el actual)" : "EAALxxxxx..."}
+                                value={waForm.token}
+                                onChange={e => setWaForm({ ...waForm, token: e.target.value })}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 block">Verify Token <span className="text-red-500 font-normal">*</span></label>
+                              <Input
+                                className="h-10 text-sm bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus-visible:ring-emerald-500"
+                                placeholder="Crea una contraseña secreta"
+                                value={waForm.verify_token}
+                                onChange={e => setWaForm({ ...waForm, verify_token: e.target.value })}
+                              />
+                              <p className="text-[10px] text-slate-400 mt-1">Este token lo inventas tú para asegurar la conexión con Meta.</p>
+                            </div>
+
+                            <div className="pt-4 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/50 p-2 rounded-lg border border-slate-100 dark:border-slate-700/50">
+                                <Switch
+                                  id="wa-enable"
+                                  checked={waForm.enabled}
+                                  onCheckedChange={v => setWaForm({ ...waForm, enabled: v })}
+                                />
+                                <label htmlFor="wa-enable" className="text-sm font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                                  Habilitar Respuestas IA
+                                </label>
+                              </div>
+                              <Button
+                                onClick={saveWaConfig}
+                                disabled={isSavingWa}
+                                className="h-10 w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-all active:scale-95 px-6"
+                              >
+                                {isSavingWa ? (
+                                  <><span className="animate-spin mr-2">⟳</span> Validando...</>
+                                ) : (
+                                  'Guardar Configuración'
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            );
+          })()
         }
 
         {/* VIEW: NOTIFICATIONS */}

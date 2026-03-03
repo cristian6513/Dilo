@@ -781,7 +781,7 @@ export default function AdminPanel() {
     const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
     const peakHourStr = `${peakHour}:00 - ${peakHour + 1}:00`;
 
-    const confirmedOrders = orders.filter(o => o.status === 'CONFIRMADO' || o.status === 'COMPLETADO').length;
+    const confirmedOrders = orders.filter(o => o.status === 'CONFIRMADO' || o.status === 'COMPLETADO' || o.status === 'ENTREGADO').length;
     const totalOrders = orders.filter(o => o.status !== 'CANCELADO').length;
     const aiEfficacy = totalOrders > 0 ? Math.round((confirmedOrders / totalOrders) * 100) : null;
 

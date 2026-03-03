@@ -220,6 +220,12 @@ class Business(db.Model):
     last_reset_at = db.Column(db.DateTime, nullable=True)  # When conversations were last reset
     extra_messages = db.Column(db.Integer, default=0)  # Handles ADDON purchases (rollover balance)
 
+    # WhatsApp Business API
+    whatsapp_phone_id = db.Column(db.String(50), nullable=True, unique=True)
+    whatsapp_token = db.Column(db.String(500), nullable=True)
+    whatsapp_verify_token = db.Column(db.String(100), nullable=True)
+    whatsapp_enabled = db.Column(db.Boolean, default=False)
+
     products = db.relationship('Product', backref='business', lazy=True)
     orders = db.relationship('Order', backref='business', lazy=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -256,8 +262,19 @@ class Business(db.Model):
             'plan_expires_at': self.plan_expires_at.isoformat() if self.plan_expires_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'is_bot_active': self.is_bot_active,
-            'schedule': self._parse_schedule()
+            'schedule': self._parse_schedule(),
+            'whatsapp_enabled': self.whatsapp_enabled,
+            'whatsapp_phone_id': self.whatsapp_phone_id,
         }
+
+
+class WhatsAppSession(db.Model):
+    __tablename__ = 'whatsapp_sessions'
+    id = db.Column(db.Integer, primary_key=True)
+    business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=False)
+    phone_number = db.Column(db.String(20), nullable=False)  # +573001234567
+    history = db.Column(db.Text, default='[]')  # JSON array of messages
+    last_message_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class Product(db.Model):
@@ -417,6 +434,12 @@ with app.app_context():
     safe_migrate("ALTER TABLE businesses ADD COLUMN last_payment_reference VARCHAR(100)")
     safe_migrate("ALTER TABLE businesses ADD COLUMN last_reset_at TIMESTAMP")
     safe_migrate("ALTER TABLE businesses ADD COLUMN extra_messages INTEGER DEFAULT 0")
+
+    # WhatsApp Business API
+    safe_migrate("ALTER TABLE businesses ADD COLUMN whatsapp_phone_id VARCHAR(50) UNIQUE")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN whatsapp_token VARCHAR(500)")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN whatsapp_verify_token VARCHAR(100)")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN whatsapp_enabled BOOLEAN DEFAULT FALSE")
     
     # SystemBroadcast se crea automaticamente con db.create_all() si no existe tabla
 
@@ -3390,6 +3413,393 @@ def toggle_ticket_status(ticket_id):
     db.session.commit()
     logger.info(f"🎫 [Support] Ticket #{ticket_id} → {ticket.status}")
     return jsonify({"status": "updated", "ticket": ticket.to_dict()})
+
+
+# ================================================================
+# WHATSAPP BUSINESS API INTEGRATION
+# ================================================================
+
+@app.route('/api/business/<int:business_id>/whatsapp', methods=['GET', 'PUT'])
+@jwt_required()
+def whatsapp_config(business_id):
+    current_user = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+    if business.owner_id != current_user['id']:
+        return jsonify({"error": "No autorizado"}), 403
+
+    # Plan gate: only PRO and ENTERPRISE
+    is_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
+    if business.plan_tier not in ('PRO', 'ENTERPRISE') or not is_plan_active:
+        return jsonify({"error": "WhatsApp solo está disponible para planes PRO y ENTERPRISE."}), 403
+
+    if request.method == 'GET':
+        return jsonify({
+            "whatsapp_phone_id": business.whatsapp_phone_id or '',
+            "whatsapp_verify_token": business.whatsapp_verify_token or '',
+            "whatsapp_enabled": business.whatsapp_enabled,
+            "has_token": bool(business.whatsapp_token),
+            "webhook_url": f"https://solodilo.cloud/api/whatsapp/webhook"
+        })
+
+    # PUT — save credentials
+    data = request.get_json()
+    phone_id = (data.get('phone_id') or '').strip()
+    token = (data.get('token') or '').strip()
+    verify_token = (data.get('verify_token') or '').strip()
+    enabled = data.get('enabled', False)
+
+    if enabled and (not phone_id or not token or not verify_token):
+        return jsonify({"error": "Todos los campos son obligatorios para activar WhatsApp."}), 400
+
+    # Validate token works by calling Meta API
+    if token and phone_id:
+        try:
+            import urllib.request
+            req = urllib.request.Request(
+                f"https://graph.facebook.com/v21.0/{phone_id}",
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            resp = urllib.request.urlopen(req, timeout=10)
+            if resp.status != 200:
+                return jsonify({"error": "Token o Phone ID inválido. Verifica tus credenciales de Meta."}), 400
+        except Exception as e:
+            logger.warning(f"⚠️ [WhatsApp] Error validando credenciales: {e}")
+            return jsonify({"error": f"No se pudo validar con Meta: {str(e)[:100]}"}), 400
+
+    # Check uniqueness of phone_id
+    if phone_id:
+        existing = Business.query.filter(Business.whatsapp_phone_id == phone_id, Business.id != business_id).first()
+        if existing:
+            return jsonify({"error": "Este Phone Number ID ya está en uso por otro negocio."}), 409
+
+    business.whatsapp_phone_id = phone_id or None
+    business.whatsapp_token = token or None
+    business.whatsapp_verify_token = verify_token or None
+    business.whatsapp_enabled = bool(enabled)
+    db.session.commit()
+
+    logger.info(f"✅ [WhatsApp] Config actualizada para negocio #{business_id}, enabled={enabled}")
+    return jsonify({"message": "Configuración de WhatsApp guardada correctamente.", "enabled": business.whatsapp_enabled})
+
+
+@app.route('/api/whatsapp/webhook', methods=['GET'])
+def whatsapp_webhook_verify():
+    """Meta sends a GET request to verify the webhook URL"""
+    mode = request.args.get('hub.mode')
+    token = request.args.get('hub.verify_token')
+    challenge = request.args.get('hub.challenge')
+
+    if mode == 'subscribe' and token:
+        # Find business with this verify token
+        business = Business.query.filter_by(whatsapp_verify_token=token, whatsapp_enabled=True).first()
+        if business:
+            logger.info(f"✅ [WhatsApp] Webhook verificado para negocio #{business.id}")
+            return challenge, 200
+    
+    logger.warning(f"⚠️ [WhatsApp] Verificación fallida: mode={mode}")
+    return "Forbidden", 403
+
+
+@app.route('/api/whatsapp/webhook', methods=['POST'])
+def whatsapp_webhook_receive():
+    """Receive incoming WhatsApp messages and respond using the same chat AI"""
+    try:
+        payload = request.get_json()
+        if not payload:
+            return "OK", 200
+
+        # Extract message data from Meta's webhook format
+        entry = payload.get('entry', [])
+        if not entry:
+            return "OK", 200
+
+        for e in entry:
+            for change in e.get('changes', []):
+                value = change.get('value', {})
+                phone_number_id = value.get('metadata', {}).get('phone_number_id')
+                messages = value.get('messages', [])
+
+                if not phone_number_id or not messages:
+                    continue
+
+                # Find business by phone_number_id
+                business = Business.query.filter_by(
+                    whatsapp_phone_id=phone_number_id,
+                    whatsapp_enabled=True
+                ).first()
+                if not business:
+                    logger.warning(f"⚠️ [WhatsApp] No business found for phone_id={phone_number_id}")
+                    continue
+
+                # Plan check
+                is_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
+                if business.plan_tier not in ('PRO', 'ENTERPRISE') or not is_plan_active:
+                    continue
+
+                # Check bot is active
+                if not business.is_bot_active:
+                    continue
+
+                for msg in messages:
+                    if msg.get('type') != 'text':
+                        continue  # Only handle text messages for now
+
+                    sender_phone = msg.get('from', '')
+                    user_message = msg.get('text', {}).get('body', '')[:4000]
+
+                    if not user_message:
+                        continue
+
+                    # Process in a try/except to not break the webhook
+                    try:
+                        _process_whatsapp_message(business, sender_phone, user_message)
+                    except Exception as ex:
+                        logger.error(f"❌ [WhatsApp] Error processing message: {ex}")
+
+    except Exception as e:
+        logger.error(f"❌ [WhatsApp] Webhook error: {e}")
+
+    return "OK", 200
+
+
+def _process_whatsapp_message(business, sender_phone, user_message):
+    """Process a single WhatsApp message — reuses the same AI chat logic"""
+    import requests as http_requests
+
+    business_id = business.id
+
+    # Load or create session for this phone
+    session = WhatsAppSession.query.filter_by(
+        business_id=business_id,
+        phone_number=sender_phone
+    ).first()
+
+    if session:
+        # Expire session after 24h (Meta's free window)
+        if (datetime.utcnow() - session.last_message_at).total_seconds() > 86400:
+            session.history = '[]'
+        history = json.loads(session.history or '[]')
+    else:
+        session = WhatsAppSession(
+            business_id=business_id,
+            phone_number=sender_phone,
+            history='[]'
+        )
+        db.session.add(session)
+        history = []
+
+    # --- Reuse the same chat logic from the web widget ---
+    from sqlalchemy import func
+    from sqlalchemy import text as sa_text
+
+    products = Product.query.filter_by(business_id=business_id, is_visible=True).all()
+    _sym = business.currency_symbol or '$'
+    _code = business.currency_code or 'COP'
+
+    # Products as JSON (same as web chat)
+    if products:
+        products_json = json.dumps(
+            [{"nombre": p.name, "precio": int(p.price), "moneda": _code, "descripcion": p.description or ""} for p in products],
+            ensure_ascii=False, indent=2
+        )
+        products_text = f"""```json
+{products_json}
+```
+⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos de arriba para tus respuestas. Cada producto tiene su precio EXACTO ahí. NUNCA inventes, redondees ni copies el precio de un producto a otro. Si un producto o precio no aparece en la lista, dile al cliente que debe consultar directamente con el personal del negocio."""
+    else:
+        products_text = "No hay productos/servicios configurados aún."
+
+    # Schedule, temporal context with semaphore
+    def format_schedule_wa(schedule_json):
+        if not schedule_json:
+            return ""
+        try:
+            sched = schedule_json if isinstance(schedule_json, dict) else json.loads(schedule_json)
+            lines = []
+            day_map = {
+                "Monday": "Lunes", "Tuesday": "Martes", "Wednesday": "Miércoles",
+                "Thursday": "Jueves", "Friday": "Viernes", "Saturday": "Sábado", "Sunday": "Domingo"
+            }
+            if isinstance(sched, dict):
+                week_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                iter_items = [(d, sched[d]) for d in week_order] if all(d in sched for d in week_order) else sched.items()
+                for day_key, times in iter_items:
+                    day_es = day_map.get(day_key, day_key).capitalize()
+                    if not times or (isinstance(times, dict) and not times.get('isOpen', True)):
+                        lines.append(f"- {day_es}: Cerrado")
+                    elif isinstance(times, dict):
+                        lines.append(f"- {day_es}: {times.get('start', '9:00')} - {times.get('end', '18:00')} (formato 24h)")
+                    elif isinstance(times, list) and len(times) == 2:
+                        lines.append(f"- {day_es}: {times[0]} - {times[1]} (formato 24h)")
+            return "\n".join(lines)
+        except:
+            return ""
+
+    # Import the helpers from the chat endpoint scope
+    try:
+        tz = pytz.timezone(business.timezone or 'America/Bogota')
+        local_now = datetime.now(timezone.utc).astimezone(tz)
+    except:
+        tz = pytz.timezone('America/Bogota')
+        local_now = datetime.now(timezone.utc).astimezone(tz)
+
+    days_es = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+    days_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    months_es = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                 "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+    day_name = days_es[local_now.weekday()]
+    time_str = local_now.strftime("%H:%M")
+    month_name = months_es[local_now.month - 1]
+
+    # Semaphore calculation
+    status_line = ""
+    if business.schedule:
+        try:
+            sched = business.schedule if isinstance(business.schedule, dict) else json.loads(business.schedule)
+            today_key = days_en[local_now.weekday()]
+            today_times = sched.get(today_key)
+            if not today_times or (isinstance(today_times, dict) and not today_times.get('isOpen', True)):
+                status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ❌ CERRADO (hoy {day_name} no abrimos). NO proceses pedidos para HOY."
+            else:
+                start_str = today_times.get('start', '9:00') if isinstance(today_times, dict) else '9:00'
+                end_str = today_times.get('end', '18:00') if isinstance(today_times, dict) else '18:00'
+                def _parse_mins(t):
+                    t = str(t).strip().upper().replace('.', '').replace(' ', '')
+                    is_pm = 'PM' in t
+                    t = t.replace('AM', '').replace('PM', '').strip()
+                    parts = t.split(':')
+                    h = int(parts[0])
+                    m = int(parts[1]) if len(parts) > 1 else 0
+                    if is_pm and h != 12: h += 12
+                    elif not is_pm and 'AM' in str(t) and h == 12: h = 0
+                    return h * 60 + m
+                now_mins = local_now.hour * 60 + local_now.minute
+                if _parse_mins(start_str) <= now_mins < _parse_mins(end_str):
+                    status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ✅ ABIERTO. Tienes permiso total para procesar pedidos AHORA."
+                else:
+                    status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ❌ CERRADO en este momento. NO proceses pedidos para HOY."
+        except:
+            pass
+
+    temporal_context = f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {business.timezone}){status_line}"
+    schedule_text = format_schedule_wa(business.schedule)
+
+    # Social proof
+    stats = db.session.query(
+        func.avg(Review.rating).label('average'),
+        func.count(Review.id).label('count')
+    ).filter(Review.business_id == business_id).first()
+    avg_rating = round(stats.average, 1) if stats.average else 0
+    total_reviews = stats.count
+    social_proof_txt = f"Tu negocio tiene ⭐ {avg_rating}/5 ({total_reviews} reseñas)." if total_reviews > 0 else ""
+
+    # Build system prompt — same categories as web chat
+    user_context = {'is_logged_in': False, 'name': None, 'phone': sender_phone, 'email': None}
+    base_context = f"""
+Canal: WhatsApp (el cliente te escribe por WhatsApp, no por la web).
+El número del cliente es: {sender_phone}
+{sanitize_raw_context(business.raw_context) or ''}
+"""
+    # Simple generic prompt (category-specific prompts are in the chat() scope — use a simplified version)
+    system_msg = f"""Eres el asistente virtual de {business.name}.
+{temporal_context}
+
+HORARIO DE ATENCIÓN:
+{schedule_text}
+
+{base_context}
+
+MENÚ DISPONIBLE:
+{products_text}
+
+{social_proof_txt}
+
+REGLAS:
+- Responde SIEMPRE en español, breve y directo (WhatsApp, no web).
+- NUNCA inventes productos o precios que no estén en la lista.
+- Si el negocio está CERRADO (🚦❌), NO proceses pedidos para hoy.
+- Si el cliente pide algo que no existe, sugiere productos del menú.
+- Sé amigable y profesional. No uses markdown ya que es WhatsApp.
+"""
+
+    # RAG context
+    has_kb = db.session.query(KnowledgeBase.id).filter_by(business_id=business_id).limit(1).scalar()
+    if has_kb:
+        try:
+            query_emb = client.embeddings.create(
+                input=user_message[:500], model="text-embedding-3-small"
+            ).data[0].embedding
+            kb_rows = db.session.execute(sa_text("""
+                SELECT content_text, embedding <=> cast(:emb as vector) AS distance
+                FROM knowledge_base
+                WHERE business_id = :bid
+                ORDER BY distance
+                LIMIT 5
+            """), {"bid": business_id, "emb": str(query_emb)}).fetchall()
+            relevant_chunks = [r[0] for r in kb_rows if r[1] < 0.45]
+            if relevant_chunks:
+                system_msg += "\n\nINFORMACIÓN ADICIONAL:\n" + "\n---\n".join(relevant_chunks)
+        except Exception as e:
+            logger.warning(f"⚠️ [WhatsApp RAG] Error: {e}")
+
+    # Build messages array
+    ai_messages = [{"role": "system", "content": system_msg}]
+    safe_history = [
+        {"role": m["role"], "content": str(m.get("content", ""))[:2000]}
+        for m in history[-20:]
+        if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+    ]
+    ai_messages.extend(safe_history)
+
+    # Recency bias fix
+    if products:
+        price_lines = " | ".join([f"{p.name}={_sym}{int(p.price):,}" for p in products])
+        ai_messages.append({"role": "assistant", "content": f"[Recordatorio interno de precios: {price_lines}]"})
+
+    ai_messages.append({"role": "user", "content": user_message})
+
+    # Call OpenAI
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=ai_messages,
+        max_tokens=500,
+        temperature=0.6
+    )
+    reply = response.choices[0].message.content.strip()
+
+    # Update session history
+    history.append({"role": "user", "content": user_message})
+    history.append({"role": "assistant", "content": reply})
+    # Keep last 30 messages
+    session.history = json.dumps(history[-30:], ensure_ascii=False)
+    session.last_message_at = datetime.utcnow()
+
+    # Increment conversation count
+    business.conversations_count = (business.conversations_count or 0) + 1
+    db.session.commit()
+
+    # Send reply via WhatsApp Cloud API
+    wa_url = f"https://graph.facebook.com/v21.0/{business.whatsapp_phone_id}/messages"
+    wa_payload = {
+        "messaging_product": "whatsapp",
+        "to": sender_phone,
+        "type": "text",
+        "text": {"body": reply}
+    }
+    wa_headers = {
+        "Authorization": f"Bearer {business.whatsapp_token}",
+        "Content-Type": "application/json"
+    }
+    try:
+        wa_resp = http_requests.post(wa_url, json=wa_payload, headers=wa_headers, timeout=10)
+        if wa_resp.status_code != 200:
+            logger.warning(f"⚠️ [WhatsApp] Error enviando mensaje: {wa_resp.status_code} {wa_resp.text[:200]}")
+    except Exception as e:
+        logger.error(f"❌ [WhatsApp] Error enviando respuesta: {e}")
+
+    logger.info(f"📱 [WhatsApp] Biz#{business_id} ← {sender_phone}: '{user_message[:50]}...' → '{reply[:50]}...'")
 
 
 if __name__ == '__main__':

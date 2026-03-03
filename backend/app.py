@@ -2187,6 +2187,7 @@ VALIDACIONES:
 - NO vendas productos que no estén en el menú
 - NO aceptes domicilios fuera del radio
 - Usa precios enteros sin decimales
+- NUNCA apliques el precio de un producto a otro. Si el usuario pregunta por un producto, verifica su precio INDIVIDUALMENTE en la lista de arriba. Cada producto tiene su propio precio.
 - Sé amigable y sugiere combos si es apropiado
 """
 

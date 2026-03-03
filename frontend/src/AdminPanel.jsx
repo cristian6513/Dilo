@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import axios from 'axios';
 import iziToast from 'izitoast';
-import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star, Link } from 'lucide-react';
+import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star, Link2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import QRCodeLib from "react-qr-code";
 const QRCode = QRCodeLib.default || QRCodeLib;
@@ -2437,7 +2437,7 @@ export default function AdminPanel() {
 
                             <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 p-3 rounded-lg">
                               <h5 className="text-xs font-bold text-blue-800 dark:text-blue-300 mb-2 flex items-center gap-2">
-                                <Link size={14} /> URL del Webhook
+                                <Link2 size={14} /> URL del Webhook
                               </h5>
                               <div className="flex items-center gap-2">
                                 <code className="flex-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded text-xs text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 select-all overflow-hidden text-ellipsis whitespace-nowrap">

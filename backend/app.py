@@ -1555,26 +1555,49 @@ def magic_import_products(business_id):
                     return jsonify({"error": f"Error parsing PDF: {str(e)}"}), 400
 
     products_data = parse_products_with_ai(menu_text)
-    
+
+    # Build a lookup of existing products by normalized name for deduplication
+    existing_products = Product.query.filter_by(business_id=business_id).all()
+    existing_map = {p.name.strip().lower(): p for p in existing_products}
+
     created_count = 0
+    updated_count = 0
     for prod in products_data:
         if max_to_import is not None and created_count >= max_to_import:
             break
         try:
             _raw_price = prod.get('price', 0)
             price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
-            new_product = Product(business_id=business_id, name=prod.get('name'), price=price_clean, icon=prod.get('icon', '📦'))
-            db.session.add(new_product)
-            created_count += 1
+            prod_name = (prod.get('name') or '').strip()
+            prod_icon = prod.get('icon', '📦')
+
+            # Check if product already exists (case-insensitive match)
+            existing = existing_map.get(prod_name.lower())
+            if existing:
+                # Update price and icon if they changed
+                if existing.price != price_clean or existing.icon != prod_icon:
+                    existing.price = price_clean
+                    existing.icon = prod_icon
+                    updated_count += 1
+            else:
+                new_product = Product(business_id=business_id, name=prod_name, price=price_clean, icon=prod_icon)
+                db.session.add(new_product)
+                existing_map[prod_name.lower()] = new_product
+                created_count += 1
         except Exception as e:
             logger.warning(f"⚠️ [Import] Producto omitido en bulk import: {prod.get('name')} — {e}")
             continue
 
     db.session.commit()
-    msg = f"Se importaron {created_count} productos"
+    parts = []
+    if created_count:
+        parts.append(f"{created_count} nuevos")
+    if updated_count:
+        parts.append(f"{updated_count} actualizados")
+    msg = f"Se importaron {' y '.join(parts) if parts else '0'} productos"
     if max_to_import is not None and created_count == max_to_import:
-        msg += f". Límite del Trial Gratuito alcanzado (15 máx). Actualiza a un plan de pago para más."
-    return jsonify({"message": msg, "count": created_count})
+        msg += ". Límite del Trial Gratuito alcanzado (15 máx). Actualiza a un plan de pago para más."
+    return jsonify({"message": msg, "count": created_count, "updated": updated_count})
 
 
 @app.route('/api/profile', methods=['GET', 'PUT'])

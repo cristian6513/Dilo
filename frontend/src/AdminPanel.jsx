@@ -1146,6 +1146,27 @@ export default function AdminPanel() {
           const usagePercent = Math.min((used / totalLimit) * 100, 100);
           const recentOrders = (orders || []).slice(0, 5);
 
+          if (!biz) {
+            return (
+              <div key={tabKey} className="max-w-xl mx-auto mt-12 admin-tab-enter">
+                <div className={cn("rounded-2xl border p-10 text-center shadow-lg", isDarkMode ? "bg-slate-800/60 border-slate-700" : "bg-white border-slate-200")}>
+                  <img src="/mascot.png" alt="Dilo" className="w-20 h-20 mx-auto mb-4 opacity-70" width="80" height="80" loading="lazy" />
+                  <h3 className={cn("text-xl font-bold mb-2", isDarkMode ? "text-white" : "text-slate-800")}>¡Bienvenido a Dilo!</h3>
+                  <p className={cn("text-sm mb-6", isDarkMode ? "text-slate-400" : "text-slate-500")}>
+                    Para desbloquear tu panel de control, primero crea tu negocio. Solo te tomará unos minutos y nuestra IA te ayudará a configurar todo.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('setup')}
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white font-semibold rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-primary/25"
+                  >
+                    <Bot size={18} />
+                    Crear mi negocio
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
           return (
             <div key={tabKey} className="max-w-6xl mx-auto space-y-6 admin-tab-enter">
               <header className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 admin-stagger-1">

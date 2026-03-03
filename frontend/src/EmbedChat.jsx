@@ -26,6 +26,7 @@ export default function EmbedChat() {
     const [brandColor, setBrandColor] = useState('#F97316');
     const [logoUrl, setLogoUrl] = useState(null);
     const [planTier, setPlanTier] = useState('FREE');
+    const [businessCategory, setBusinessCategory] = useState('RESTAURANTE');
 
     // Marketplace State
     const [products, setProducts] = useState([]);
@@ -75,6 +76,7 @@ export default function EmbedChat() {
                 setBrandColor(biz.brand_color || '#F97316');
                 setLogoUrl(biz.logo_url || null);
                 setPlanTier(biz.plan_tier || 'FREE');
+                setBusinessCategory(biz.category || 'RESTAURANTE');
                 if (!biz.is_bot_active || biz.is_bot_active === false) {
                     setMessages([{ role: 'bot', text: '😴 **El bot está offline.** Por favor contacta al negocio directamente.' }]);
                 } else {
@@ -499,19 +501,21 @@ export default function EmbedChat() {
                     )}
                         style={inputFocused ? { boxShadow: `0 0 0 2px ${brandColor}30, 0 4px 20px rgba(0,0,0,0.08)` } : undefined}
                     >
-                        {/* Location button */}
-                        <button
-                            onClick={() => isBotActive && setShowMap(true)}
-                            disabled={!isBotActive}
-                            className={cn(
-                                "w-9 h-9 rounded-xl flex items-center justify-center transition-all shrink-0",
-                                embedDarkMode
-                                    ? "text-slate-500 hover:text-slate-300 hover:bg-slate-700 disabled:opacity-30"
-                                    : "text-slate-400 hover:text-slate-600 hover:bg-slate-200 disabled:opacity-30"
-                            )}
-                        >
-                            <MapPin size={17} />
-                        </button>
+                        {/* Location button — only for categories with delivery/home service */}
+                        {(businessCategory === 'RESTAURANTE' || businessCategory === 'SERVICIOS') && (
+                            <button
+                                onClick={() => isBotActive && setShowMap(true)}
+                                disabled={!isBotActive}
+                                className={cn(
+                                    "w-9 h-9 rounded-xl flex items-center justify-center transition-all shrink-0",
+                                    embedDarkMode
+                                        ? "text-slate-500 hover:text-slate-300 hover:bg-slate-700 disabled:opacity-30"
+                                        : "text-slate-400 hover:text-slate-600 hover:bg-slate-200 disabled:opacity-30"
+                                )}
+                            >
+                                <MapPin size={17} />
+                            </button>
+                        )}
 
                         {/* Text input */}
                         <input

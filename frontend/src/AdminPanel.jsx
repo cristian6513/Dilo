@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import axios from 'axios';
 import iziToast from 'izitoast';
-import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star } from 'lucide-react';
+import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star, Link } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import QRCodeLib from "react-qr-code";
 const QRCode = QRCodeLib.default || QRCodeLib;

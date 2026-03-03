@@ -1255,6 +1255,14 @@ export default function AdminPanel() {
                           {`${Math.max(limit - (metrics.conversations_used || 0), 0) + extraMessages} mensajes restantes`}
                           {extraMessages > 0 && <span className="text-green-600 font-bold ml-1">(+{extraMessages} acumulados)</span>}
                         </p>
+                        {biz?.plan_expires_at && (() => {
+                          const daysLeft = Math.max(0, Math.ceil((new Date(biz.plan_expires_at.replace(' ', 'T')) - new Date()) / 86400000));
+                          return (
+                            <p className={`text-[11px] font-medium mt-0.5 ${daysLeft <= 5 ? 'text-red-500' : daysLeft <= 10 ? 'text-amber-500' : 'text-slate-400'}`}>
+                              ⏱ {daysLeft} día{daysLeft !== 1 ? 's' : ''} de plan restante{daysLeft !== 1 ? 's' : ''}
+                            </p>
+                          );
+                        })()}
                       </div>
                     </div>
                   );

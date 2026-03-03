@@ -1553,92 +1553,111 @@ export default function AdminPanel() {
                     </div>
                   </div>
 
-                  {(isBasic || isPro || isEnterprise) ? (
-                    <div className={cn(
-                      "rounded-xl p-5 border flex items-center gap-4",
-                      isEnterprise ? "bg-gradient-to-br from-purple-50 to-indigo-50 border-purple-200 dark:from-purple-900/20 dark:to-indigo-900/20 dark:border-purple-800/40"
-                        : isPro ? "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200 dark:from-yellow-900/20 dark:to-amber-900/20 dark:border-yellow-800/40"
-                          : "bg-gradient-to-br from-blue-50 to-sky-50 border-blue-200 dark:from-blue-900/20 dark:to-sky-900/20 dark:border-blue-800/40"
-                    )}>
-                      <div className={cn(
-                        "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                        isEnterprise ? "bg-purple-200 dark:bg-purple-800/40" : isPro ? "bg-yellow-200 dark:bg-yellow-800/40" : "bg-blue-200 dark:bg-blue-800/40"
-                      )}>
-                        {isEnterprise
-                          ? <Crown size={18} className="text-purple-700 dark:text-purple-300" />
-                          : isPro
-                            ? <Zap size={18} className="text-yellow-700 dark:text-yellow-300" />
-                            : <Star size={18} className="text-blue-700 dark:text-blue-300" />
-                        }
-                      </div>
-                      <div>
-                        <p className={cn("font-bold text-sm", isEnterprise ? "text-purple-800 dark:text-purple-200" : isPro ? "text-yellow-800 dark:text-yellow-200" : "text-blue-800 dark:text-blue-200")}>
-                          {isEnterprise ? 'Plan Enterprise' : isPro ? 'Plan Pro Activo' : 'Plan Básico Activo'}
-                        </p>
-                        <p className={cn("text-xs", isEnterprise ? "text-purple-700/70 dark:text-purple-400" : isPro ? "text-yellow-700/70 dark:text-yellow-400" : "text-blue-700/70 dark:text-blue-400")}>
-                          {isEnterprise ? '5,000 conversaciones, soporte prioritario y API dedicada.' : isPro ? 'IA avanzada, voz y 2,000 conversaciones.' : 'IA conversacional activa · 500 msgs/mes.'}
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {/* Plan Básico */}
-                      <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl p-4 text-white shadow-xl border border-blue-500/20">
-                        <h3 className="font-bold text-sm mb-1 flex items-center gap-2">
-                          <Star size={15} className="text-blue-400" /> Plan Básico
-                        </h3>
-                        <p className="text-slate-400 text-xs mb-3 leading-relaxed">
-                          500 msgs/mes con IA completa. Productos ilimitados.
-                        </p>
-                        <Button
-                          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm h-9"
-                          onClick={() => openWompiCheckout(selectedBizId, 'BASIC', 5900000)}
-                          disabled={!selectedBizId}
-                        >
-                          Activar Básico ($59.000 COP)
-                        </Button>
-                      </div>
+                  {(() => {
+                    const planActive = (isBasic || isPro || isEnterprise) && biz?.plan_expires_at && new Date(biz.plan_expires_at.replace(' ', 'T')) > new Date();
+                    const planDaysLeft = biz?.plan_expires_at ? Math.max(0, Math.ceil((new Date(biz.plan_expires_at.replace(' ', 'T')) - new Date()) / 86400000)) : 0;
 
-                      {/* Plan Pro */}
-                      <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-4 text-white shadow-xl">
-                        <h3 className="font-bold text-sm mb-1 flex items-center gap-2">
-                          <Zap size={15} className="text-yellow-400" /> Plan Pro
-                        </h3>
-                        <p className="text-slate-400 text-xs mb-3 leading-relaxed">
-                          2,000 msgs/mes · Marca propia · Imágenes en catálogo.
-                        </p>
-                        <Button
-                          className="w-full bg-white text-slate-900 hover:bg-slate-200 font-bold text-sm h-9"
-                          onClick={() => openWompiCheckout(selectedBizId, 'PRO', 11600000)}
-                          disabled={!selectedBizId}
-                        >
-                          Actualizar a PRO ($116.000 COP)
-                        </Button>
-                      </div>
-
-                      {/* Plan Enterprise */}
-                      <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-xl p-4 text-white shadow-xl border border-purple-500/30">
-                        <div className="flex items-center justify-between mb-1">
-                          <h3 className="font-bold text-sm flex items-center gap-2">
-                            <Bot size={15} className="text-purple-400" /> Enterprise
-                          </h3>
-                          <span className="bg-purple-500/20 text-purple-300 text-[9px] font-bold px-2 py-0.5 rounded-full">
-                            MÁXIMO PODER
-                          </span>
+                    if (planActive) {
+                      // PLAN ACTIVE — show badge + renew button only (no downgrade)
+                      const planName = isEnterprise ? 'Enterprise' : isPro ? 'Pro' : 'Básico';
+                      const planPrice = isEnterprise ? 20000000 : isPro ? 11600000 : 5900000;
+                      const planPriceLabel = isEnterprise ? '$200.000' : isPro ? '$116.000' : '$59.000';
+                      const planKey = isEnterprise ? 'ENTERPRISE' : isPro ? 'PRO' : 'BASIC';
+                      return (
+                        <div className={cn(
+                          "rounded-xl p-5 border",
+                          isEnterprise ? "bg-gradient-to-br from-purple-50 to-indigo-50 border-purple-200 dark:from-purple-900/20 dark:to-indigo-900/20 dark:border-purple-800/40"
+                            : isPro ? "bg-gradient-to-br from-yellow-50 to-amber-50 border-yellow-200 dark:from-yellow-900/20 dark:to-amber-900/20 dark:border-yellow-800/40"
+                              : "bg-gradient-to-br from-blue-50 to-sky-50 border-blue-200 dark:from-blue-900/20 dark:to-sky-900/20 dark:border-blue-800/40"
+                        )}>
+                          <div className="flex items-center gap-4 mb-3">
+                            <div className={cn(
+                              "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                              isEnterprise ? "bg-purple-200 dark:bg-purple-800/40" : isPro ? "bg-yellow-200 dark:bg-yellow-800/40" : "bg-blue-200 dark:bg-blue-800/40"
+                            )}>
+                              {isEnterprise ? <Crown size={18} className="text-purple-700 dark:text-purple-300" /> : isPro ? <Zap size={18} className="text-yellow-700 dark:text-yellow-300" /> : <Star size={18} className="text-blue-700 dark:text-blue-300" />}
+                            </div>
+                            <div>
+                              <p className={cn("font-bold text-sm", isEnterprise ? "text-purple-800 dark:text-purple-200" : isPro ? "text-yellow-800 dark:text-yellow-200" : "text-blue-800 dark:text-blue-200")}>
+                                Plan {planName} Activo
+                              </p>
+                              <p className={cn("text-xs", isEnterprise ? "text-purple-700/70 dark:text-purple-400" : isPro ? "text-yellow-700/70 dark:text-yellow-400" : "text-blue-700/70 dark:text-blue-400")}>
+                                {planDaysLeft} día{planDaysLeft !== 1 ? 's' : ''} restante{planDaysLeft !== 1 ? 's' : ''} · Renueva para extender 30 días más
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            className={cn("w-full font-bold text-sm h-9", isEnterprise ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white" : isPro ? "bg-amber-600 hover:bg-amber-500 text-white" : "bg-blue-600 hover:bg-blue-500 text-white")}
+                            onClick={() => openWompiCheckout(selectedBizId, planKey, planPrice)}
+                            disabled={!selectedBizId}
+                          >
+                            🔄 Renovar {planName} ({planPriceLabel} COP)
+                          </Button>
                         </div>
-                        <p className="text-indigo-200 text-xs mb-3 leading-relaxed">
-                          5,000 msgs/mes · Analíticas avanzadas · Soporte VIP.
-                        </p>
-                        <Button
-                          className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm h-9 shadow-lg shadow-purple-900/50"
-                          onClick={() => openWompiCheckout(selectedBizId, 'ENTERPRISE', 20000000)}
-                          disabled={!selectedBizId}
-                        >
-                          Upgrade Enterprise ($200.000 COP)
-                        </Button>
+                      );
+                    }
+
+                    // PLAN EXPIRED or FREE — show all plans
+                    return (
+                      <div className="space-y-3">
+                        {/* Plan Básico */}
+                        <div className="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl p-4 text-white shadow-xl border border-blue-500/20">
+                          <h3 className="font-bold text-sm mb-1 flex items-center gap-2">
+                            <Star size={15} className="text-blue-400" /> Plan Básico
+                          </h3>
+                          <p className="text-slate-400 text-xs mb-3 leading-relaxed">
+                            500 msgs/mes con IA completa. Productos ilimitados.
+                          </p>
+                          <Button
+                            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm h-9"
+                            onClick={() => openWompiCheckout(selectedBizId, 'BASIC', 5900000)}
+                            disabled={!selectedBizId}
+                          >
+                            Activar Básico ($59.000 COP)
+                          </Button>
+                        </div>
+
+                        {/* Plan Pro */}
+                        <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-4 text-white shadow-xl">
+                          <h3 className="font-bold text-sm mb-1 flex items-center gap-2">
+                            <Zap size={15} className="text-yellow-400" /> Plan Pro
+                          </h3>
+                          <p className="text-slate-400 text-xs mb-3 leading-relaxed">
+                            2,000 msgs/mes · Marca propia · Imágenes en catálogo.
+                          </p>
+                          <Button
+                            className="w-full bg-white text-slate-900 hover:bg-slate-200 font-bold text-sm h-9"
+                            onClick={() => openWompiCheckout(selectedBizId, 'PRO', 11600000)}
+                            disabled={!selectedBizId}
+                          >
+                            Actualizar a PRO ($116.000 COP)
+                          </Button>
+                        </div>
+
+                        {/* Plan Enterprise */}
+                        <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-xl p-4 text-white shadow-xl border border-purple-500/30">
+                          <div className="flex items-center justify-between mb-1">
+                            <h3 className="font-bold text-sm flex items-center gap-2">
+                              <Bot size={15} className="text-purple-400" /> Enterprise
+                            </h3>
+                            <span className="bg-purple-500/20 text-purple-300 text-[9px] font-bold px-2 py-0.5 rounded-full">
+                              MÁXIMO PODER
+                            </span>
+                          </div>
+                          <p className="text-indigo-200 text-xs mb-3 leading-relaxed">
+                            5,000 msgs/mes · Analíticas avanzadas · Soporte VIP.
+                          </p>
+                          <Button
+                            className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm h-9 shadow-lg shadow-purple-900/50"
+                            onClick={() => openWompiCheckout(selectedBizId, 'ENTERPRISE', 20000000)}
+                            disabled={!selectedBizId}
+                          >
+                            Upgrade Enterprise ($200.000 COP)
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             </div>

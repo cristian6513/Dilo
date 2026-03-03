@@ -2454,6 +2454,18 @@ TONO: Profesional, servicial y claro.
         if isinstance(msg, dict) and msg.get("role") in ("user", "assistant")
     ][-20:]
     messages.extend(safe_history)
+
+    # RECENCY BIAS FIX: Inject a compact price reminder as an assistant message
+    # right before the user's question. gpt-4o-mini forgets system prompt data
+    # when the conversation is long — this keeps prices "fresh in memory".
+    if products:
+        _sym = business.currency_symbol or '$'
+        price_lines = " | ".join([f"{p.name}={_sym}{int(p.price):,}" for p in products])
+        messages.append({
+            "role": "assistant",
+            "content": f"[Recordatorio interno de precios: {price_lines}]"
+        })
+
     messages.append({"role": "user", "content": user_message})
 
     tools = [{

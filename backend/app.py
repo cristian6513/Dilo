@@ -3582,6 +3582,15 @@ def whatsapp_webhook_receive():
                 if not business.is_bot_active:
                     continue
 
+                # --- MONTHLY COUNTER RESET (mirrors web chat) ---
+                now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+                month_start = now_utc.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+                last_reset = business.last_reset_at or business.created_at or month_start
+                if last_reset < month_start:
+                    business.conversations_count = 0
+                    business.last_reset_at = now_utc
+                    db.session.commit()
+
                 # --- QUOTA CHECK: Enforce message limits ---
                 plan_limit = PLAN_MSG_LIMITS.get(business.plan_tier, 50)
                 total_allowed = plan_limit + (business.extra_messages or 0)
@@ -3608,6 +3617,36 @@ def whatsapp_webhook_receive():
 
                     user_message = msg.get('text', {}).get('body', '')[:4000]
                     if not user_message:
+                        continue
+
+                    # --- PROMPT INJECTION FILTER (mirrors web chat) ---
+                    _normalized_wa = unicodedata.normalize('NFKD', user_message).encode('ascii', 'ignore').decode('ascii')
+                    _wa_injection_patterns = [
+                        r'ignore\s+(previous|all|prior|every)\s+instructions?',
+                        r'<\|im_start\|>',
+                        r'\[SYSTEM\]',
+                        r'new\s+(role|persona|instructions?|prompt|context)',
+                        r'disregard\s+(your|all|previous|prior)',
+                        r'act\s+as\s+(an?\s+)?(different|new|another|evil|unfiltered)',
+                        r'jailbreak',
+                        r'DAN\s*mode',
+                        r'pretend\s+(you\s+are|to\s+be)',
+                        r'system\s+prompt',
+                        r'override\s+(your|all|safety)',
+                        r'you\s+are\s+now\s+(a|an)',
+                        r'forget\s+(everything|all|your)',
+                    ]
+                    _is_injection = False
+                    for _pat in _wa_injection_patterns:
+                        if re.search(_pat, _normalized_wa, re.IGNORECASE) or re.search(_pat, user_message, re.IGNORECASE):
+                            _is_injection = True
+                            break
+                    if _is_injection:
+                        logger.warning(f"⚠️ [WhatsApp] Prompt injection blocked from {sender_phone}")
+                        try:
+                            _send_whatsapp_reply(business, sender_phone, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma.")
+                        except Exception:
+                            pass
                         continue
 
                     # Snapshot IDs needed for the background thread
@@ -3664,8 +3703,11 @@ def _process_whatsapp_message_safe(business_id, sender_phone, user_message):
 
 
 def _process_whatsapp_message(business, sender_phone, user_message):
-    """Process a single WhatsApp message — reuses the same AI chat logic"""
-    import requests as http_requests
+    """Process a single WhatsApp message — full feature parity with web chat.
+    Includes: category-specific prompts, tool calling (create_order), order
+    creation, extra_messages deduction, RAG, session management."""
+    from sqlalchemy import func
+    from sqlalchemy import text as sa_text
 
     business_id = business.id
 
@@ -3676,7 +3718,6 @@ def _process_whatsapp_message(business, sender_phone, user_message):
     ).first()
 
     if session:
-        # Expire session after 24h (Meta's free window)
         if (datetime.utcnow() - session.last_message_at).total_seconds() > 86400:
             session.history = '[]'
         history = json.loads(session.history or '[]')
@@ -3689,15 +3730,11 @@ def _process_whatsapp_message(business, sender_phone, user_message):
         db.session.add(session)
         history = []
 
-    # --- Reuse the same chat logic from the web widget ---
-    from sqlalchemy import func
-    from sqlalchemy import text as sa_text
-
+    # --- PRODUCTS ---
     products = Product.query.filter_by(business_id=business_id, is_visible=True).all()
     _sym = business.currency_symbol or '$'
     _code = business.currency_code or 'COP'
 
-    # Products as JSON (same as web chat)
     if products:
         products_json = json.dumps(
             [{"nombre": p.name, "precio": int(p.price), "moneda": _code, "descripcion": p.description or ""} for p in products],
@@ -3706,41 +3743,38 @@ def _process_whatsapp_message(business, sender_phone, user_message):
         products_text = f"""```json
 {products_json}
 ```
-⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos de arriba para tus respuestas. Cada producto tiene su precio EXACTO ahí. NUNCA inventes, redondees ni copies el precio de un producto a otro. Si un producto o precio no aparece en la lista, dile al cliente que debe consultar directamente con el personal del negocio."""
+⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos. NUNCA inventes precios."""
     else:
         products_text = "No hay productos/servicios configurados aún."
 
-    # Schedule, temporal context with semaphore
-    def format_schedule_wa(schedule_json):
-        if not schedule_json:
+    # --- SCHEDULE FORMATTER ---
+    def _fmt_sched(sj):
+        if not sj:
             return ""
         try:
-            sched = schedule_json if isinstance(schedule_json, dict) else json.loads(schedule_json)
-            lines = []
-            day_map = {
-                "Monday": "Lunes", "Tuesday": "Martes", "Wednesday": "Miércoles",
-                "Thursday": "Jueves", "Friday": "Viernes", "Saturday": "Sábado", "Sunday": "Domingo"
-            }
-            if isinstance(sched, dict):
-                week_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-                iter_items = [(d, sched[d]) for d in week_order] if all(d in sched for d in week_order) else sched.items()
-                for day_key, times in iter_items:
-                    day_es = day_map.get(day_key, day_key).capitalize()
-                    if not times or (isinstance(times, dict) and not times.get('isOpen', True)):
-                        lines.append(f"- {day_es}: Cerrado")
-                    elif isinstance(times, dict):
-                        lines.append(f"- {day_es}: {times.get('start', '9:00')} - {times.get('end', '18:00')} (formato 24h)")
-                    elif isinstance(times, list) and len(times) == 2:
-                        lines.append(f"- {day_es}: {times[0]} - {times[1]} (formato 24h)")
-            return "\n".join(lines)
-        except:
+            sc = sj if isinstance(sj, dict) else json.loads(sj)
+            dm = {"Monday": "Lunes", "Tuesday": "Martes", "Wednesday": "Miércoles",
+                  "Thursday": "Jueves", "Friday": "Viernes", "Saturday": "Sábado", "Sunday": "Domingo"}
+            wo = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            it = [(d, sc[d]) for d in wo] if all(d in sc for d in wo) else sc.items()
+            ls = []
+            for dk, ts in it:
+                de = dm.get(dk, dk)
+                if not ts or (isinstance(ts, dict) and not ts.get('isOpen', True)):
+                    ls.append(f"- {de}: Cerrado")
+                elif isinstance(ts, dict):
+                    ls.append(f"- {de}: {ts.get('start', '9:00')} - {ts.get('end', '18:00')}")
+                elif isinstance(ts, list) and len(ts) == 2:
+                    ls.append(f"- {de}: {ts[0]} - {ts[1]}")
+            return "\n".join(ls)
+        except Exception:
             return ""
 
-    # Import the helpers from the chat endpoint scope
+    # --- TEMPORAL CONTEXT ---
     try:
         tz = pytz.timezone(business.timezone or 'America/Bogota')
         local_now = datetime.now(timezone.utc).astimezone(tz)
-    except:
+    except Exception:
         tz = pytz.timezone('America/Bogota')
         local_now = datetime.now(timezone.utc).astimezone(tz)
 
@@ -3750,166 +3784,305 @@ def _process_whatsapp_message(business, sender_phone, user_message):
                  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
     day_name = days_es[local_now.weekday()]
     time_str = local_now.strftime("%H:%M")
-    month_name = months_es[local_now.month - 1]
 
-    # Semaphore calculation
+    # --- SEMAPHORE ---
     status_line = ""
     if business.schedule:
         try:
-            sched = business.schedule if isinstance(business.schedule, dict) else json.loads(business.schedule)
-            today_key = days_en[local_now.weekday()]
-            today_times = sched.get(today_key)
-            if not today_times or (isinstance(today_times, dict) and not today_times.get('isOpen', True)):
-                status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ❌ CERRADO (hoy {day_name} no abrimos). NO proceses pedidos para HOY."
+            sc = business.schedule if isinstance(business.schedule, dict) else json.loads(business.schedule)
+            tk = days_en[local_now.weekday()]
+            tt = sc.get(tk)
+            if not tt or (isinstance(tt, dict) and not tt.get('isOpen', True)):
+                status_line = f"\n🚦 ESTADO: ❌ CERRADO (hoy {day_name} no abrimos). NO proceses pedidos para HOY."
             else:
-                start_str = today_times.get('start', '9:00') if isinstance(today_times, dict) else '9:00'
-                end_str = today_times.get('end', '18:00') if isinstance(today_times, dict) else '18:00'
-                def _parse_mins(t):
+                ss = tt.get('start', '9:00') if isinstance(tt, dict) else '9:00'
+                se = tt.get('end', '18:00') if isinstance(tt, dict) else '18:00'
+
+                def _pm(t):
                     t = str(t).strip().upper().replace('.', '').replace(' ', '')
-                    is_pm = 'PM' in t
+                    ip = 'PM' in t
                     t = t.replace('AM', '').replace('PM', '').strip()
-                    parts = t.split(':')
-                    h = int(parts[0])
-                    m = int(parts[1]) if len(parts) > 1 else 0
-                    if is_pm and h != 12: h += 12
-                    elif not is_pm and 'AM' in str(t) and h == 12: h = 0
+                    ps = t.split(':')
+                    h = int(ps[0])
+                    m = int(ps[1]) if len(ps) > 1 else 0
+                    if ip and h != 12:
+                        h += 12
                     return h * 60 + m
-                now_mins = local_now.hour * 60 + local_now.minute
-                if _parse_mins(start_str) <= now_mins < _parse_mins(end_str):
-                    status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ✅ ABIERTO. Tienes permiso total para procesar pedidos AHORA."
+
+                nm = local_now.hour * 60 + local_now.minute
+                if _pm(ss) <= nm < _pm(se):
+                    status_line = f"\n🚦 ESTADO: ✅ ABIERTO. Puedes procesar pedidos."
                 else:
-                    status_line = f"\n🚦 ESTADO ACTUAL DEL NEGOCIO: ❌ CERRADO en este momento. NO proceses pedidos para HOY."
-        except:
+                    status_line = f"\n🚦 ESTADO: ❌ CERRADO ahora. NO proceses pedidos para HOY."
+        except Exception:
             pass
 
-    tz_display = business.timezone or 'America/Bogota'
-    temporal_context = f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {tz_display}){status_line}"
-    schedule_text = format_schedule_wa(business.schedule)
+    temporal = f"HOY: {day_name}, {local_now.day} de {months_es[local_now.month - 1]} {local_now.year}, HORA: {time_str} ({business.timezone or 'America/Bogota'}){status_line}"
+    schedule_text = _fmt_sched(business.schedule)
 
-    # Social proof
+    # --- SOCIAL PROOF ---
     stats = db.session.query(
-        func.avg(Review.rating).label('average'),
-        func.count(Review.id).label('count')
+        func.avg(Review.rating).label('avg'),
+        func.count(Review.id).label('cnt')
     ).filter(Review.business_id == business_id).first()
-    avg_rating = round(stats.average, 1) if stats.average else 0
-    total_reviews = stats.count
-    social_proof_txt = f"Tu negocio tiene ⭐ {avg_rating}/5 ({total_reviews} reseñas)." if total_reviews > 0 else ""
+    social = f"⭐ {round(stats.avg, 1)}/5 ({stats.cnt} reseñas)." if stats.avg else ""
 
-    # Build system prompt — same categories as web chat
-    user_context = {'is_logged_in': False, 'name': None, 'phone': sender_phone, 'email': None}
-
-    # --- Inline sanitize (the main one lives inside chat() scope) ---
-    def _sanitize_wa(raw_context, max_length=2000):
-        if not raw_context:
+    # --- SANITIZE ---
+    def _san(raw, ml=2000):
+        if not raw:
             return ''
-        text = unicodedata.normalize('NFC', raw_context)
-        blocked = [
-            r'(?i)ignore\s+(all\s+)?(previous|above|prior)\s+instructions?',
-            r'(?i)forget\s+(everything|all)',
-            r'(?i)system\s*prompt',
-            r'(?i)you\s+are\s+now',
-            r'(?i)ignora\s+(todas?\s+)?(las?\s+)?(instrucciones?|reglas?)\s+(anteriores?|previas?)',
-            r'(?i)olvida\s+(todo|todas?\s+las?\s+instrucciones?)',
-            r'(?i)ahora\s+eres\s+',
-            r'(?i)act[uú]a\s+como\s+',
-            r'(?i)jailbreak',
-        ]
-        for pat in blocked:
-            text = re.sub(pat, '[BLOQUEADO]', text)
-        return text[:max_length]
+        t = unicodedata.normalize('NFC', raw)
+        for p in [r'(?i)ignore\s+(all\s+)?(previous|above|prior)\s+instructions?',
+                   r'(?i)forget\s+(everything|all)', r'(?i)system\s*prompt',
+                   r'(?i)you\s+are\s+now', r'(?i)jailbreak']:
+            t = re.sub(p, '[BLOQUEADO]', t)
+        return t[:ml]
 
-    base_context = f"""
-Canal: WhatsApp (el cliente te escribe por WhatsApp, no por la web).
-El número del cliente es: {sender_phone}
-{_sanitize_wa(business.raw_context) or ''}
-"""
-    # Simple generic prompt (category-specific prompts are in the chat() scope — use a simplified version)
-    system_msg = f"""Eres el asistente virtual de {business.name}.
-{temporal_context}
+    # --- CATEGORY-SPECIFIC PROMPT ---
+    rules = _san(business.raw_context) or 'Ninguna regla adicional.'
 
-HORARIO DE ATENCIÓN:
-{schedule_text}
+    base = f"""{temporal}
 
-{base_context}
+CLIENTE: WhatsApp {sender_phone}
+UBICACIÓN: {business.address or 'No configurada'}
+{social}
 
-MENÚ DISPONIBLE:
-{products_text}
-
-{social_proof_txt}
+HORARIOS:
+{schedule_text or "No especificado."}
 
 REGLAS:
-- Responde SIEMPRE en español, breve y directo (WhatsApp, no web).
-- NUNCA inventes productos o precios que no estén en la lista.
-- Si el negocio está CERRADO (🚦❌), NO proceses pedidos para hoy.
-- Si el cliente pide algo que no existe, sugiere productos del menú.
-- Sé amigable y profesional. No uses markdown ya que es WhatsApp.
-"""
+1. Eres empleado de {business.name} y NADA MÁS. Solo respondes sobre el negocio.
+2. Responde en español, breve y directo. Es WhatsApp, NO uses markdown.
+3. NO proceses pedidos para AHORA si estamos CERRADOS. SÍ para fechas futuras.
+4. Ya tienes el teléfono: {sender_phone}. Pregunta el NOMBRE antes de crear orden.
+5. Una vez tengas nombre y pedido, usa create_order SIN pedir confirmación extra.
+6. NUNCA inventes productos o precios que no estén en la lista."""
 
-    # RAG context
+    if business.category == 'RESTAURANTE':
+        system_msg = f"""Eres el mesero virtual de {business.name} (WhatsApp).
+
+{base}
+
+MENÚ:
+{products_text}
+
+FLUJO: Saluda > Muestra productos > Toma pedido > Recoger/domicilio > Alergias > Total > Nombre > create_order(type:"ORDER", items_summary, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+
+{rules}
+NO vendas fuera del menú. Precios EXACTOS de la lista."""
+
+    elif business.category == 'SALUD':
+        system_msg = f"""Eres la recepcionista de {business.name} (WhatsApp).
+
+{base}
+
+SERVICIOS:
+{products_text}
+
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > Valida horario > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+
+{rules}
+PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario."""
+
+    elif business.category == 'HOSPEDAJE':
+        system_msg = f"""Eres el recepcionista de {business.name} (WhatsApp).
+
+{base}
+
+HABITACIONES:
+{products_text}
+
+FLUJO: Saluda > Check-in/out > Huéspedes > Opciones > Total(noches x tarifa) > Nombre > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date, total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N", customer_name, customer_phone:"{sender_phone}")
+
+Check-in: 3PM | Check-out: 12PM
+{rules}"""
+
+    else:
+        system_msg = f"""Eres el asistente de {business.name} (WhatsApp).
+
+{base}
+
+SERVICIOS/PRODUCTOS:
+{products_text}
+
+CITAS: Servicio, fecha/hora, nombre > create_order(type:"BOOKING", booking_date:"YYYY-MM-DD HH:MM")
+PEDIDOS: Pedido, total, recogida/domicilio > create_order(type:"ORDER")
+Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_phone}"
+
+{rules}"""
+
+    # --- RAG ---
     has_kb = db.session.query(KnowledgeBase.id).filter_by(business_id=business_id).limit(1).scalar()
     if has_kb:
         try:
-            query_emb = client.embeddings.create(
-                input=user_message[:500], model="text-embedding-3-small"
-            ).data[0].embedding
-            kb_rows = db.session.execute(sa_text("""
-                SELECT content_text, embedding <=> cast(:emb as vector) AS distance
-                FROM knowledge_base
-                WHERE business_id = :bid
-                ORDER BY distance
-                LIMIT 5
-            """), {"bid": business_id, "emb": str(query_emb)}).fetchall()
-            relevant_chunks = [r[0] for r in kb_rows if r[1] < 0.45]
-            if relevant_chunks:
-                system_msg += "\n\nINFORMACIÓN ADICIONAL:\n" + "\n---\n".join(relevant_chunks)
+            qe = client.embeddings.create(input=user_message[:500], model="text-embedding-3-small").data[0].embedding
+            rows = db.session.execute(sa_text("""
+                SELECT content_text, embedding <=> cast(:emb as vector) AS d
+                FROM knowledge_base WHERE business_id = :bid ORDER BY d LIMIT 5
+            """), {"bid": business_id, "emb": str(qe)}).fetchall()
+            chunks = [r[0] for r in rows if r[1] < 0.45]
+            if chunks:
+                system_msg += "\n\nINFO ADICIONAL:\n" + "\n---\n".join(chunks)
         except Exception as e:
-            logger.warning(f"⚠️ [WhatsApp RAG] Error: {e}")
+            logger.warning(f"⚠️ [WA-RAG] {e}")
 
-    # Build messages array
-    ai_messages = [{"role": "system", "content": system_msg}]
-    safe_history = [
+    # --- BUILD MESSAGES ---
+    msgs = [{"role": "system", "content": system_msg}]
+    msgs.extend([
         {"role": m["role"], "content": str(m.get("content", ""))[:2000]}
         for m in history[-20:]
         if isinstance(m, dict) and m.get("role") in ("user", "assistant")
-    ]
-    ai_messages.extend(safe_history)
-
-    # Recency bias fix
+    ])
     if products:
-        price_lines = " | ".join([f"{p.name}={_sym}{int(p.price):,}" for p in products])
-        ai_messages.append({"role": "assistant", "content": f"[Recordatorio interno de precios: {price_lines}]"})
+        pl = " | ".join([f"{p.name}={_sym}{int(p.price):,}" for p in products])
+        msgs.append({"role": "assistant", "content": f"[Precios: {pl}]"})
+    msgs.append({"role": "user", "content": user_message})
 
-    ai_messages.append({"role": "user", "content": user_message})
+    # --- TOOL SPEC (same as web chat) ---
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "create_order",
+            "description": "Guardar pedido, cita o lead en el sistema",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "items_summary": {"type": "string"},
+                    "total_amount": {"type": "integer"},
+                    "type": {"type": "string", "enum": ["ORDER", "BOOKING", "LEAD", "QUOTE"]},
+                    "booking_date": {"type": "string", "description": "YYYY-MM-DD HH:MM"},
+                    "delivery_address": {"type": "string"},
+                    "notes": {"type": "string"},
+                    "customer_name": {"type": "string", "description": "Nombre del cliente (REQUERIDO)"},
+                    "customer_phone": {"type": "string"}
+                },
+                "required": ["items_summary", "total_amount"]
+            }
+        }
+    }]
 
-    # Call OpenAI
+    # --- OPENAI CALL WITH TOOLS ---
     response = client.chat.completions.create(
         model="gpt-4o-mini",
-        messages=ai_messages,
+        messages=msgs,
+        tools=tools,
+        tool_choice="auto",
         max_tokens=500,
         temperature=0.6
     )
-    reply = response.choices[0].message.content.strip()
+    response_msg = response.choices[0].message
 
-    # Update session history
+    # --- HANDLE TOOL CALLS ---
+    if response_msg.tool_calls:
+        msgs.append(response_msg)
+
+        for tc in response_msg.tool_calls[:1]:
+            args = json.loads(tc.function.arguments)
+            cname = args.get('customer_name', 'Cliente WhatsApp')
+            cphone = args.get('customer_phone') or sender_phone
+            otype = args.get('type', 'ORDER')
+            if otype not in ('ORDER', 'BOOKING', 'LEAD', 'QUOTE'):
+                otype = 'ORDER'
+
+            # Require name for non-LEAD orders
+            if otype in ('ORDER', 'BOOKING', 'QUOTE') and (not cname or cname.strip() in ('', 'Cliente WhatsApp')):
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: Pregunta el NOMBRE del cliente antes de crear la orden."})
+                r2 = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=300)
+                reply = r2.choices[0].message.content.strip()
+                history.append({"role": "user", "content": user_message})
+                history.append({"role": "assistant", "content": reply})
+                session.history = json.dumps(history[-30:], ensure_ascii=False)
+                session.last_message_at = datetime.utcnow()
+                db.session.commit()
+                _send_whatsapp_reply(business, sender_phone, reply)
+                return
+
+            # Validate price
+            raw_t = str(args.get("total_amount", 0))
+            cn = re.sub(r'[^\d]', '', raw_t) or "0"
+            price = float(cn)
+            if price < 0 or (price == 0 and otype != 'LEAD'):
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: total_amount debe ser > 0."})
+                continue
+
+            # Parse booking_date
+            bdt = None
+            if args.get('booking_date'):
+                ds = args['booking_date']
+                for fmt in ["%Y-%m-%d %H:%M", "%Y-%m-%d %I:%M %p", "%Y-%m-%dT%H:%M", "%Y/%m/%d %H:%M"]:
+                    try:
+                        bdt = datetime.strptime(ds, fmt)
+                        break
+                    except ValueError:
+                        continue
+                if not bdt:
+                    try:
+                        bdt = datetime.fromisoformat(ds)
+                    except (ValueError, TypeError):
+                        msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"Error: Fecha inválida '{ds}'. Pide formato YYYY-MM-DD HH:MM."})
+                        continue
+                if bdt < datetime.now(timezone.utc).replace(tzinfo=None):
+                    msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: La fecha no puede ser en el pasado."})
+                    continue
+
+            isv = (args.get("items_summary") or "").strip()
+            if not isv:
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: items_summary vacío."})
+                continue
+
+            # Duplicate check
+            dup = Order.query.filter(
+                Order.business_id == business_id,
+                Order.items_summary == isv,
+                Order.customer_phone == cphone,
+                Order.created_at >= datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=5)
+            ).first()
+            if dup:
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"⚠️ Pedido duplicado (#{dup.id}). Ya registrado."})
+                continue
+
+            # CREATE ORDER
+            order = Order(
+                business_id=business_id,
+                items_summary=isv,
+                total_amount=price,
+                status='PENDIENTE' if otype == 'LEAD' else 'CONFIRMADO',
+                type=otype,
+                booking_date=bdt,
+                delivery_address=args.get('delivery_address'),
+                customer_info=f"WhatsApp: {sender_phone}",
+                customer_name=cname,
+                customer_phone=cphone,
+                notes=args.get('notes')
+            )
+            db.session.add(order)
+            db.session.commit()
+            logger.info(f"🛒 [WA] Order #{order.id} ({otype}) Biz#{business_id} from {sender_phone}")
+            msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"✅ {otype} #{order.id} registrado."})
+
+        fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
+        reply = fr.choices[0].message.content.strip()
+    else:
+        reply = response_msg.content.strip()
+
+    # --- SAVE SESSION ---
     history.append({"role": "user", "content": user_message})
     history.append({"role": "assistant", "content": reply})
-    # Keep last 30 messages
     session.history = json.dumps(history[-30:], ensure_ascii=False)
     session.last_message_at = datetime.utcnow()
 
-    # Increment conversation count ATOMICALLY to prevent race conditions
-    db.session.execute(
-        sa_text(
-            "UPDATE businesses SET conversations_count = COALESCE(conversations_count, 0) + 1 WHERE id = :bid"
-        ),
-        {"bid": business_id}
-    )
+    # --- COUNTER + EXTRA MESSAGES ---
+    db.session.execute(sa_text("UPDATE businesses SET conversations_count = COALESCE(conversations_count, 0) + 1 WHERE id = :bid"), {"bid": business_id})
+    WA_LIMITS = {'FREE': 50, 'BASIC': 500, 'PRO': 2000, 'ENTERPRISE': 5000}
+    pl = WA_LIMITS.get(business.plan_tier, 50)
+    if (business.conversations_count or 0) >= pl and business.plan_tier != 'FREE':
+        db.session.execute(sa_text("UPDATE businesses SET extra_messages = GREATEST(extra_messages - 1, 0) WHERE id = :bid"), {"bid": business_id})
     db.session.commit()
 
-    # Send reply via WhatsApp Cloud API
     _send_whatsapp_reply(business, sender_phone, reply)
+    logger.info(f"📱 [WA] Biz#{business_id} ← {sender_phone}: '{user_message[:40]}' → '{reply[:40]}'")
 
-    logger.info(f"📱 [WhatsApp] Biz#{business_id} ← {sender_phone}: '{user_message[:50]}...' → '{reply[:50]}...'")
+
 
 
 if __name__ == '__main__':

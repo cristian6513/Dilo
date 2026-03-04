@@ -10,9 +10,9 @@ export default function TermsPage() {
     return (
         <div className="min-h-screen bg-slate-50 font-sans">
             <PageMeta
-              title="Términos y Condiciones"
-              description="Lee los términos y condiciones de uso de Dilo, el asistente IA para negocios en Latinoamérica."
-              canonical="https://solodilo.cloud/legal/terminos"
+                title="Términos y Condiciones"
+                description="Lee los términos y condiciones de uso de Dilo, el asistente IA para negocios en Latinoamérica."
+                canonical="https://solodilo.cloud/legal/terminos"
             />
             {/* Header */}
             <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
@@ -66,7 +66,7 @@ export default function TermsPage() {
                         </div>
                         <div className="prose prose-slate text-sm text-slate-600">
                             <p>
-                                Nos esforzamos por mantener Dilo activo el 99.9% del tiempo, pero trabajamos con tecnología y proveedores externos (OpenAI, Wompi, Servidores).
+                                Nos esforzamos por mantener Dilo activo el 99.9% del tiempo, pero trabajamos con tecnología y proveedores externos (servicios de IA, Wompi, Servidores).
                             </p>
                             <ul className="list-disc pl-5 space-y-2 mt-4">
                                 <li><strong>Servicio "Tal cual" (As-Is):</strong> Dilo se ofrece sin garantías explícitas de funcionamiento ininterrumpido. No nos hacemos responsables por pérdidas de ingresos, oportunidades de negocio o datos derivadas de caídas del sistema, mantenimiento o fallos de terceros.</li>

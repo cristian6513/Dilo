@@ -4,6 +4,7 @@ import re
 import logging
 import html as html_mod
 import unicodedata
+import threading
 
 # Configure Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -3450,7 +3451,9 @@ def whatsapp_config(business_id):
     verify_token = (data.get('verify_token') or '').strip()
     enabled = data.get('enabled', False)
 
-    if enabled and (not phone_id or not token or not verify_token):
+    # Allow activation if token was previously saved (has_token) and the user left the field blank
+    has_existing_token = bool(business.whatsapp_token)
+    if enabled and (not phone_id or (not token and not has_existing_token) or not verify_token):
         return jsonify({"error": "Todos los campos son obligatorios para activar WhatsApp."}), 400
 
     # Validate token works by calling Meta API
@@ -3475,7 +3478,9 @@ def whatsapp_config(business_id):
             return jsonify({"error": "Este Phone Number ID ya está en uso por otro negocio."}), 409
 
     business.whatsapp_phone_id = phone_id or None
-    business.whatsapp_token = token or None
+    # Only overwrite token if user provided a new one; empty = keep existing
+    if token:
+        business.whatsapp_token = token
     business.whatsapp_verify_token = verify_token or None
     business.whatsapp_enabled = bool(enabled)
     db.session.commit()
@@ -3504,7 +3509,34 @@ def whatsapp_webhook_verify():
 
 @app.route('/api/whatsapp/webhook', methods=['POST'])
 def whatsapp_webhook_receive():
-    """Receive incoming WhatsApp messages and respond using the same chat AI"""
+    """Receive incoming WhatsApp messages and respond using the same chat AI.
+    SECURITY: Optionally validates X-Hub-Signature-256 if WHATSAPP_APP_SECRET
+    is configured. In this SaaS each business manages their own Meta credentials,
+    so global signature validation is optional.
+    PERFORMANCE: Dispatches AI processing to a background thread so Meta
+    receives 200 OK within their timeout window (~5s).
+    """
+    # --- OPTIONAL SECURITY: Validate X-Hub-Signature-256 ---
+    # Only enabled if WHATSAPP_APP_SECRET is set (for shared Meta App setups).
+    # In multi-tenant mode where each business brings their own credentials,
+    # this env var can be omitted safely.
+    wa_app_secret = os.getenv('WHATSAPP_APP_SECRET')
+    if wa_app_secret:
+        signature_header = request.headers.get('X-Hub-Signature-256', '')
+        if not signature_header.startswith('sha256='):
+            logger.warning("⚠️ [WhatsApp] Request without valid X-Hub-Signature-256 header")
+            return "Forbidden", 403
+        expected_sig = signature_header[7:]  # strip 'sha256='
+        raw_body = request.get_data()
+        computed_sig = hmac.new(
+            wa_app_secret.encode('utf-8'),
+            raw_body,
+            hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(computed_sig, expected_sig):
+            logger.warning("⚠️ [WhatsApp] Invalid X-Hub-Signature-256 — request rejected")
+            return "Forbidden", 403
+
     try:
         payload = request.get_json()
         if not payload:
@@ -3514,6 +3546,14 @@ def whatsapp_webhook_receive():
         entry = payload.get('entry', [])
         if not entry:
             return "OK", 200
+
+        # Plan message limits (matches pricing)
+        PLAN_MSG_LIMITS = {
+            'FREE': 50,
+            'BASIC': 500,
+            'PRO': 2000,
+            'ENTERPRISE': 5000,
+        }
 
         for e in entry:
             for change in e.get('changes', []):
@@ -3542,26 +3582,85 @@ def whatsapp_webhook_receive():
                 if not business.is_bot_active:
                     continue
 
+                # --- QUOTA CHECK: Enforce message limits ---
+                plan_limit = PLAN_MSG_LIMITS.get(business.plan_tier, 50)
+                total_allowed = plan_limit + (business.extra_messages or 0)
+                if (business.conversations_count or 0) >= total_allowed:
+                    logger.info(f"⚠️ [WhatsApp] Biz#{business.id} alcanzó su límite de {total_allowed} mensajes. Bot silenciado.")
+                    continue
+
                 for msg in messages:
-                    if msg.get('type') != 'text':
-                        continue  # Only handle text messages for now
-
+                    msg_type = msg.get('type', 'unknown')
                     sender_phone = msg.get('from', '')
-                    user_message = msg.get('text', {}).get('body', '')[:4000]
+                    msg_id = msg.get('id', '')
 
+                    # --- Handle non-text messages with courtesy reply ---
+                    if msg_type != 'text':
+                        try:
+                            _send_whatsapp_reply(
+                                business,
+                                sender_phone,
+                                f"¡Hola! Por el momento solo puedo leer mensajes de texto. 😊 ¿Podrías escribirme lo que necesitas?"
+                            )
+                        except Exception:
+                            pass
+                        continue
+
+                    user_message = msg.get('text', {}).get('body', '')[:4000]
                     if not user_message:
                         continue
 
-                    # Process in a try/except to not break the webhook
-                    try:
-                        _process_whatsapp_message(business, sender_phone, user_message)
-                    except Exception as ex:
-                        logger.error(f"❌ [WhatsApp] Error processing message: {ex}")
+                    # Snapshot IDs needed for the background thread
+                    biz_id = business.id
+
+                    # --- ASYNC: Dispatch to background thread ---
+                    thread = threading.Thread(
+                        target=_process_whatsapp_message_safe,
+                        args=(biz_id, sender_phone, user_message),
+                        daemon=True
+                    )
+                    thread.start()
 
     except Exception as e:
         logger.error(f"❌ [WhatsApp] Webhook error: {e}")
 
+    # Return 200 OK immediately so Meta doesn't retry
     return "OK", 200
+
+
+def _send_whatsapp_reply(business, to_phone, text):
+    """Utility: send a single text message via WhatsApp Cloud API."""
+    import requests as http_requests
+    wa_url = f"https://graph.facebook.com/v21.0/{business.whatsapp_phone_id}/messages"
+    wa_payload = {
+        "messaging_product": "whatsapp",
+        "to": to_phone,
+        "type": "text",
+        "text": {"body": text}
+    }
+    wa_headers = {
+        "Authorization": f"Bearer {business.whatsapp_token}",
+        "Content-Type": "application/json"
+    }
+    try:
+        wa_resp = http_requests.post(wa_url, json=wa_payload, headers=wa_headers, timeout=10)
+        if wa_resp.status_code != 200:
+            logger.warning(f"⚠️ [WhatsApp] Error enviando mensaje: {wa_resp.status_code} {wa_resp.text[:200]}")
+    except Exception as e:
+        logger.error(f"❌ [WhatsApp] Error enviando respuesta: {e}")
+
+
+def _process_whatsapp_message_safe(business_id, sender_phone, user_message):
+    """Thread-safe wrapper that creates its own app context."""
+    with app.app_context():
+        try:
+            business = db.session.get(Business, business_id)
+            if not business:
+                logger.error(f"❌ [WhatsApp Async] Business #{business_id} not found")
+                return
+            _process_whatsapp_message(business, sender_phone, user_message)
+        except Exception as ex:
+            logger.error(f"❌ [WhatsApp Async] Error processing message for biz#{business_id}: {ex}")
 
 
 def _process_whatsapp_message(business, sender_phone, user_message):
@@ -3683,7 +3782,8 @@ def _process_whatsapp_message(business, sender_phone, user_message):
         except:
             pass
 
-    temporal_context = f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {business.timezone}){status_line}"
+    tz_display = business.timezone or 'America/Bogota'
+    temporal_context = f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {tz_display}){status_line}"
     schedule_text = format_schedule_wa(business.schedule)
 
     # Social proof
@@ -3697,10 +3797,31 @@ def _process_whatsapp_message(business, sender_phone, user_message):
 
     # Build system prompt — same categories as web chat
     user_context = {'is_logged_in': False, 'name': None, 'phone': sender_phone, 'email': None}
+
+    # --- Inline sanitize (the main one lives inside chat() scope) ---
+    def _sanitize_wa(raw_context, max_length=2000):
+        if not raw_context:
+            return ''
+        text = unicodedata.normalize('NFC', raw_context)
+        blocked = [
+            r'(?i)ignore\s+(all\s+)?(previous|above|prior)\s+instructions?',
+            r'(?i)forget\s+(everything|all)',
+            r'(?i)system\s*prompt',
+            r'(?i)you\s+are\s+now',
+            r'(?i)ignora\s+(todas?\s+)?(las?\s+)?(instrucciones?|reglas?)\s+(anteriores?|previas?)',
+            r'(?i)olvida\s+(todo|todas?\s+las?\s+instrucciones?)',
+            r'(?i)ahora\s+eres\s+',
+            r'(?i)act[uú]a\s+como\s+',
+            r'(?i)jailbreak',
+        ]
+        for pat in blocked:
+            text = re.sub(pat, '[BLOQUEADO]', text)
+        return text[:max_length]
+
     base_context = f"""
 Canal: WhatsApp (el cliente te escribe por WhatsApp, no por la web).
 El número del cliente es: {sender_phone}
-{sanitize_raw_context(business.raw_context) or ''}
+{_sanitize_wa(business.raw_context) or ''}
 """
     # Simple generic prompt (category-specific prompts are in the chat() scope — use a simplified version)
     system_msg = f"""Eres el asistente virtual de {business.name}.
@@ -3776,28 +3897,17 @@ REGLAS:
     session.history = json.dumps(history[-30:], ensure_ascii=False)
     session.last_message_at = datetime.utcnow()
 
-    # Increment conversation count
-    business.conversations_count = (business.conversations_count or 0) + 1
+    # Increment conversation count ATOMICALLY to prevent race conditions
+    db.session.execute(
+        sa_text(
+            "UPDATE businesses SET conversations_count = COALESCE(conversations_count, 0) + 1 WHERE id = :bid"
+        ),
+        {"bid": business_id}
+    )
     db.session.commit()
 
     # Send reply via WhatsApp Cloud API
-    wa_url = f"https://graph.facebook.com/v21.0/{business.whatsapp_phone_id}/messages"
-    wa_payload = {
-        "messaging_product": "whatsapp",
-        "to": sender_phone,
-        "type": "text",
-        "text": {"body": reply}
-    }
-    wa_headers = {
-        "Authorization": f"Bearer {business.whatsapp_token}",
-        "Content-Type": "application/json"
-    }
-    try:
-        wa_resp = http_requests.post(wa_url, json=wa_payload, headers=wa_headers, timeout=10)
-        if wa_resp.status_code != 200:
-            logger.warning(f"⚠️ [WhatsApp] Error enviando mensaje: {wa_resp.status_code} {wa_resp.text[:200]}")
-    except Exception as e:
-        logger.error(f"❌ [WhatsApp] Error enviando respuesta: {e}")
+    _send_whatsapp_reply(business, sender_phone, reply)
 
     logger.info(f"📱 [WhatsApp] Biz#{business_id} ← {sender_phone}: '{user_message[:50]}...' → '{reply[:50]}...'")
 

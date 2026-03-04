@@ -407,7 +407,8 @@ export default function AdminPanel() {
           price: parseFloat(editingProduct.price),
           description: editingProduct.description,
           icon: editingProduct.icon || '📦',
-          image_url: editingProduct.image_url
+          image_url: editingProduct.image_url,
+          is_visible: editingProduct.is_visible !== false
         });
         // Upload image if a new file was selected
         if (productImageFile) {
@@ -3119,7 +3120,7 @@ export default function AdminPanel() {
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                         {products.length > 0 ? (
                           products.map(product => (
-                            <tr key={product.id} className="hover:bg-slate-50 dark:hover:bg-white/5 group transition-colors">
+                            <tr key={product.id} className={`hover:bg-slate-50 dark:hover:bg-white/5 group transition-colors ${product.is_visible === false ? 'opacity-50' : ''}`}>
                               <td className="px-4 py-3 text-center">
                                 <button
                                   onClick={() => { setEditingProduct(product); setIsProductModalOpen(true); }}
@@ -3138,7 +3139,12 @@ export default function AdminPanel() {
                                 )}</button>
                               </td>
                               <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-200">
-                                {product.name}
+                                <div className="flex items-center gap-2">
+                                  {product.name}
+                                  {product.is_visible === false && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">Agotado</span>
+                                  )}
+                                </div>
                                 {product.description && <p className="text-[10px] text-slate-400 font-normal truncate max-w-[200px]">{product.description}</p>}
                               </td>
                               <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300 font-mono">${product.price.toLocaleString()}</td>
@@ -3478,6 +3484,30 @@ export default function AdminPanel() {
                 placeholder="Ingredientes, detalles..."
               />
             </div>
+            {/* VISIBILITY TOGGLE */}
+            {editingProduct?.id && (
+              <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg ${editingProduct?.is_visible !== false ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'}`}>
+                    <Eye size={16} className={editingProduct?.is_visible !== false ? 'text-green-600' : 'text-red-500'} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                      {editingProduct?.is_visible !== false ? 'Producto Activo' : 'Producto Oculto'}
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      {editingProduct?.is_visible !== false
+                        ? 'Visible en menú y disponible para el bot'
+                        : 'No aparece en el menú ni el bot lo ofrece'}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={editingProduct?.is_visible !== false}
+                  onCheckedChange={v => setEditingProduct({ ...editingProduct, is_visible: v })}
+                />
+              </div>
+            )}
             {/* IMAGE UPLOAD - PRO/Enterprise only */}
             {(() => {
               const biz = businesses.find(b => b.id == selectedBizId);

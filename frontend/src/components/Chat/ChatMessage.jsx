@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
+import rehypeSanitize from 'rehype-sanitize';
 import { cn } from "@/lib/utils";
 
 const ChatMessage = ({ role, content, delay = 0 }) => {
@@ -34,7 +35,7 @@ const ChatMessage = ({ role, content, delay = 0 }) => {
                     {!isBot && <div className="absolute inset-0 bg-gradient-to-tr from-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>}
 
                     <div className="text-[15px] leading-relaxed relative z-10 prose prose-p:my-0 prose-headings:my-1 prose-ul:my-1 prose-sm dark:prose-invert max-w-none">
-                        <ReactMarkdown>{content}</ReactMarkdown>
+                        <ReactMarkdown rehypePlugins={[rehypeSanitize]}>{content}</ReactMarkdown>
                     </div>
                 </div>
             </div>

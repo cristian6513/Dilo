@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import axios from 'axios'
 import iziToast from 'izitoast'
-import ReactMarkdown from 'react-markdown'
 import { Send, ChevronLeft, Store, Stethoscope, Mic, StopCircle, Bot, MapPin, Clock } from 'lucide-react'
 
 // UI Components

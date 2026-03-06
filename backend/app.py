@@ -27,6 +27,7 @@ import math
 import hmac
 import hashlib
 import pytz
+import requests as _requests
 import stripe
 import resend
 import uuid
@@ -38,6 +39,19 @@ from flask_limiter.util import get_remote_address
 from datetime import datetime, timedelta, timezone
 
 load_dotenv()
+
+# Sentry — error monitoring (optional: only activates when SENTRY_DSN is set in .env)
+_sentry_dsn = os.getenv("SENTRY_DSN")
+if _sentry_dsn:
+    import sentry_sdk
+    from sentry_sdk.integrations.flask import FlaskIntegration
+    sentry_sdk.init(
+        dsn=_sentry_dsn,
+        integrations=[FlaskIntegration()],
+        traces_sample_rate=0.05,   # 5% of requests for performance tracing
+        send_default_pii=False,    # GDPR: no PII in events
+    )
+    logger.info("✅ Sentry initialized")
 
 app = Flask(__name__)
 # SECURITY: Restrict CORS to known frontend origins only
@@ -227,9 +241,15 @@ class Business(db.Model):
     whatsapp_verify_token = db.Column(db.String(100), nullable=True)
     whatsapp_enabled = db.Column(db.Boolean, default=False)
 
+    # Telegram Bot Integration
+    telegram_token = db.Column(db.String(500), nullable=True)
+    telegram_bot_username = db.Column(db.String(100), nullable=True)
+    telegram_webhook_secret = db.Column(db.String(100), nullable=True)
+    telegram_enabled = db.Column(db.Boolean, default=False)
+
     products = db.relationship('Product', backref='business', lazy=True)
     orders = db.relationship('Order', backref='business', lazy=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     def _parse_schedule(self):
         if not self.schedule:
@@ -266,6 +286,8 @@ class Business(db.Model):
             'schedule': self._parse_schedule(),
             'whatsapp_enabled': self.whatsapp_enabled,
             'whatsapp_phone_id': self.whatsapp_phone_id,
+            'telegram_enabled': self.telegram_enabled,
+            'telegram_bot_username': self.telegram_bot_username,
         }
 
 
@@ -275,7 +297,16 @@ class WhatsAppSession(db.Model):
     business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=False)
     phone_number = db.Column(db.String(20), nullable=False)  # +573001234567
     history = db.Column(db.Text, default='[]')  # JSON array of messages
-    last_message_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_message_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+
+
+class TelegramSession(db.Model):
+    __tablename__ = 'telegram_sessions'
+    id = db.Column(db.Integer, primary_key=True)
+    business_id = db.Column(db.Integer, db.ForeignKey('businesses.id'), nullable=False)
+    chat_id = db.Column(db.String(50), nullable=False)  # Telegram chat.id
+    history = db.Column(db.Text, default='[]')
+    last_message_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
 
 class Product(db.Model):
@@ -308,7 +339,7 @@ class Order(db.Model):
     delivery_lat = db.Column(db.Float, nullable=True)
     delivery_lng = db.Column(db.Float, nullable=True)
     
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     status = db.Column(db.String(20), default='PENDIENTE')
     
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
@@ -333,7 +364,7 @@ class Review(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     rating = db.Column(db.Integer, nullable=False)  # 1-5 stars
     comment = db.Column(db.Text, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
 
     order = db.relationship('Order', backref=db.backref('review', uselist=False))
@@ -349,7 +380,7 @@ class SystemBroadcast(db.Model):
     message = db.Column(db.Text, nullable=False)
     action_url = db.Column(db.String(500), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     def to_dict(self):
         return {
@@ -371,7 +402,7 @@ class SupportTicket(db.Model):
     subject = db.Column(db.String(200), nullable=False)
     message = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(20), default='OPEN')  # OPEN | CLOSED
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     closed_at = db.Column(db.DateTime, nullable=True)
 
     user = db.relationship('User', backref='support_tickets')
@@ -441,7 +472,13 @@ with app.app_context():
     safe_migrate("ALTER TABLE businesses ADD COLUMN whatsapp_token VARCHAR(500)")
     safe_migrate("ALTER TABLE businesses ADD COLUMN whatsapp_verify_token VARCHAR(100)")
     safe_migrate("ALTER TABLE businesses ADD COLUMN whatsapp_enabled BOOLEAN DEFAULT FALSE")
-    
+
+    # Telegram Bot Integration
+    safe_migrate("ALTER TABLE businesses ADD COLUMN telegram_token VARCHAR(500)")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN telegram_bot_username VARCHAR(100)")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN telegram_webhook_secret VARCHAR(100)")
+    safe_migrate("ALTER TABLE businesses ADD COLUMN telegram_enabled BOOLEAN DEFAULT FALSE")
+
     # SystemBroadcast se crea automaticamente con db.create_all() si no existe tabla
 
     # Orders
@@ -473,6 +510,29 @@ with app.app_context():
     safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at)")
     safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_booking ON orders(booking_date)")
     safe_migrate("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
+    # Session lookup indices — critical for WhatsApp/Telegram hot path (every message)
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_wa_sessions_biz_phone ON whatsapp_sessions(business_id, phone_number)")
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_tg_sessions_biz_chat ON telegram_sessions(business_id, chat_id)")
+    # WhatsApp webhook verify: lookup by verify_token
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_businesses_wa_verify_token ON businesses(whatsapp_verify_token) WHERE whatsapp_verify_token IS NOT NULL")
+    # Password reset token lookup (used on every reset-password request)
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_users_reset_token ON users(reset_token) WHERE reset_token IS NOT NULL")
+    # Duplicate-order check in chat uses customer_phone + business_id + created_at
+    safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_customer_phone ON orders(customer_phone)")
+
+    # Auto-register @SoloDiloBot webhook on startup
+    _dilobot_token_boot = os.getenv('DILOBOT_TOKEN', '')
+    _dilobot_secret_boot = os.getenv('DILOBOT_SECRET', '')
+    if _dilobot_token_boot and _dilobot_secret_boot:
+        try:
+            _wh = _requests.post(
+                f"https://api.telegram.org/bot{_dilobot_token_boot}/setWebhook",
+                json={"url": "https://solodilo.cloud/api/dilobot/webhook", "secret_token": _dilobot_secret_boot},
+                timeout=10
+            )
+            logger.info(f"🤖 [DiloBot] Webhook: {_wh.json().get('description', 'registrado')}")
+        except Exception as _e:
+            logger.warning(f"⚠️ [DiloBot] No se pudo registrar webhook en startup: {_e}")
 
 
 # --- HELPER FUNCTIONS ---
@@ -661,7 +721,7 @@ def create_checkout_session():
                 "user_id": user.id
             }
         )
-        return jsonify({"url": checkout_session.url})
+        return jsonify({"url": checkout_session.url}), 200
     except Exception as e:
         logger.error(f"Stripe Error: {e}")
         return jsonify({"error": "Error al procesar el pago"}), 500
@@ -791,15 +851,23 @@ def sitemap_xml():
 @app.route('/api/businesses', methods=['GET'])
 @limiter.limit("100 per minute")
 def get_businesses():
-    """Public marketplace listing with ratings."""
-    businesses = Business.query.all()
+    """Public marketplace listing with ratings. Supports ?category=X&page=N&per_page=N."""
+    category = request.args.get('category')
+    page = max(1, int(request.args.get('page', 1) or 1))
+    per_page = min(100, max(1, int(request.args.get('per_page', 100) or 100)))
 
-    # Batch all rating aggregations in a single query to avoid N+1
+    q = Business.query
+    if category:
+        q = q.filter_by(category=category)
+    businesses = q.order_by(Business.id).limit(per_page).offset((page - 1) * per_page).all()
+
+    # Batch all rating aggregations for returned businesses in a single query to avoid N+1
+    biz_ids = [b.id for b in businesses]
     rating_rows = db.session.query(
         Review.business_id,
         func.avg(Review.rating).label('average'),
         func.count(Review.id).label('count')
-    ).group_by(Review.business_id).all()
+    ).filter(Review.business_id.in_(biz_ids)).group_by(Review.business_id).all() if biz_ids else []
     rating_map = {r.business_id: (round(r.average, 1) if r.average else 0, r.count) for r in rating_rows}
 
     result = []
@@ -1213,7 +1281,7 @@ def update_order_status(order_id):
 
     order.status = new_status
     db.session.commit()
-    return jsonify({"message": "Status updated", "new_status": new_status})
+    return jsonify({"message": "Status updated", "new_status": new_status}), 200
 
 @app.route('/api/orders/<int:order_id>', methods=['DELETE'])
 @jwt_required()
@@ -1229,7 +1297,7 @@ def delete_order(order_id):
 
     db.session.delete(order)
     db.session.commit()
-    return jsonify({"message": "Orden eliminada"})
+    return jsonify({"message": "Orden eliminada"}), 200
 
 
 @app.route('/api/orders/<int:order_id>/review', methods=['POST'])
@@ -1281,7 +1349,7 @@ def get_my_orders():
     current_user = json.loads(get_jwt_identity())
     
     user_id = current_user['id']
-    orders = Order.query.filter_by(user_id=user_id).order_by(Order.created_at.desc()).all()
+    orders = Order.query.filter_by(user_id=user_id).order_by(Order.created_at.desc()).limit(200).all()
     
     result = []
     for o in orders:
@@ -1415,7 +1483,7 @@ def update_product(product_id):
         product.is_visible = bool(data['is_visible'])
     
     db.session.commit()
-    return jsonify({"message": "Producto actualizado", "product": {'id': product.id, 'name': product.name, 'price': product.price, 'description': product.description, 'icon': product.icon or '📦', 'image_url': product.image_url, 'is_visible': product.is_visible}})
+    return jsonify({"message": "Producto actualizado", "product": {'id': product.id, 'name': product.name, 'price': product.price, 'description': product.description, 'icon': product.icon or '📦', 'image_url': product.image_url, 'is_visible': product.is_visible}}), 200
 
 @app.route('/api/products/<int:product_id>/image', methods=['POST'])
 @jwt_required()
@@ -1470,7 +1538,7 @@ def upload_product_image(product_id):
     product.image_url = f"/static/product_images/{filename}"
     db.session.commit()
 
-    return jsonify({"message": "Imagen subida", "image_url": product.image_url})
+    return jsonify({"message": "Imagen subida", "image_url": product.image_url}), 200
 
 @app.route('/api/businesses/<int:business_id>/logo', methods=['POST'])
 @jwt_required()
@@ -1523,7 +1591,7 @@ def upload_business_logo(business_id):
     business.logo_url = f"/static/business_logos/{filename}"
     db.session.commit()
 
-    return jsonify({"message": "Logo subido", "logo_url": business.logo_url})
+    return jsonify({"message": "Logo subido", "logo_url": business.logo_url}), 200
 
 @app.route('/api/products/<int:product_id>', methods=['DELETE'])
 @jwt_required()
@@ -1539,7 +1607,7 @@ def delete_product(product_id):
 
     db.session.delete(product)
     db.session.commit()
-    return jsonify({"message": "Producto eliminado"})
+    return jsonify({"message": "Producto eliminado"}), 200
 
 
 @app.route('/api/business/<int:business_id>/magic-import', methods=['POST'])
@@ -1831,7 +1899,7 @@ def update_business(business_id):
             business.schedule = schedule_val
 
     db.session.commit()
-    return jsonify({"message": "Negocio actualizado", "business": business.to_dict()})
+    return jsonify({"message": "Negocio actualizado", "business": business.to_dict()}), 200
 
 
 @app.route('/api/business/<int:business_id>/toggle-bot', methods=['POST'])
@@ -1845,7 +1913,7 @@ def toggle_bot(business_id):
 
     business.is_bot_active = not business.is_bot_active
     db.session.commit()
-    return jsonify({"message": "Estado del bot actualizado", "is_active": business.is_bot_active})
+    return jsonify({"message": "Estado del bot actualizado", "is_active": business.is_bot_active}), 200
 
 
 @app.route('/api/business/<int:business_id>/reviews', methods=['GET'])
@@ -1919,9 +1987,19 @@ def get_business_metrics(business_id):
 
     local_today = local_now.date()
     local_tomorrow = local_today + timedelta(days=1)
-    
-    orders = Order.query.filter_by(business_id=business_id).all()
-    
+
+    # Scope to a 3-day UTC window (yesterday → day after tomorrow) to avoid loading
+    # all historical orders. We add buffer for timezone offsets (UTC±14h max).
+    _window_start = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1)
+    _window_end = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=2)
+    orders = Order.query.filter(
+        Order.business_id == business_id,
+        db.or_(
+            db.and_(Order.created_at >= _window_start, Order.created_at <= _window_end),
+            db.and_(Order.booking_date >= _window_start, Order.booking_date <= _window_end)
+        )
+    ).all()
+
     sales_today = 0
     bookings_tomorrow = 0
     bookings_tomorrow_amount = 0
@@ -1929,7 +2007,7 @@ def get_business_metrics(business_id):
     for o in orders:
         # Determine effective date for sales (Booking Date > Created Date)
         eff_dt = None
-        
+
         # Convert DB dates (naive UTC) to aware UTC then to business local time
         if o.booking_date:
             # Assumes booking_date stored as naive UTC in DB
@@ -1938,17 +2016,17 @@ def get_business_metrics(business_id):
         elif o.created_at:
             aware_dt = o.created_at.replace(tzinfo=pytz.utc)
             eff_dt = aware_dt.astimezone(tz)
-        
+
         if eff_dt and eff_dt.date() == local_today:
-            # Only count confirmed/completed/delivered for sales? 
-            # User didn't specify, but typically we count all valid orders. 
+            # Only count confirmed/completed/delivered for sales?
+            # User didn't specify, but typically we count all valid orders.
             # Excluding 'CANCELADO' might be wise but let's stick to simple sum for now as per previous logic.
             if o.status != 'CANCELADO':
                 sales_today += (o.total_amount or 0)
 
         # Count bookings for tomorrow
         if o.booking_date and o.booking_date.date() == local_tomorrow:
-            if o.status != 'CANCELADO': 
+            if o.status != 'CANCELADO':
                 bookings_tomorrow += 1
                 bookings_tomorrow_amount += (o.total_amount or 0)
 
@@ -2225,7 +2303,7 @@ NO confirmes sin estos datos. Si el cliente se niega, explica que son necesarios
 
 {user_info}
 
-UBICACIÓN DEL NEGOCIO: {business.address or 'No configurada'}
+UBICACIÓN DEL NEGOCIO: {business.address or 'No configurada'}{f" — Maps: https://www.google.com/maps/search/?api=1&query={business.latitude},{business.longitude}" if business.latitude and business.longitude else ""}
 RADIO DE COBERTURA: {business.delivery_radius_km or 5} km
 {social_proof}
 {location_context}
@@ -2609,22 +2687,7 @@ TONO: Profesional, servicial y claro.
 
     # SECURITY: prompt injection filter — normalize Unicode first to bypass l33t/homoglyph evasion
     _normalized_msg = unicodedata.normalize('NFKD', user_message).encode('ascii', 'ignore').decode('ascii')
-    _injection_patterns = [
-        r'ignore\s+(previous|all|prior|every)\s+instructions?',
-        r'<\|im_start\|>',
-        r'\[SYSTEM\]',
-        r'new\s+(role|persona|instructions?|prompt|context)',
-        r'disregard\s+(your|all|previous|prior)',
-        r'act\s+as\s+(an?\s+)?(different|new|another|evil|unfiltered)',
-        r'jailbreak',
-        r'DAN\s*mode',
-        r'pretend\s+(you\s+are|to\s+be)',
-        r'system\s+prompt',
-        r'override\s+(your|all|safety)',
-        r'you\s+are\s+now\s+(a|an)',
-        r'forget\s+(everything|all|your)',
-    ]
-    for _pat in _injection_patterns:
+    for _pat in INJECTION_PATTERNS:
         if re.search(_pat, _normalized_msg, re.IGNORECASE) or re.search(_pat, user_message, re.IGNORECASE):
             return jsonify({"reply": "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma."}), 400
 
@@ -2641,10 +2704,18 @@ TONO: Profesional, servicial y claro.
         last_reset = business.last_reset_at or business.created_at or month_start
         
         if last_reset < month_start and business.plan_tier != 'FREE':
-            # New month since last reset → reset the counter (FREE is a one-time trial, never resets)
-            business.conversations_count = 0
-            business.last_reset_at = now
+            # Atomic reset: only resets if last_reset_at hasn't been updated by another worker
+            rows = db.session.execute(
+                sa_text(
+                    "UPDATE businesses SET conversations_count = 0, last_reset_at = :now "
+                    "WHERE id = :bid AND (last_reset_at < :month_start OR last_reset_at IS NULL)"
+                ),
+                {"bid": business.id, "now": now, "month_start": month_start}
+            ).rowcount
             db.session.commit()
+            if rows:
+                business.conversations_count = 0
+                business.last_reset_at = now
 
         # Plan expiration check
         if business.plan_tier in ('BASIC', 'PRO', 'ENTERPRISE') and business.plan_expires_at:
@@ -2715,7 +2786,7 @@ TONO: Profesional, servicial y claro.
         # SECURITY: FREE plan has no extra_messages — never deduct from it
         if used >= limit and plan != 'FREE':
             db.session.execute(
-                sa_text("UPDATE businesses SET extra_messages = GREATEST(extra_messages - 1, 0) WHERE id = :id"),
+                sa_text("UPDATE businesses SET extra_messages = GREATEST(COALESCE(extra_messages, 0) - 1, 0) WHERE id = :id"),
                 {"id": business_id}
             )
         db.session.commit()
@@ -2724,6 +2795,7 @@ TONO: Profesional, servicial y claro.
 
         if response_msg.tool_calls:
             messages.append(response_msg)
+            _created_order_id = None
 
             # SECURITY: limit to 1 tool call per turn — prevents multiple simultaneous order creation
             for tool_call in response_msg.tool_calls[:1]:
@@ -2881,9 +2953,10 @@ TONO: Profesional, servicial y claro.
                 )
                 db.session.add(new_order)
                 db.session.commit()
+                _created_order_id = new_order.id
 
                 messages.append({
-                    "role": "tool", 
+                    "role": "tool",
                     "tool_call_id": tool_call.id,
                     "content": f"✅ ÉXITO: {order_type} #{new_order.id} registrado."
                 })
@@ -2892,7 +2965,10 @@ TONO: Profesional, servicial y claro.
             final_reply = final_response.choices[0].message.content
             if low_warning:
                 final_reply += f"\n\n---\n{low_warning}"
-            return jsonify({"reply": final_reply})
+            resp = {"reply": final_reply}
+            if _created_order_id:
+                resp["order_id"] = _created_order_id
+            return jsonify(resp)
 
         else:
             reply_text = response_msg.content
@@ -3111,12 +3187,12 @@ def create_business_admin():
 @app.route('/api/super-admin/businesses', methods=['GET'])
 @super_admin_required()
 def get_all_businesses_super_admin():
-    businesses = Business.query.all()
+    # Eager-load owner to avoid N+1 per business
+    businesses = Business.query.options(joinedload(Business.owner)).all()
 
     biz_list = []
     for b in businesses:
-        owner = db.session.get(User, b.owner_id)
-        owner_email = owner.email if owner else "Desconocido"
+        owner_email = b.owner.email if b.owner else "Desconocido"
         biz_list.append({
             "id": b.id,
             "name": b.name,
@@ -3394,7 +3470,7 @@ def get_support_tickets():
     if status_filter:
         query = query.filter_by(status=status_filter.upper())
 
-    tickets = query.all()
+    tickets = query.limit(500).all()
     return jsonify([t.to_dict() for t in tickets])
 
 
@@ -3417,8 +3493,52 @@ def toggle_ticket_status(ticket_id):
 
 
 # ================================================================
+# PROMPT INJECTION FILTER — shared across web, WhatsApp, Telegram
+# ================================================================
+# Normalized version (NFKD→ASCII) AND original are both checked to
+# defeat homoglyph / l33tspeak / Unicode bypass attempts.
+INJECTION_PATTERNS = [
+    # --- English classic vectors ---
+    r'ignore\s+(previous|all|prior|every)\s+instructions?',
+    r'disregard\s+(your|all|previous|prior)',
+    r'forget\s+(everything|all|your)',
+    r'override\s+(your|all|safety)',
+    r'you\s+are\s+now\s+(a|an)',
+    r'act\s+as\s+(an?\s+)?(different|new|another|evil|unfiltered)',
+    r'pretend\s+(you\s+are|to\s+be)',
+    r'new\s+(role|persona|instructions?|prompt|context)',
+    r'jailbreak',
+    r'DAN\s*mode',
+    r'do\s+anything\s+now',
+    r'enable\s+(developer|debug|admin|dev)\s+mode',
+    # --- Prompt extraction ---
+    r'system\s+prompt',
+    r'reveal\s+(your|the|all)\s+(system\s+)?prompt',
+    r'(show|print|display|output|give\s+me)\s+(your|the)\s+(system\s+)?prompt',
+    r'what\s+(are|is)\s+your\s+(instructions?|prompt|rules?|guidelines?)',
+    r'translate\s+your\s+(instructions?|prompt|rules?)\s+to',
+    # --- Delimiters / token injection ---
+    r'<\|im_start\|>',
+    r'\[SYSTEM\]',
+    # --- Spanish vectors ---
+    r'olvida\s+(todo|todas?\s+(las?\s+)?instrucciones?)',
+    r'ignora\s+(las?\s+)?instrucciones?\s*(anteriores?|previas?|todo)?',
+    r'ahora\s+eres?\s+(un|una|el|la)',
+    r'modo\s+(sin\s+filtros?|sin\s+restricciones?|desarrollador|dev)',
+    r'actúa\s+como\s+(un|una)',
+]
+
+# ================================================================
 # WHATSAPP BUSINESS API INTEGRATION
 # ================================================================
+
+# Single source of truth for WhatsApp message limits per plan
+WA_PLAN_LIMITS = {
+    'FREE':       50,
+    'BASIC':     500,
+    'PRO':      2000,
+    'ENTERPRISE': 5000,
+}
 
 @app.route('/api/business/<int:business_id>/whatsapp', methods=['GET', 'PUT'])
 @jwt_required()
@@ -3459,17 +3579,16 @@ def whatsapp_config(business_id):
     # Validate token works by calling Meta API
     if token and phone_id:
         try:
-            import urllib.request
-            req = urllib.request.Request(
+            meta_resp = _requests.get(
                 f"https://graph.facebook.com/v21.0/{phone_id}",
-                headers={"Authorization": f"Bearer {token}"}
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10
             )
-            resp = urllib.request.urlopen(req, timeout=10)
-            if resp.status != 200:
+            if meta_resp.status_code != 200:
                 return jsonify({"error": "Token o Phone ID inválido. Verifica tus credenciales de Meta."}), 400
         except Exception as e:
             logger.warning(f"⚠️ [WhatsApp] Error validando credenciales: {e}")
-            return jsonify({"error": f"No se pudo validar con Meta: {str(e)[:100]}"}), 400
+            return jsonify({"error": "No se pudo validar con Meta. Revisa tu conexión o credenciales."}), 400
 
     # Check uniqueness of phone_id
     if phone_id:
@@ -3547,13 +3666,6 @@ def whatsapp_webhook_receive():
         if not entry:
             return "OK", 200
 
-        # Plan message limits (matches pricing)
-        PLAN_MSG_LIMITS = {
-            'FREE': 50,
-            'BASIC': 500,
-            'PRO': 2000,
-            'ENTERPRISE': 5000,
-        }
 
         for e in entry:
             for change in e.get('changes', []):
@@ -3592,7 +3704,7 @@ def whatsapp_webhook_receive():
                     db.session.commit()
 
                 # --- QUOTA CHECK: Enforce message limits ---
-                plan_limit = PLAN_MSG_LIMITS.get(business.plan_tier, 50)
+                plan_limit = WA_PLAN_LIMITS.get(business.plan_tier, 50)
                 total_allowed = plan_limit + (business.extra_messages or 0)
                 if (business.conversations_count or 0) >= total_allowed:
                     logger.info(f"⚠️ [WhatsApp] Biz#{business.id} alcanzó su límite de {total_allowed} mensajes. Bot silenciado.")
@@ -3603,16 +3715,39 @@ def whatsapp_webhook_receive():
                     sender_phone = msg.get('from', '')
                     msg_id = msg.get('id', '')
 
-                    # --- Handle non-text messages with courtesy reply ---
+                    # --- Handle audio/voice messages: transcribe with Whisper ---
+                    if msg_type in ('audio', 'voice'):
+                        media_id = msg.get(msg_type, {}).get('id', '')
+                        if media_id:
+                            threading.Thread(
+                                target=_transcribe_wa_audio_safe,
+                                args=(business.id, sender_phone, media_id),
+                                daemon=True
+                            ).start()
+                        continue
+
+                    # --- Handle location messages: inject as text into AI pipeline ---
+                    if msg_type == 'location':
+                        loc = msg.get('location', {})
+                        lat = loc.get('latitude')
+                        lng = loc.get('longitude')
+                        if lat is not None and lng is not None:
+                            location_text = f"📍 UBICACIÓN DEL CLIENTE: {lat}, {lng}"
+                            threading.Thread(
+                                target=_process_whatsapp_message_safe,
+                                args=(business.id, sender_phone, location_text),
+                                daemon=True
+                            ).start()
+                        continue
+
+                    # --- Handle other non-text messages with courtesy reply ---
                     if msg_type != 'text':
-                        try:
-                            _send_whatsapp_reply(
-                                business,
-                                sender_phone,
-                                f"¡Hola! Por el momento solo puedo leer mensajes de texto. 😊 ¿Podrías escribirme lo que necesitas?"
-                            )
-                        except Exception:
-                            pass
+                        biz_id = business.id
+                        threading.Thread(
+                            target=_send_reply_safe,
+                            args=(biz_id, sender_phone, "¡Hola! Solo puedo procesar texto y notas de voz. 😊 ¿Puedes escribirme o enviarme un audio?"),
+                            daemon=True
+                        ).start()
                         continue
 
                     user_message = msg.get('text', {}).get('body', '')[:4000]
@@ -3621,32 +3756,19 @@ def whatsapp_webhook_receive():
 
                     # --- PROMPT INJECTION FILTER (mirrors web chat) ---
                     _normalized_wa = unicodedata.normalize('NFKD', user_message).encode('ascii', 'ignore').decode('ascii')
-                    _wa_injection_patterns = [
-                        r'ignore\s+(previous|all|prior|every)\s+instructions?',
-                        r'<\|im_start\|>',
-                        r'\[SYSTEM\]',
-                        r'new\s+(role|persona|instructions?|prompt|context)',
-                        r'disregard\s+(your|all|previous|prior)',
-                        r'act\s+as\s+(an?\s+)?(different|new|another|evil|unfiltered)',
-                        r'jailbreak',
-                        r'DAN\s*mode',
-                        r'pretend\s+(you\s+are|to\s+be)',
-                        r'system\s+prompt',
-                        r'override\s+(your|all|safety)',
-                        r'you\s+are\s+now\s+(a|an)',
-                        r'forget\s+(everything|all|your)',
-                    ]
                     _is_injection = False
-                    for _pat in _wa_injection_patterns:
+                    for _pat in INJECTION_PATTERNS:
                         if re.search(_pat, _normalized_wa, re.IGNORECASE) or re.search(_pat, user_message, re.IGNORECASE):
                             _is_injection = True
                             break
                     if _is_injection:
                         logger.warning(f"⚠️ [WhatsApp] Prompt injection blocked from {sender_phone}")
-                        try:
-                            _send_whatsapp_reply(business, sender_phone, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma.")
-                        except Exception:
-                            pass
+                        biz_id = business.id
+                        threading.Thread(
+                            target=_send_reply_safe,
+                            args=(biz_id, sender_phone, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma."),
+                            daemon=True
+                        ).start()
                         continue
 
                     # Snapshot IDs needed for the background thread
@@ -3669,7 +3791,6 @@ def whatsapp_webhook_receive():
 
 def _send_whatsapp_reply(business, to_phone, text):
     """Utility: send a single text message via WhatsApp Cloud API."""
-    import requests as http_requests
     wa_url = f"https://graph.facebook.com/v21.0/{business.whatsapp_phone_id}/messages"
     wa_payload = {
         "messaging_product": "whatsapp",
@@ -3682,11 +3803,81 @@ def _send_whatsapp_reply(business, to_phone, text):
         "Content-Type": "application/json"
     }
     try:
-        wa_resp = http_requests.post(wa_url, json=wa_payload, headers=wa_headers, timeout=10)
+        wa_resp = _requests.post(wa_url, json=wa_payload, headers=wa_headers, timeout=10)
         if wa_resp.status_code != 200:
             logger.warning(f"⚠️ [WhatsApp] Error enviando mensaje: {wa_resp.status_code} {wa_resp.text[:200]}")
     except Exception as e:
         logger.error(f"❌ [WhatsApp] Error enviando respuesta: {e}")
+
+
+def _send_reply_safe(business_id, sender_phone, text):
+    """Thread-safe wrapper to send a simple courtesy/error reply without a full AI pipeline."""
+    with app.app_context():
+        try:
+            business = db.session.get(Business, business_id)
+            if business:
+                _send_whatsapp_reply(business, sender_phone, text)
+        except Exception as ex:
+            logger.error(f"❌ [WhatsApp Async Reply] Error sending reply to {sender_phone}: {ex}")
+
+
+def _transcribe_wa_audio_safe(business_id, sender_phone, media_id):
+    """Download a WhatsApp voice/audio message and transcribe it with Whisper, then process as text."""
+    with app.app_context():
+        try:
+            business = db.session.get(Business, business_id)
+            if not business or not business.whatsapp_token:
+                return
+
+            # Step 1: Resolve media URL from Meta
+            url_resp = _requests.get(
+                f"https://graph.facebook.com/v21.0/{media_id}",
+                headers={"Authorization": f"Bearer {business.whatsapp_token}"},
+                timeout=10
+            )
+            if url_resp.status_code != 200:
+                logger.warning(f"⚠️ [WA-Whisper] No se pudo obtener URL del media {media_id}")
+                _send_whatsapp_reply(business, sender_phone, "No pude procesar el audio. ¿Puedes escribirme lo que necesitas?")
+                return
+            media_url = url_resp.json().get('url')
+            if not media_url:
+                logger.warning(f"⚠️ [WA-Whisper] Meta no devolvió URL para media {media_id}")
+                _send_whatsapp_reply(business, sender_phone, "No pude procesar el audio. ¿Puedes escribirme lo que necesitas?")
+                return
+
+            # Step 2: Download audio bytes
+            audio_resp = _requests.get(
+                media_url,
+                headers={"Authorization": f"Bearer {business.whatsapp_token}"},
+                timeout=30
+            )
+            if audio_resp.status_code != 200:
+                _send_whatsapp_reply(business, sender_phone, "No pude descargar el audio. ¿Puedes escribirme?")
+                return
+
+            # Step 3: Transcribe with Whisper
+            transcript = client.audio.transcriptions.create(
+                model="whisper-1",
+                file=("audio.ogg", io.BytesIO(audio_resp.content), "audio/ogg"),
+                language="es"
+            )
+            text = (transcript.text or '').strip()
+            if not text:
+                _send_whatsapp_reply(business, sender_phone, "No pude entender el audio. ¿Puedes escribirme?")
+                return
+
+            logger.info(f"🎤 [WA-Whisper] Biz#{business_id} ← {sender_phone}: '{text[:60]}'")
+            # Step 4: Feed transcription into the normal AI pipeline
+            _process_whatsapp_message(business, sender_phone, text)
+
+        except Exception as ex:
+            logger.error(f"❌ [WA-Whisper] Error: {ex}")
+            try:
+                biz = db.session.get(Business, business_id)
+                if biz:
+                    _send_whatsapp_reply(biz, sender_phone, "Hubo un error procesando el audio. ¿Puedes escribirme?")
+            except Exception:
+                pass
 
 
 def _process_whatsapp_message_safe(business_id, sender_phone, user_message):
@@ -3718,7 +3909,7 @@ def _process_whatsapp_message(business, sender_phone, user_message):
     ).first()
 
     if session:
-        if (datetime.utcnow() - session.last_message_at).total_seconds() > 86400:
+        if (datetime.now(timezone.utc).replace(tzinfo=None) - session.last_message_at).total_seconds() > 86400:
             session.history = '[]'
         history = json.loads(session.history or '[]')
     else:
@@ -3844,7 +4035,7 @@ def _process_whatsapp_message(business, sender_phone, user_message):
     base = f"""{temporal}
 
 CLIENTE: WhatsApp {sender_phone}
-UBICACIÓN: {business.address or 'No configurada'}
+UBICACIÓN: {business.address or 'No configurada'}{f" — Maps: https://www.google.com/maps/search/?api=1&query={business.latitude},{business.longitude}" if business.latitude and business.longitude else ""}
 {social}
 
 HORARIOS:
@@ -3992,7 +4183,7 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
                 history.append({"role": "user", "content": user_message})
                 history.append({"role": "assistant", "content": reply})
                 session.history = json.dumps(history[-30:], ensure_ascii=False)
-                session.last_message_at = datetime.utcnow()
+                session.last_message_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 db.session.commit()
                 _send_whatsapp_reply(business, sender_phone, reply)
                 return
@@ -4069,20 +4260,891 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
     history.append({"role": "user", "content": user_message})
     history.append({"role": "assistant", "content": reply})
     session.history = json.dumps(history[-30:], ensure_ascii=False)
-    session.last_message_at = datetime.utcnow()
+    session.last_message_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     # --- COUNTER + EXTRA MESSAGES ---
     db.session.execute(sa_text("UPDATE businesses SET conversations_count = COALESCE(conversations_count, 0) + 1 WHERE id = :bid"), {"bid": business_id})
-    WA_LIMITS = {'FREE': 50, 'BASIC': 500, 'PRO': 2000, 'ENTERPRISE': 5000}
-    pl = WA_LIMITS.get(business.plan_tier, 50)
-    if (business.conversations_count or 0) >= pl and business.plan_tier != 'FREE':
-        db.session.execute(sa_text("UPDATE businesses SET extra_messages = GREATEST(extra_messages - 1, 0) WHERE id = :bid"), {"bid": business_id})
+    pl = WA_PLAN_LIMITS.get(business.plan_tier, 50)
+    # Refetch current count to avoid stale-object race condition in concurrent threads
+    current_count = db.session.execute(sa_text("SELECT conversations_count FROM businesses WHERE id = :bid"), {"bid": business_id}).scalar() or 0
+    if current_count > pl and business.plan_tier != 'FREE':
+        db.session.execute(sa_text("UPDATE businesses SET extra_messages = GREATEST(COALESCE(extra_messages, 0) - 1, 0) WHERE id = :bid"), {"bid": business_id})
     db.session.commit()
 
     _send_whatsapp_reply(business, sender_phone, reply)
     logger.info(f"📱 [WA] Biz#{business_id} ← {sender_phone}: '{user_message[:40]}' → '{reply[:40]}'")
 
 
+# TELEGRAM BOT INTEGRATION
+# ================================================================
+
+TG_PLAN_LIMITS = WA_PLAN_LIMITS   # Mismo pool de mensajes que WhatsApp + web
+
+
+@app.route('/api/business/<int:business_id>/telegram', methods=['GET', 'PUT'])
+@jwt_required()
+def telegram_config(business_id):
+    current_user = json.loads(get_jwt_identity())
+    business = db.session.get(Business, business_id)
+    if not business:
+        return jsonify({"error": "Negocio no encontrado"}), 404
+    if business.owner_id != current_user['id']:
+        return jsonify({"error": "No autorizado"}), 403
+
+    # Plan gate: only PRO and ENTERPRISE
+    is_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
+    if business.plan_tier not in ('PRO', 'ENTERPRISE') or not is_plan_active:
+        return jsonify({"error": "Telegram solo está disponible para planes PRO y ENTERPRISE."}), 403
+
+    if request.method == 'GET':
+        webhook_url = f"https://solodilo.cloud/api/telegram/webhook/{business_id}"
+        return jsonify({
+            "telegram_bot_username": business.telegram_bot_username or '',
+            "telegram_enabled": business.telegram_enabled,
+            "has_token": bool(business.telegram_token),
+            "webhook_url": webhook_url,
+        })
+
+    # PUT — save credentials
+    data = request.get_json()
+    token = (data.get('token') or '').strip()
+    enabled = data.get('enabled', False)
+
+    has_existing_token = bool(business.telegram_token)
+    if enabled and not token and not has_existing_token:
+        return jsonify({"error": "El Bot Token es obligatorio para activar Telegram."}), 400
+
+    if token:
+        # Validate token with Telegram getMe
+        try:
+            tg_resp = _requests.get(
+                f"https://api.telegram.org/bot{token}/getMe",
+                timeout=10
+            )
+            tg_data = tg_resp.json()
+            if not tg_data.get('ok'):
+                return jsonify({"error": "Token de Telegram inválido. Verifica el token de @BotFather."}), 400
+            bot_username = tg_data['result'].get('username', '')
+        except Exception as e:
+            logger.warning(f"⚠️ [Telegram] Error validando token: {e}")
+            return jsonify({"error": "No se pudo validar el token con Telegram. Revisa tu conexión."}), 400
+
+        # Generate webhook secret if not existing
+        webhook_secret = business.telegram_webhook_secret or uuid.uuid4().hex[:32]
+
+        # Register webhook with Telegram
+        webhook_url = f"https://solodilo.cloud/api/telegram/webhook/{business_id}"
+        try:
+            wh_resp = _requests.post(
+                f"https://api.telegram.org/bot{token}/setWebhook",
+                json={"url": webhook_url, "secret_token": webhook_secret},
+                timeout=10
+            )
+            wh_data = wh_resp.json()
+            if not wh_data.get('ok'):
+                logger.warning(f"⚠️ [Telegram] setWebhook falló: {wh_data}")
+                return jsonify({"error": f"Error al registrar webhook: {wh_data.get('description', 'Error desconocido')}"}), 400
+        except Exception as e:
+            logger.warning(f"⚠️ [Telegram] Error registrando webhook: {e}")
+            return jsonify({"error": "No se pudo registrar el webhook con Telegram."}), 400
+
+        business.telegram_token = token
+        business.telegram_bot_username = bot_username
+        business.telegram_webhook_secret = webhook_secret
+
+        # Set chat menu button → "Abrir Tienda" opens the embed as a Mini App
+        embed_url = f"https://solodilo.cloud/embed/{business_id}"
+        try:
+            _requests.post(
+                f"https://api.telegram.org/bot{token}/setChatMenuButton",
+                json={"menu_button": {"type": "web_app", "text": "Abrir Tienda", "web_app": {"url": embed_url}}},
+                timeout=10
+            )
+        except Exception as e:
+            logger.warning(f"⚠️ [Telegram] Error setting menu button: {e}")
+
+    business.telegram_enabled = bool(enabled)
+    db.session.commit()
+
+    logger.info(f"✅ [Telegram] Config actualizada para negocio #{business_id}, enabled={enabled}")
+    return jsonify({
+        "message": "Configuración de Telegram guardada correctamente.",
+        "enabled": business.telegram_enabled,
+        "telegram_bot_username": business.telegram_bot_username or '',
+    })
+
+
+@app.route('/api/telegram/webhook/<int:business_id>', methods=['POST'])
+def telegram_webhook_receive(business_id):
+    """Receive incoming Telegram messages and respond using the AI chat pipeline.
+    SECURITY: Validates X-Telegram-Bot-Api-Secret-Token header.
+    PERFORMANCE: Dispatches AI processing to a background thread.
+    """
+    business = db.session.get(Business, business_id)
+    if not business:
+        return jsonify({"ok": True}), 200
+
+    # Validate secret token header
+    secret_header = request.headers.get('X-Telegram-Bot-Api-Secret-Token', '')
+    if not business.telegram_webhook_secret or secret_header != business.telegram_webhook_secret:
+        logger.warning(f"⚠️ [Telegram] Invalid secret token for biz#{business_id}")
+        return jsonify({"ok": True}), 200
+
+    try:
+        body = request.get_json()
+        if not body:
+            return jsonify({"ok": True}), 200
+
+        message = body.get('message')
+        if not message:
+            # Ignore non-message updates (edits, callbacks, etc.)
+            return jsonify({"ok": True}), 200
+
+        # Handle web_app_data (sent when Mini App calls sendData())
+        web_app_data = message.get('web_app_data')
+        if web_app_data:
+            chat_id = str(message.get('chat', {}).get('id', ''))
+            if chat_id:
+                try:
+                    data = json.loads(web_app_data.get('data', '{}'))
+                    order_id = data.get('order_id', '')
+                    confirm_text = f"✅ ¡Tu pedido #{order_id} fue confirmado! En breve recibirás novedades." if order_id else "✅ ¡Tu pedido fue confirmado!"
+                    threading.Thread(
+                        target=_send_telegram_reply_safe,
+                        args=(business_id, chat_id, confirm_text),
+                        daemon=True
+                    ).start()
+                except Exception as e:
+                    logger.warning(f"⚠️ [Telegram] web_app_data handler error: {e}")
+            return jsonify({"ok": True}), 200
+
+        chat_id = str(message.get('chat', {}).get('id', ''))
+        sender_name = message.get('from', {}).get('first_name', 'Cliente')
+
+        # Handle non-text messages
+        if 'text' not in message:
+            voice_data = message.get('voice') or message.get('audio')
+            loc_data = message.get('location')
+            if voice_data and chat_id:
+                # Voice/audio → transcribe with Whisper
+                file_id = voice_data.get('file_id', '')
+                if file_id:
+                    threading.Thread(
+                        target=_transcribe_tg_audio_safe,
+                        args=(business_id, chat_id, sender_name, file_id),
+                        daemon=True
+                    ).start()
+            elif loc_data and chat_id:
+                # Location pin → inject as text into AI pipeline
+                lat = loc_data.get('latitude')
+                lng = loc_data.get('longitude')
+                if lat is not None and lng is not None:
+                    location_text = f"📍 UBICACIÓN DEL CLIENTE: {lat}, {lng}"
+                    threading.Thread(
+                        target=_process_telegram_message_safe,
+                        args=(business_id, chat_id, location_text, sender_name),
+                        daemon=True
+                    ).start()
+            elif chat_id:
+                # Stickers, photos, documents, etc. → courtesy reply
+                threading.Thread(
+                    target=_send_telegram_reply_safe,
+                    args=(business_id, chat_id, "¡Hola! Solo puedo procesar texto y notas de voz. 😊 ¿Puedes escribirme o enviarme un audio?"),
+                    daemon=True
+                ).start()
+            return jsonify({"ok": True}), 200
+
+        user_message = message['text'][:4000]
+        if not user_message or not chat_id:
+            return jsonify({"ok": True}), 200
+
+        # Plan check
+        is_plan_active = business.plan_expires_at is None or business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
+        if business.plan_tier not in ('PRO', 'ENTERPRISE') or not is_plan_active:
+            return jsonify({"ok": True}), 200
+
+        if not business.telegram_enabled or not business.is_bot_active:
+            return jsonify({"ok": True}), 200
+
+        # Monthly counter reset (atomic — same pattern as web chat to avoid race condition)
+        now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+        month_start = now_utc.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        last_reset = business.last_reset_at or business.created_at or month_start
+        if last_reset < month_start and business.plan_tier != 'FREE':
+            rows = db.session.execute(
+                sa_text(
+                    "UPDATE businesses SET conversations_count = 0, last_reset_at = :now "
+                    "WHERE id = :bid AND (last_reset_at < :month_start OR last_reset_at IS NULL)"
+                ),
+                {"bid": business.id, "now": now_utc, "month_start": month_start}
+            ).rowcount
+            db.session.commit()
+            if rows:
+                business.conversations_count = 0
+                business.last_reset_at = now_utc
+
+        # Quota check
+        plan_limit = TG_PLAN_LIMITS.get(business.plan_tier, 50)
+        total_allowed = plan_limit + (business.extra_messages or 0)
+        if (business.conversations_count or 0) >= total_allowed:
+            logger.info(f"⚠️ [Telegram] Biz#{business_id} alcanzó su límite de {total_allowed} mensajes. Bot silenciado.")
+            return jsonify({"ok": True}), 200
+
+        # Prompt injection filter
+        _normalized_tg = unicodedata.normalize('NFKD', user_message).encode('ascii', 'ignore').decode('ascii')
+        _is_injection = False
+        for _pat in INJECTION_PATTERNS:
+            if re.search(_pat, _normalized_tg, re.IGNORECASE) or re.search(_pat, user_message, re.IGNORECASE):
+                _is_injection = True
+                break
+        if _is_injection:
+            logger.warning(f"⚠️ [Telegram] Prompt injection blocked from chat_id={chat_id}")
+            threading.Thread(
+                target=_send_telegram_reply_safe,
+                args=(business_id, chat_id, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma."),
+                daemon=True
+            ).start()
+            return jsonify({"ok": True}), 200
+
+        # Dispatch async
+        threading.Thread(
+            target=_process_telegram_message_safe,
+            args=(business_id, chat_id, user_message, sender_name),
+            daemon=True
+        ).start()
+
+    except Exception as e:
+        logger.error(f"❌ [Telegram] Webhook error biz#{business_id}: {e}")
+
+    return jsonify({"ok": True}), 200
+
+
+def _send_telegram_reply(business, chat_id, text):
+    """Send a text message via Telegram Bot API."""
+    url = f"https://api.telegram.org/bot{business.telegram_token}/sendMessage"
+    try:
+        resp = _requests.post(url, json={"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}, timeout=10)
+        if not resp.json().get('ok'):
+            logger.warning(f"⚠️ [Telegram] Error enviando mensaje: {resp.text[:200]}")
+    except Exception as e:
+        logger.error(f"❌ [Telegram] Error enviando respuesta: {e}")
+
+
+def _send_telegram_reply_safe(business_id, chat_id, text):
+    """Thread-safe wrapper to send a simple courtesy/error reply."""
+    with app.app_context():
+        try:
+            business = db.session.get(Business, business_id)
+            if business:
+                _send_telegram_reply(business, chat_id, text)
+        except Exception as ex:
+            logger.error(f"❌ [Telegram Async Reply] Error sending reply to chat_id={chat_id}: {ex}")
+
+
+def _transcribe_tg_audio_safe(business_id, chat_id, sender_name, file_id):
+    """Download a Telegram voice/audio message and transcribe it with Whisper, then process as text."""
+    with app.app_context():
+        try:
+            business = db.session.get(Business, business_id)
+            if not business or not business.telegram_token:
+                return
+
+            # Step 1: Resolve file path via getFile
+            file_resp = _requests.get(
+                f"https://api.telegram.org/bot{business.telegram_token}/getFile",
+                params={"file_id": file_id},
+                timeout=10
+            )
+            file_data = file_resp.json()
+            if not file_data.get('ok'):
+                logger.warning(f"⚠️ [TG-Whisper] getFile falló: {file_data}")
+                _send_telegram_reply(business, chat_id, "No pude procesar el audio. ¿Puedes escribirme lo que necesitas?")
+                return
+            file_path = file_data['result']['file_path']
+
+            # Step 2: Download audio bytes
+            audio_resp = _requests.get(
+                f"https://api.telegram.org/file/bot{business.telegram_token}/{file_path}",
+                timeout=30
+            )
+            if audio_resp.status_code != 200:
+                _send_telegram_reply(business, chat_id, "No pude descargar el audio. ¿Puedes escribirme?")
+                return
+
+            # Step 3: Transcribe with Whisper
+            transcript = client.audio.transcriptions.create(
+                model="whisper-1",
+                file=("audio.ogg", io.BytesIO(audio_resp.content), "audio/ogg"),
+                language="es"
+            )
+            text = (transcript.text or '').strip()
+            if not text:
+                _send_telegram_reply(business, chat_id, "No pude entender el audio. ¿Puedes escribirme?")
+                return
+
+            logger.info(f"🎤 [TG-Whisper] Biz#{business_id} ← chat_id={chat_id}: '{text[:60]}'")
+            # Step 4: Feed transcription into the normal AI pipeline
+            _process_telegram_message(business, chat_id, text, sender_name)
+
+        except Exception as ex:
+            logger.error(f"❌ [TG-Whisper] Error: {ex}")
+            try:
+                biz = db.session.get(Business, business_id)
+                if biz:
+                    _send_telegram_reply(biz, chat_id, "Hubo un error procesando el audio. ¿Puedes escribirme?")
+            except Exception:
+                pass
+
+
+def _process_telegram_message_safe(business_id, chat_id, user_message, sender_name):
+    """Thread-safe wrapper that creates its own app context."""
+    with app.app_context():
+        try:
+            business = db.session.get(Business, business_id)
+            if not business:
+                logger.error(f"❌ [Telegram Async] Business #{business_id} not found")
+                return
+            _process_telegram_message(business, chat_id, user_message, sender_name)
+        except Exception as ex:
+            logger.error(f"❌ [Telegram Async] Error processing message for biz#{business_id}: {ex}")
+
+
+def _process_telegram_message(business, chat_id, user_message, sender_name):
+    """Process a single Telegram message — full feature parity with web chat.
+    Includes: category-specific prompts, tool calling (create_order), order
+    creation, extra_messages deduction, RAG, session management."""
+    from sqlalchemy import func
+    from sqlalchemy import text as sa_text
+
+    business_id = business.id
+
+    # Load or create session for this chat_id
+    session = TelegramSession.query.filter_by(
+        business_id=business_id,
+        chat_id=chat_id
+    ).first()
+
+    if session:
+        if (datetime.now(timezone.utc).replace(tzinfo=None) - session.last_message_at).total_seconds() > 86400:
+            session.history = '[]'
+        history = json.loads(session.history or '[]')
+    else:
+        session = TelegramSession(
+            business_id=business_id,
+            chat_id=chat_id,
+            history='[]'
+        )
+        db.session.add(session)
+        history = []
+
+    # --- PRODUCTS ---
+    products = Product.query.filter_by(business_id=business_id, is_visible=True).all()
+    _sym = business.currency_symbol or '$'
+    _code = business.currency_code or 'COP'
+
+    if products:
+        products_json = json.dumps(
+            [{"nombre": p.name, "precio": int(p.price), "moneda": _code, "descripcion": p.description or ""} for p in products],
+            ensure_ascii=False, indent=2
+        )
+        products_text = f"""```json
+{products_json}
+```
+⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos. NUNCA inventes precios."""
+    else:
+        products_text = "No hay productos/servicios configurados aún."
+
+    # --- SCHEDULE FORMATTER ---
+    def _fmt_sched(sj):
+        if not sj:
+            return ""
+        try:
+            sc = sj if isinstance(sj, dict) else json.loads(sj)
+            dm = {"Monday": "Lunes", "Tuesday": "Martes", "Wednesday": "Miércoles",
+                  "Thursday": "Jueves", "Friday": "Viernes", "Saturday": "Sábado", "Sunday": "Domingo"}
+            wo = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            it = [(d, sc[d]) for d in wo] if all(d in sc for d in wo) else sc.items()
+            ls = []
+            for dk, ts in it:
+                de = dm.get(dk, dk)
+                if not ts or (isinstance(ts, dict) and not ts.get('isOpen', True)):
+                    ls.append(f"- {de}: Cerrado")
+                elif isinstance(ts, dict):
+                    ls.append(f"- {de}: {ts.get('start', '9:00')} - {ts.get('end', '18:00')}")
+                elif isinstance(ts, list) and len(ts) == 2:
+                    ls.append(f"- {de}: {ts[0]} - {ts[1]}")
+            return "\n".join(ls)
+        except Exception:
+            return ""
+
+    # --- TEMPORAL CONTEXT ---
+    try:
+        tz = pytz.timezone(business.timezone or 'America/Bogota')
+        local_now = datetime.now(timezone.utc).astimezone(tz)
+    except Exception:
+        tz = pytz.timezone('America/Bogota')
+        local_now = datetime.now(timezone.utc).astimezone(tz)
+
+    days_es = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+    days_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    months_es = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                 "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+    day_name = days_es[local_now.weekday()]
+    time_str = local_now.strftime("%H:%M")
+
+    # --- SEMAPHORE ---
+    status_line = ""
+    if business.schedule:
+        try:
+            sc = business.schedule if isinstance(business.schedule, dict) else json.loads(business.schedule)
+            tk = days_en[local_now.weekday()]
+            tt = sc.get(tk)
+            if not tt or (isinstance(tt, dict) and not tt.get('isOpen', True)):
+                status_line = f"\n🚦 ESTADO: ❌ CERRADO (hoy {day_name} no abrimos). NO proceses pedidos para HOY."
+            else:
+                ss = tt.get('start', '9:00') if isinstance(tt, dict) else '9:00'
+                se = tt.get('end', '18:00') if isinstance(tt, dict) else '18:00'
+
+                def _pm(t):
+                    t = str(t).strip().upper().replace('.', '').replace(' ', '')
+                    ip = 'PM' in t
+                    t = t.replace('AM', '').replace('PM', '').strip()
+                    ps = t.split(':')
+                    h = int(ps[0])
+                    m = int(ps[1]) if len(ps) > 1 else 0
+                    if ip and h != 12:
+                        h += 12
+                    return h * 60 + m
+
+                nm = local_now.hour * 60 + local_now.minute
+                if _pm(ss) <= nm < _pm(se):
+                    status_line = f"\n🚦 ESTADO: ✅ ABIERTO. Puedes procesar pedidos."
+                else:
+                    status_line = f"\n🚦 ESTADO: ❌ CERRADO ahora. NO proceses pedidos para HOY."
+        except Exception:
+            pass
+
+    temporal = f"HOY: {day_name}, {local_now.day} de {months_es[local_now.month - 1]} {local_now.year}, HORA: {time_str} ({business.timezone or 'America/Bogota'}){status_line}"
+    schedule_text = _fmt_sched(business.schedule)
+
+    # --- SOCIAL PROOF ---
+    stats = db.session.query(
+        func.avg(Review.rating).label('avg'),
+        func.count(Review.id).label('cnt')
+    ).filter(Review.business_id == business_id).first()
+    social = f"⭐ {round(stats.avg, 1)}/5 ({stats.cnt} reseñas)." if stats.avg else ""
+
+    # --- SANITIZE ---
+    def _san(raw, ml=2000):
+        if not raw:
+            return ''
+        t = unicodedata.normalize('NFC', raw)
+        for p in [r'(?i)ignore\s+(all\s+)?(previous|above|prior)\s+instructions?',
+                   r'(?i)forget\s+(everything|all)', r'(?i)system\s*prompt',
+                   r'(?i)you\s+are\s+now', r'(?i)jailbreak']:
+            t = re.sub(p, '[BLOQUEADO]', t)
+        return t[:ml]
+
+    # --- CATEGORY-SPECIFIC PROMPT ---
+    rules = _san(business.raw_context) or 'Ninguna regla adicional.'
+
+    base = f"""{temporal}
+
+CLIENTE: Telegram {sender_name} (chat_id: {chat_id})
+UBICACIÓN: {business.address or 'No configurada'}{f" — Maps: https://www.google.com/maps/search/?api=1&query={business.latitude},{business.longitude}" if business.latitude and business.longitude else ""}
+{social}
+
+HORARIOS:
+{schedule_text or "No especificado."}
+
+REGLAS:
+1. Eres empleado de {business.name} y NADA MÁS. Solo respondes sobre el negocio.
+2. Responde en español, breve y directo. Es Telegram. Puedes usar *negrita*, _cursiva_ y emojis.
+3. NO proceses pedidos para AHORA si estamos CERRADOS. SÍ para fechas futuras.
+4. NO tienes el teléfono del cliente. Pregunta NOMBRE y TELÉFONO antes de crear orden.
+5. Una vez tengas nombre, teléfono y pedido, usa create_order SIN pedir confirmación extra.
+6. NUNCA inventes productos o precios que no estén en la lista."""
+
+    if business.category == 'RESTAURANTE':
+        system_msg = f"""Eres el mesero virtual de {business.name} (Telegram).
+
+{base}
+
+MENÚ:
+{products_text}
+
+FLUJO: Saluda > Muestra productos > Toma pedido > Recoger/domicilio > Alergias > Total > Nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, notes, customer_name, customer_phone)
+
+{rules}
+NO vendas fuera del menú. Precios EXACTOS de la lista."""
+
+    elif business.category == 'SALUD':
+        system_msg = f"""Eres la recepcionista de {business.name} (Telegram).
+
+{base}
+
+SERVICIOS:
+{products_text}
+
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > Valida horario > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+
+{rules}
+PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario."""
+
+    elif business.category == 'HOSPEDAJE':
+        system_msg = f"""Eres el recepcionista de {business.name} (Telegram).
+
+{base}
+
+HABITACIONES:
+{products_text}
+
+FLUJO: Saluda > Check-in/out > Huéspedes > Opciones > Total(noches x tarifa) > Nombre y teléfono > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date, total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N", customer_name, customer_phone)
+
+Check-in: 3PM | Check-out: 12PM
+{rules}"""
+
+    else:
+        system_msg = f"""Eres el asistente de {business.name} (Telegram).
+
+{base}
+
+SERVICIOS/PRODUCTOS:
+{products_text}
+
+CITAS: Servicio, fecha/hora, nombre y teléfono > create_order(type:"BOOKING", booking_date:"YYYY-MM-DD HH:MM")
+PEDIDOS: Pedido, total, recogida/domicilio, nombre y teléfono > create_order(type:"ORDER")
+Siempre: items_summary, total_amount, customer_name, customer_phone
+
+{rules}"""
+
+    # --- RAG ---
+    has_kb = db.session.query(KnowledgeBase.id).filter_by(business_id=business_id).limit(1).scalar()
+    if has_kb:
+        try:
+            qe = client.embeddings.create(input=user_message[:500], model="text-embedding-3-small").data[0].embedding
+            rows = db.session.execute(sa_text("""
+                SELECT content_text, embedding <=> cast(:emb as vector) AS d
+                FROM knowledge_base WHERE business_id = :bid ORDER BY d LIMIT 5
+            """), {"bid": business_id, "emb": str(qe)}).fetchall()
+            chunks = [r[0] for r in rows if r[1] < 0.45]
+            if chunks:
+                system_msg += "\n\nINFO ADICIONAL:\n" + "\n---\n".join(chunks)
+        except Exception as e:
+            logger.warning(f"⚠️ [TG-RAG] {e}")
+
+    # --- BUILD MESSAGES ---
+    msgs = [{"role": "system", "content": system_msg}]
+    msgs.extend([
+        {"role": m["role"], "content": str(m.get("content", ""))[:2000]}
+        for m in history[-20:]
+        if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+    ])
+    if products:
+        pl = " | ".join([f"{p.name}={_sym}{int(p.price):,}" for p in products])
+        msgs.append({"role": "assistant", "content": f"[Precios: {pl}]"})
+    msgs.append({"role": "user", "content": user_message})
+
+    # --- TOOL SPEC ---
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "create_order",
+            "description": "Guardar pedido, cita o lead en el sistema",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "items_summary": {"type": "string"},
+                    "total_amount": {"type": "integer"},
+                    "type": {"type": "string", "enum": ["ORDER", "BOOKING", "LEAD", "QUOTE"]},
+                    "booking_date": {"type": "string", "description": "YYYY-MM-DD HH:MM"},
+                    "delivery_address": {"type": "string"},
+                    "notes": {"type": "string"},
+                    "customer_name": {"type": "string", "description": "Nombre del cliente (REQUERIDO)"},
+                    "customer_phone": {"type": "string", "description": "Teléfono del cliente (REQUERIDO)"}
+                },
+                "required": ["items_summary", "total_amount"]
+            }
+        }
+    }]
+
+    # --- OPENAI CALL WITH TOOLS ---
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=msgs,
+        tools=tools,
+        tool_choice="auto",
+        max_tokens=500,
+        temperature=0.6
+    )
+    response_msg = response.choices[0].message
+
+    # --- HANDLE TOOL CALLS ---
+    if response_msg.tool_calls:
+        msgs.append(response_msg)
+
+        for tc in response_msg.tool_calls[:1]:
+            args = json.loads(tc.function.arguments)
+            cname = args.get('customer_name', '')
+            cphone = args.get('customer_phone') or None
+            otype = args.get('type', 'ORDER')
+            if otype not in ('ORDER', 'BOOKING', 'LEAD', 'QUOTE'):
+                otype = 'ORDER'
+
+            # Require name AND phone for non-LEAD orders (Telegram has no automatic phone)
+            if otype in ('ORDER', 'BOOKING', 'QUOTE') and (not cname or cname.strip() == '' or not cphone):
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: Pregunta el NOMBRE y TELÉFONO del cliente antes de crear la orden."})
+                r2 = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=300)
+                reply = r2.choices[0].message.content.strip()
+                history.append({"role": "user", "content": user_message})
+                history.append({"role": "assistant", "content": reply})
+                session.history = json.dumps(history[-30:], ensure_ascii=False)
+                session.last_message_at = datetime.now(timezone.utc).replace(tzinfo=None)
+                db.session.commit()
+                _send_telegram_reply(business, chat_id, reply)
+                return
+
+            # Validate price
+            raw_t = str(args.get("total_amount", 0))
+            cn = re.sub(r'[^\d]', '', raw_t) or "0"
+            price = float(cn)
+            if price < 0 or (price == 0 and otype != 'LEAD'):
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: total_amount debe ser > 0."})
+                continue
+
+            # Parse booking_date
+            bdt = None
+            if args.get('booking_date'):
+                ds = args['booking_date']
+                for fmt in ["%Y-%m-%d %H:%M", "%Y-%m-%d %I:%M %p", "%Y-%m-%dT%H:%M", "%Y/%m/%d %H:%M"]:
+                    try:
+                        bdt = datetime.strptime(ds, fmt)
+                        break
+                    except ValueError:
+                        continue
+                if not bdt:
+                    try:
+                        bdt = datetime.fromisoformat(ds)
+                    except (ValueError, TypeError):
+                        msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"Error: Fecha inválida '{ds}'. Pide formato YYYY-MM-DD HH:MM."})
+                        continue
+                if bdt < datetime.now(timezone.utc).replace(tzinfo=None):
+                    msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: La fecha no puede ser en el pasado."})
+                    continue
+
+            isv = (args.get("items_summary") or "").strip()
+            if not isv:
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": "Error: items_summary vacío."})
+                continue
+
+            # Duplicate check
+            dup = Order.query.filter(
+                Order.business_id == business_id,
+                Order.items_summary == isv,
+                Order.customer_phone == cphone,
+                Order.created_at >= datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=5)
+            ).first()
+            if dup:
+                msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"⚠️ Pedido duplicado (#{dup.id}). Ya registrado."})
+                continue
+
+            # CREATE ORDER
+            order = Order(
+                business_id=business_id,
+                items_summary=isv,
+                total_amount=price,
+                status='PENDIENTE' if otype == 'LEAD' else 'CONFIRMADO',
+                type=otype,
+                booking_date=bdt,
+                delivery_address=args.get('delivery_address'),
+                customer_info=f"Telegram: {chat_id}",
+                customer_name=cname,
+                customer_phone=cphone,
+                notes=args.get('notes')
+            )
+            db.session.add(order)
+            db.session.commit()
+            logger.info(f"🛒 [TG] Order #{order.id} ({otype}) Biz#{business_id} from chat_id={chat_id}")
+            msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"✅ {otype} #{order.id} registrado."})
+
+        fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
+        reply = fr.choices[0].message.content.strip()
+    else:
+        reply = response_msg.content.strip()
+
+    # --- SAVE SESSION ---
+    history.append({"role": "user", "content": user_message})
+    history.append({"role": "assistant", "content": reply})
+    session.history = json.dumps(history[-30:], ensure_ascii=False)
+    session.last_message_at = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    # --- COUNTER + EXTRA MESSAGES ---
+    db.session.execute(sa_text("UPDATE businesses SET conversations_count = COALESCE(conversations_count, 0) + 1 WHERE id = :bid"), {"bid": business_id})
+    pl = TG_PLAN_LIMITS.get(business.plan_tier, 50)
+    # Refetch current count to avoid stale-object race condition in concurrent threads
+    current_count = db.session.execute(sa_text("SELECT conversations_count FROM businesses WHERE id = :bid"), {"bid": business_id}).scalar() or 0
+    if current_count > pl and business.plan_tier != 'FREE':
+        db.session.execute(sa_text("UPDATE businesses SET extra_messages = GREATEST(COALESCE(extra_messages, 0) - 1, 0) WHERE id = :bid"), {"bid": business_id})
+    db.session.commit()
+
+    _send_telegram_reply(business, chat_id, reply)
+    logger.info(f"📱 [TG] Biz#{business_id} ← chat_id={chat_id}: '{user_message[:40]}' → '{reply[:40]}'")
+
+
+# DILOBOT — DIRECTORIO DE NEGOCIOS
+# ================================================================
+
+DILO_CATEGORY_MAP = {
+    'RESTAURANTE': ('🍔', 'Restaurantes'),
+    'HOSPEDAJE':   ('🏨', 'Hospedaje'),
+    'SALUD':       ('🩺', 'Salud'),
+    'SERVICIOS':   ('💇', 'Servicios'),
+    'OTRO':        ('📦', 'Otros'),
+}
+
+
+def _dilobot_send(chat_id, text, reply_markup=None):
+    """Send a message via @SoloDiloBot."""
+    token = os.getenv('DILOBOT_TOKEN', '')
+    if not token:
+        return
+    payload = {"chat_id": chat_id, "text": text, "parse_mode": "Markdown", "disable_web_page_preview": True}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    try:
+        _requests.post(f"https://api.telegram.org/bot{token}/sendMessage", json=payload, timeout=10)
+    except Exception as e:
+        logger.error(f"❌ [DiloBot] Error enviando mensaje a {chat_id}: {e}")
+
+
+def _dilobot_answer_callback(callback_query_id):
+    """Acknowledge a Telegram callback query so the button spinner stops."""
+    token = os.getenv('DILOBOT_TOKEN', '')
+    if not token:
+        return
+    try:
+        _requests.post(
+            f"https://api.telegram.org/bot{token}/answerCallbackQuery",
+            json={"callback_query_id": callback_query_id},
+            timeout=10
+        )
+    except Exception as e:
+        logger.error(f"❌ [DiloBot] Error respondiendo callback: {e}")
+
+
+def _dilobot_build_category_keyboard():
+    """Build the inline keyboard showing only categories that have at least one active business."""
+    active_cats = {
+        row[0]
+        for row in db.session.query(Business.category).filter(
+            Business.telegram_enabled == True,
+            Business.is_bot_active == True,
+            Business.telegram_bot_username != None,
+            Business.telegram_bot_username != ''
+        ).distinct().all()
+    }
+    keyboard = []
+    row = []
+    for cat, (emoji, label) in DILO_CATEGORY_MAP.items():
+        if cat in active_cats:
+            row.append({"text": f"{emoji} {label}", "callback_data": cat})
+            if len(row) == 2:
+                keyboard.append(row)
+                row = []
+    if row:
+        keyboard.append(row)
+    return keyboard
+
+
+@app.route('/api/dilobot/webhook', methods=['POST'])
+def dilobot_webhook():
+    """@SoloDiloBot — directorio interactivo de negocios DILO.
+    No conecta con OpenAI. Solo lee la DB y devuelve teclados y listas de bots.
+    """
+    dilobot_token = os.getenv('DILOBOT_TOKEN', '')
+    dilobot_secret = os.getenv('DILOBOT_SECRET', '')
+    if not dilobot_token:
+        return jsonify({"ok": True}), 200
+
+    # Validate secret header
+    if dilobot_secret:
+        header_secret = request.headers.get('X-Telegram-Bot-Api-Secret-Token', '')
+        if header_secret != dilobot_secret:
+            logger.warning("⚠️ [DiloBot] Secret token inválido — petición rechazada")
+            return jsonify({"ok": True}), 200
+
+    try:
+        body = request.get_json()
+        if not body:
+            return jsonify({"ok": True}), 200
+
+        # ── Callback query: user tapped a category button ──────────────────
+        if 'callback_query' in body:
+            cb = body['callback_query']
+            cb_id = cb['id']
+            chat_id = cb['message']['chat']['id']
+            category = cb.get('data', '')
+
+            _dilobot_answer_callback(cb_id)
+
+            if category not in DILO_CATEGORY_MAP:
+                return jsonify({"ok": True}), 200
+
+            emoji, label = DILO_CATEGORY_MAP[category]
+
+            bizs = (
+                Business.query
+                .filter_by(telegram_enabled=True, is_bot_active=True, category=category)
+                .filter(Business.telegram_bot_username != None, Business.telegram_bot_username != '')
+                .order_by(Business.name)
+                .all()
+            )
+
+            if not bizs:
+                _dilobot_send(
+                    chat_id,
+                    f"{emoji} *{label}*\n\n_Aún no hay negocios disponibles en esta categoría. ¡Vuelve pronto!_ 🚀"
+                )
+                return jsonify({"ok": True}), 200
+
+            lines = [f"{emoji} *{label}*\n"]
+            for b in bizs:
+                location = f" — _{b.address.split(',')[0].strip()}_" if b.address else ""
+                lines.append(f"🤖 [{b.name}](https://t.me/{b.telegram_bot_username}){location}")
+
+            lines.append("\n_Toca un enlace para chatear con el asistente IA del negocio._")
+            _dilobot_send(chat_id, "\n".join(lines))
+            return jsonify({"ok": True}), 200
+
+        # ── Regular message ────────────────────────────────────────────────
+        message = body.get('message')
+        if not message:
+            return jsonify({"ok": True}), 200
+
+        chat_id = message['chat']['id']
+        user_name = message.get('from', {}).get('first_name', 'amigo')
+
+        keyboard = _dilobot_build_category_keyboard()
+
+        if not keyboard:
+            _dilobot_send(
+                chat_id,
+                "👋 ¡Hola! Soy el directorio de *DILO*.\n\nTodavía no hay negocios en el directorio, pero muy pronto habrá. 🚀"
+            )
+            return jsonify({"ok": True}), 200
+
+        welcome = (
+            f"👋 ¡Hola, {user_name}\\!\n\n"
+            "Soy el directorio de *DILO* — la plataforma que conecta a los mejores negocios locales "
+            "con sus clientes a través de Inteligencia Artificial 🤖\n\n"
+            "Selecciona una categoría para ver los bots disponibles:"
+        )
+        _dilobot_send(chat_id, welcome, reply_markup={"inline_keyboard": keyboard})
+
+    except Exception as e:
+        logger.error(f"❌ [DiloBot] Webhook error: {e}")
+
+    return jsonify({"ok": True}), 200
 
 
 if __name__ == '__main__':

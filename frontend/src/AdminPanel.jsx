@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import axios from 'axios';
 import iziToast from 'izitoast';
-import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star, Link2 } from 'lucide-react';
+import { Building2, LayoutDashboard, CheckCircle, ArrowLeft, ClipboardList, Settings, Clock, CheckSquare, ChefHat, LogOut, Smartphone, Bot, Code, Menu, X, Copy, Plus, Trash2, Store, Power, BarChart, Utensils, Pencil, Palette, ChevronLeft, ChevronRight, Bell, Eye, User, MapPin, Phone, CreditCard, HelpCircle, MessageCircle, Users, Sparkles, Sun, Moon, Download, TrendingUp, Camera, ImageIcon, Crown, Zap, Lock, Star, Link2, Send } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import QRCodeLib from "react-qr-code";
 const QRCode = QRCodeLib.default || QRCodeLib;
@@ -207,6 +207,11 @@ export default function AdminPanel() {
   const [waForm, setWaForm] = useState({ phone_id: '', token: '', verify_token: '', enabled: false });
   const [isSavingWa, setIsSavingWa] = useState(false);
 
+  /* TELEGRAM CONFIG STATE */
+  const [tgConfig, setTgConfig] = useState(null);
+  const [tgForm, setTgForm] = useState({ token: '', enabled: false });
+  const [isSavingTg, setIsSavingTg] = useState(false);
+
   const fetchWaConfig = async () => {
     if (!selectedBizId) return;
     try {
@@ -245,6 +250,35 @@ export default function AdminPanel() {
     setIsSavingWa(false);
   };
 
+  const fetchTgConfig = async () => {
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/telegram`);
+      setTgConfig(res.data);
+      setTgForm({ token: '', enabled: res.data.telegram_enabled || false });
+    } catch (err) {
+      if (err.response?.status !== 403) {
+        console.error("Error fetching Telegram config:", err);
+      }
+    }
+  };
+
+  const saveTgConfig = async () => {
+    setIsSavingTg(true);
+    try {
+      if (tgForm.enabled && !tgForm.token && !tgConfig?.has_token) {
+        iziToast.error({ title: 'Error', message: 'El Bot Token es obligatorio para activar Telegram.' });
+        setIsSavingTg(false);
+        return;
+      }
+      const res = await axios.put(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/telegram`, tgForm);
+      iziToast.success({ title: 'Éxito', message: res.data.message });
+      fetchTgConfig();
+    } catch (err) {
+      iziToast.error({ title: 'Error', message: err.response?.data?.error || 'Error al guardar Telegram.' });
+    }
+    setIsSavingTg(false);
+  };
+
   useEffect(() => {
     document.body.className = "bg-slate-50"
 
@@ -264,6 +298,7 @@ export default function AdminPanel() {
     // Recargar broadcasts al navegar a la tab de notificaciones
     if (activeTab === 'notifications') fetchBroadcasts();
     if (activeTab === 'whatsapp') fetchWaConfig();
+    if (activeTab === 'telegram') fetchTgConfig();
   }, [activeTab, fetchBroadcasts, selectedBizId]);
 
   // M5 SEO: handled by PageMeta component in JSX (React 19 native metadata hoisting)
@@ -1086,6 +1121,18 @@ export default function AdminPanel() {
                     onClick={() => switchTab('whatsapp')}
                   >
                     <MessageCircle size={17} className={activeTab === 'whatsapp' ? "text-emerald-400" : "text-emerald-500/70"} /> WhatsApp API
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "w-full justify-start gap-3 rounded-lg transition-all",
+                      activeTab === 'telegram'
+                        ? "border-l-2 border-sky-500 bg-sky-500/10 text-white pl-[calc(0.75rem-2px)]"
+                        : "border-l-2 border-transparent text-white/55 hover:text-white hover:bg-white/5"
+                    )}
+                    onClick={() => switchTab('telegram')}
+                  >
+                    <Send size={17} className={activeTab === 'telegram' ? "text-sky-400" : "text-sky-500/70"} /> Telegram Bot
                   </Button>
                 </div>
               );
@@ -2583,6 +2630,156 @@ export default function AdminPanel() {
                                 className="h-10 w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-all active:scale-95 px-6"
                               >
                                 {isSavingWa ? (
+                                  <><span className="animate-spin mr-2">⟳</span> Validando...</>
+                                ) : (
+                                  'Guardar Configuración'
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            );
+          })()
+        }
+
+        {/* VIEW: TELEGRAM BOT */}
+        {
+          activeTab === 'telegram' && (() => {
+            const biz = businesses.find(b => b.id == selectedBizId);
+            const isProOrEnterprise = biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE';
+            const isPlanActive = biz?.plan_expires_at && new Date(biz.plan_expires_at.replace(' ', 'T')) > new Date();
+
+            return (
+              <div className="max-w-5xl mx-auto space-y-6">
+                <header className="pb-4 border-b border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-3">
+                    <Send size={32} className="text-sky-500" />
+                    <div>
+                      <h2 className="text-3xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
+                        Telegram Bot
+                        <span className="bg-gradient-to-r from-sky-500 to-blue-600 text-white text-[10px] uppercase font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm ml-2">
+                          <Crown size={12} /> Exclusivo Premium
+                        </span>
+                      </h2>
+                      <p className="text-slate-500 dark:text-slate-400 mt-1">Conecta tu IA a un bot de Telegram. El webhook se registra automáticamente al guardar.</p>
+                    </div>
+                  </div>
+                </header>
+
+                {!isProOrEnterprise || !isPlanActive ? (
+                  <div className="text-center py-16 px-4 bg-white dark:bg-slate-800/40 rounded-xl border border-dashed border-sky-500/30">
+                    <Crown size={48} className="mx-auto text-sky-500 mb-4 drop-shadow-sm" />
+                    <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Función Premium</h3>
+                    <p className="max-w-md mx-auto text-slate-500 dark:text-slate-400 text-sm mb-6">
+                      La integración con Telegram Bot está disponible únicamente para usuarios de los planes PRO y Enterprise.
+                    </p>
+                    <Button onClick={() => switchTab('billing')} className="bg-sky-600 hover:bg-sky-500 shadow-md">
+                      Ver planes y mejorar
+                    </Button>
+                  </div>
+                ) : (
+                  <Card className="bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-sky-900/30 shadow-sm overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+                    <div className="h-1.5 bg-gradient-to-r from-sky-400 to-blue-600"></div>
+                    <CardHeader className="border-b border-slate-100 dark:border-sky-900/20 bg-white dark:bg-slate-800/40 pb-4">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-3">
+                          <div className="bg-sky-100 dark:bg-sky-900/30 p-2 rounded-xl text-sky-600 dark:text-sky-400 shadow-sm">
+                            <Send size={20} />
+                          </div>
+                          <div>
+                            <CardTitle className="text-lg text-slate-800 dark:text-white leading-none mb-1">Conexión con Telegram BotFather</CardTitle>
+                            <p className="text-xs font-normal text-slate-500 dark:text-slate-400">Ingresa el token de tu bot de Telegram.</p>
+                          </div>
+                        </div>
+                        {tgConfig && (
+                          <div className="flex items-center gap-2 text-xs">
+                            Sincronización:
+                            <span className={cn("px-2.5 py-1 rounded-full font-bold shadow-sm", tgConfig.telegram_enabled ? "bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-400" : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400")}>
+                              {tgConfig.telegram_enabled ? 'En línea y Activa' : 'Pausada'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-4 sm:p-6 space-y-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+                        {/* Left: Instructions */}
+                        <div className="space-y-4">
+                          <div className="prose prose-sm dark:prose-invert prose-p:leading-snug bg-white/50 dark:bg-slate-900/30 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <h4 className="font-bold text-slate-800 dark:text-slate-200 m-0 mb-3 flex items-center gap-2">
+                              <CheckCircle size={16} className="text-sky-500" />
+                              Cómo crear tu bot
+                            </h4>
+                            <ol className="pl-4 text-slate-600 dark:text-slate-300 space-y-1">
+                              <li>Abre Telegram y busca <strong>@BotFather</strong>.</li>
+                              <li>Envía el comando <code>/newbot</code> y sigue las instrucciones.</li>
+                              <li>Copia el <strong>Bot Token</strong> que te entrega BotFather.</li>
+                              <li>Pégalo en el formulario y guarda. El webhook se registra solo.</li>
+                            </ol>
+                          </div>
+
+                          {tgConfig?.telegram_bot_username && (
+                            <div className="bg-sky-50 dark:bg-sky-900/20 border border-sky-200 dark:border-sky-800/40 p-4 rounded-xl">
+                              <p className="text-xs font-bold text-sky-700 dark:text-sky-400 mb-1">Bot activo</p>
+                              <a
+                                href={`https://t.me/${tgConfig.telegram_bot_username}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-sky-600 dark:text-sky-300 font-mono font-bold hover:underline"
+                              >
+                                @{tgConfig.telegram_bot_username}
+                              </a>
+                            </div>
+                          )}
+
+                          <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 p-3 rounded-xl">
+                            <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed">
+                              <strong>Nota:</strong> Telegram, WhatsApp y el chat web comparten el mismo pool de mensajes mensuales. Si activas los 3 canales, el cupo se consume más rápido.
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Right: Form */}
+                        <div className="space-y-5 bg-white dark:bg-slate-900/60 p-5 md:p-6 rounded-2xl border border-slate-100 dark:border-slate-700/60 shadow-md">
+                          <h4 className="font-bold text-slate-800 dark:text-slate-200 text-sm border-b border-slate-100 dark:border-slate-800 pb-2">Credenciales del Bot</h4>
+
+                          <div className="space-y-4">
+                            <div>
+                              <label className="text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 flex items-center justify-between">
+                                <span>Bot Token <span className="text-red-500 font-normal">*</span></span>
+                                {tgConfig?.has_token && <span className="text-[10px] text-sky-600 font-bold bg-sky-100 dark:bg-sky-900/40 px-2 py-0.5 rounded-full shadow-sm">Guardado de forma segura</span>}
+                              </label>
+                              <Input
+                                type="password"
+                                className="h-10 text-sm bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus-visible:ring-sky-500 font-mono tracking-widest placeholder:tracking-normal"
+                                placeholder={tgConfig?.has_token ? "(Déjalo vacío para mantener el actual)" : "1234567890:ABCdef..."}
+                                value={tgForm.token}
+                                onChange={e => setTgForm({ ...tgForm, token: e.target.value })}
+                              />
+                            </div>
+
+                            <div className="pt-4 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/50 p-2 rounded-lg border border-slate-100 dark:border-slate-700/50">
+                                <Switch
+                                  id="tg-enable"
+                                  checked={tgForm.enabled}
+                                  onCheckedChange={v => setTgForm({ ...tgForm, enabled: v })}
+                                />
+                                <label htmlFor="tg-enable" className="text-sm font-bold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                                  Habilitar Respuestas IA
+                                </label>
+                              </div>
+                              <Button
+                                onClick={saveTgConfig}
+                                disabled={isSavingTg}
+                                className="h-10 w-full sm:w-auto bg-sky-600 hover:bg-sky-500 text-white shadow-md transition-all active:scale-95 px-6"
+                              >
+                                {isSavingTg ? (
                                   <><span className="animate-spin mr-2">⟳</span> Validando...</>
                                 ) : (
                                   'Guardar Configuración'

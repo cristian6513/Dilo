@@ -3,6 +3,7 @@ import axios from 'axios';
 import iziToast from 'izitoast';
 import { useParams, useSearchParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import rehypeSanitize from 'rehype-sanitize';
 import { Bot, Send, Mic, StopCircle, MapPin, ShoppingBag, MessageCircle, X, Moon, Sun, Sparkles } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,11 @@ export default function EmbedChat() {
     // Marketplace State
     const [products, setProducts] = useState([]);
 
+    // Telegram Mini App State
+    const [isTelegramApp, setIsTelegramApp] = useState(false);
+    const [tgChatId, setTgChatId] = useState(null);
+    const [orderConfirmedTg, setOrderConfirmedTg] = useState(false);
+
     // UI State
     const [isChatOpen, setIsChatOpen] = useState(false);
     const [embedDarkMode, setEmbedDarkMode] = useState(() => localStorage.getItem('dilo_embed_dark') === 'true');
@@ -55,6 +61,19 @@ export default function EmbedChat() {
         };
     }, [isChatMode]);
 
+    // Telegram Mini App: detect context, notify ready, expand to full screen
+    useEffect(() => {
+        const twa = window.Telegram?.WebApp;
+        if (twa && twa.initDataUnsafe?.user) {
+            setIsTelegramApp(true);
+            setTgChatId(twa.initDataUnsafe.user.id);
+            twa.ready();
+            twa.expand();
+            // Open chat directly when in Telegram
+            setIsChatOpen(true);
+        }
+    }, []);
+
     useEffect(() => {
         if (isChatMode) {
             const sendConfig = () => {
@@ -68,30 +87,31 @@ export default function EmbedChat() {
     }, [isChatMode, brandColor]);
 
     useEffect(() => {
-        axios.get(`${import.meta.env.VITE_API_URL}/api/business/${businessId}`)
-            .then(res => {
-                const biz = res.data;
-                setBusinessName(biz.name);
-                setIsBotActive(biz.is_bot_active !== false);
-                setBrandColor(biz.brand_color || '#F97316');
-                setLogoUrl(biz.logo_url || null);
-                setPlanTier(biz.plan_tier || 'FREE');
-                setBusinessCategory(biz.category || 'RESTAURANTE');
-                if (!biz.is_bot_active || biz.is_bot_active === false) {
-                    setMessages([{ role: 'bot', text: '😴 **El bot está offline.** Por favor contacta al negocio directamente.' }]);
-                } else {
-                    setMessages([{ role: 'bot', text: `¡Hola! Bienvenido a **${biz.name}**. ¿Qué deseas pedir?` }]);
-                }
-            })
-            .catch(() => {
-                setBusinessName('Asistente IA');
-                setMessages([{ role: 'bot', text: `¡Hola! Soy tu asistente virtual. ¿Qué deseas pedir?` }]);
-                iziToast.warning({ title: 'Aviso', message: 'No pudimos cargar el nombre del negocio', position: 'topRight' });
-            });
-
-        axios.get(`${import.meta.env.VITE_API_URL}/api/business/${businessId}/public-products`)
-            .then(res => { const list = Array.isArray(res.data) ? res.data : []; setProducts(list); })
-            .catch(() => setProducts([]));
+        const base = import.meta.env.VITE_API_URL;
+        Promise.all([
+            axios.get(`${base}/api/business/${businessId}`),
+            axios.get(`${base}/api/business/${businessId}/public-products`)
+        ]).then(([bizRes, prodsRes]) => {
+            const biz = bizRes.data;
+            setBusinessName(biz.name);
+            setIsBotActive(biz.is_bot_active !== false);
+            setBrandColor(biz.brand_color || '#F97316');
+            setLogoUrl(biz.logo_url || null);
+            setPlanTier(biz.plan_tier || 'FREE');
+            setBusinessCategory(biz.category || 'RESTAURANTE');
+            if (!biz.is_bot_active || biz.is_bot_active === false) {
+                setMessages([{ role: 'bot', text: '😴 **El bot está offline.** Por favor contacta al negocio directamente.' }]);
+            } else {
+                setMessages([{ role: 'bot', text: `¡Hola! Bienvenido a **${biz.name}**. ¿Qué deseas pedir?` }]);
+            }
+            const list = Array.isArray(prodsRes.data) ? prodsRes.data : [];
+            setProducts(list);
+        }).catch(() => {
+            setBusinessName('Asistente IA');
+            setMessages([{ role: 'bot', text: `¡Hola! Soy tu asistente virtual. ¿Qué deseas pedir?` }]);
+            setProducts([]);
+            iziToast.warning({ title: 'Aviso', message: 'No pudimos cargar el negocio', position: 'topRight' });
+        });
     }, [businessId]);
 
     useEffect(() => {
@@ -121,6 +141,20 @@ export default function EmbedChat() {
                 setIsBotActive(false);
             } else {
                 setMessages(prev => [...prev, { role: 'bot', text: response.data.reply }]);
+
+                // Telegram Mini App: close after order confirmation
+                if (response.data.order_id && isTelegramApp) {
+                    setOrderConfirmedTg(true);
+                    const twa = window.Telegram?.WebApp;
+                    if (twa) {
+                        // sendData only works when opened via keyboard button (query_id present)
+                        if (twa.initDataUnsafe?.query_id) {
+                            twa.sendData(JSON.stringify({ action: 'order_placed', order_id: response.data.order_id }));
+                        }
+                        // For all Telegram contexts: close after showing the confirmation reply
+                        setTimeout(() => twa.close(), 2500);
+                    }
+                }
             }
         } catch (_err) {
             setMessages(prev => [...prev, { role: 'bot', text: '🔴 Error de conexión. Por favor intenta de nuevo.' }]);
@@ -449,10 +483,20 @@ export default function EmbedChat() {
                                     : undefined
                                 }
                             >
-                                <ReactMarkdown>{msg.text}</ReactMarkdown>
+                                <ReactMarkdown rehypePlugins={[rehypeSanitize]}>{msg.text}</ReactMarkdown>
                             </div>
                         </div>
                     ))}
+
+                    {/* Telegram Mini App: closing banner */}
+                    {orderConfirmedTg && (
+                        <div className="flex justify-center animate-in fade-in duration-300">
+                            <div className="px-4 py-2 rounded-full text-xs font-bold text-white shadow-lg flex items-center gap-2"
+                                style={{ backgroundColor: brandColor }}>
+                                ✅ Pedido confirmado · Cerrando...
+                            </div>
+                        </div>
+                    )}
 
                     {/* Typing indicator */}
                     {loading && (

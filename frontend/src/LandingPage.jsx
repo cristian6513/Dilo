@@ -130,7 +130,7 @@ export default function LandingPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setLoading(false);
-    }, 1800);
+    }, 800);
     return () => clearTimeout(timer);
   }, []);
 

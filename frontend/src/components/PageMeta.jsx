@@ -31,6 +31,7 @@ export default function PageMeta({
           <meta property="og:description" content={ogDescription || fullDesc} />
           <meta property="og:image" content={ogImage} />
           <meta property="og:type" content="website" />
+          {canonical && <meta property="og:url" content={canonical} />}
           <meta name="twitter:card" content="summary_large_image" />
           <meta name="twitter:title" content={ogTitle || fullTitle} />
           <meta name="twitter:description" content={ogDescription || fullDesc} />

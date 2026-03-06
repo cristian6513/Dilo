@@ -68,43 +68,9 @@
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#F97316" />
 
-  <!-- Structured Data (JSON-LD) -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "Organization",
-        "name": "Dilo",
-        "url": "https://solodilo.cloud",
-        "logo": "https://solodilo.cloud/mascot.png"
-      },
-      {
-        "@type": "SoftwareApplication",
-        "name": "Dilo AI Chatbot",
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Web",
-        "description": "Plataforma de Inteligencia Artificial para automatizar ventas, pedidos y citas desde cualquier web o link directo.",
-        "url": "https://solodilo.cloud",
-        "offers": {
-          "@type": "AggregateOffer",
-          "lowPrice": "0",
-          "highPrice": "200000",
-          "priceCurrency": "COP",
-          "offerCount": "6",
-          "offers": [
-            { "@type": "Offer", "name": "Starter (Trial)", "price": "0", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
-            { "@type": "Offer", "name": "Basic", "price": "59000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
-            { "@type": "Offer", "name": "Pro", "price": "116000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
-            { "@type": "Offer", "name": "Enterprise", "price": "200000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
-            { "@type": "Offer", "name": "Addon 2K mensajes", "price": "80000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" },
-            { "@type": "Offer", "name": "Addon 5K mensajes", "price": "140000", "priceCurrency": "COP", "availability": "https://schema.org/InStock" }
-          ]
-        }
-      }
-    ]
-  }
-  </script>
+
+  <!-- Telegram Mini App SDK — must load synchronously so it's available before React mounts -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
   <!-- Wompi Widget -->
   <script type="text/javascript" src="https://checkout.wompi.co/widget.js" defer></script>

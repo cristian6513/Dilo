@@ -63,6 +63,13 @@ services:
         condition: service_started
     volumes:
       - backend_uploads:/app/static
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          memory: 256M
     logging:
       driver: "json-file"
       options:
@@ -80,6 +87,11 @@ services:
     restart: always
     depends_on:
       - backend
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
     logging:
       driver: "json-file"
       options:
@@ -101,6 +113,11 @@ services:
       - caddy_config:/config
     depends_on:
       - frontend
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
     logging:
       driver: "json-file"
       options:

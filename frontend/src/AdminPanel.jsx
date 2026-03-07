@@ -98,7 +98,7 @@ export default function AdminPanel() {
   const [broadcasts, setBroadcasts] = useState([]);
   const [dismissedBroadcasts, setDismissedBroadcasts] = useState(() => {
     const saved = localStorage.getItem('dilo_dismissed_broadcasts');
-    return saved ? JSON.parse(saved) : [];
+    try { return saved ? JSON.parse(saved) : []; } catch { return []; }
   });
 
   // Dark Mode State
@@ -2383,7 +2383,8 @@ export default function AdminPanel() {
                     <Button variant="outline" size="sm" onClick={() => {
                       const qrSvg = document.querySelector('.qr-print-area svg');
                       if (!qrSvg) return;
-                      const bizName = businesses.find(b => b.id == selectedBizId)?.name || 'Mi Negocio';
+                      const rawBizName = businesses.find(b => b.id == selectedBizId)?.name || 'Mi Negocio';
+                      const bizName = rawBizName.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
                       const win = window.open('', '_blank', 'width=400,height=500');
                       win.document.write(`
                         <html><head><title>QR - ${bizName}</title>

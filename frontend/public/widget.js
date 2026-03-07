@@ -157,27 +157,24 @@
 
     // 6. Escuchar mensajes del Iframe (Moved inside initWidget to access variables)
     window.addEventListener('message', function (event) {
+      // SECURITY: Only accept messages from the embed iframe origin
+      if (event.origin !== baseUrl) return;
+
       if (typeof event.data === 'object' && event.data.type === 'dilo-widget-toggle') {
         var btn = document.getElementById('dilo-chat-btn');
         var iframe = document.getElementById('dilo-chat-iframe');
         if (btn && iframe) {
-          // Check if open state needs toggle
-          // Actually, better to just click the button to use existing toggle logic?
-          // Or manipulate manually. Since we are inside initWidget, we might have access to variables,
-          // BUT if this listener is called later, the variables might be stale?
-          // No, closure captures them. However, reusing btn.click() is safer if logic complex.
-          // But let's stick to direct manipulation or query.
-          // Using closure variables `btn` and `iframe` is fine as they are in scope.
-          // But user error was `ReferenceError: btn is not defined`, which happened because listener was OUTSIDE.
           btn.click();
         }
       }
 
       if (event.data.type === 'dilo-widget-config') {
-        var btn = document.getElementById('dilo-chat-btn'); // specific query to be safe
-        if (btn && event.data.color) {
-          btn.style.background = event.data.color;
-          btn.style.boxShadow = `0 4px 15px ${event.data.color}66`;
+        var btn = document.getElementById('dilo-chat-btn');
+        // SECURITY: Validate color is a safe hex value before applying to style
+        var color = event.data.color;
+        if (btn && color && /^#[0-9A-Fa-f]{6}$/.test(color)) {
+          btn.style.background = color;
+          btn.style.boxShadow = `0 4px 15px ${color}66`;
         }
       }
     });

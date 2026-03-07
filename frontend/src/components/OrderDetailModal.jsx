@@ -21,6 +21,13 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
 
     const currentStatusColor = statusColors[order.status] || 'bg-slate-100 text-slate-600';
 
+    const escHtml = (str) => String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
     const handlePrint = () => {
         const printWindow = window.open('', '', 'width=400,height=600');
         const rawDate = (order.booking_date || order.date || '').replace(' ', 'T');
@@ -48,16 +55,16 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
             content = `
                 <div class="header">
                     <p class="title">TICKET DE COCINA</p>
-                    <p class="subtitle">Orden #${order.id} - ${order.status}</p>
+                    <p class="subtitle">Orden #${order.id} - ${escHtml(order.status)}</p>
                 </div>
                 <div class="info">
-                    <p><strong>Cliente:</strong> ${order.customer_name || 'Anónimo'}</p>
-                    <p><strong>Fecha:</strong> ${date} ${time}</p>
-                    ${order.delivery_address ? `<p><strong>Dirección:</strong> ${order.delivery_address}</p>` : ''}
-                    ${order.notes ? `<p><strong>Notas:</strong> ${order.notes}</p>` : ''}
+                    <p><strong>Cliente:</strong> ${escHtml(order.customer_name || 'Anónimo')}</p>
+                    <p><strong>Fecha:</strong> ${escHtml(date)} ${escHtml(time)}</p>
+                    ${order.delivery_address ? `<p><strong>Dirección:</strong> ${escHtml(order.delivery_address)}</p>` : ''}
+                    ${order.notes ? `<p><strong>Notas:</strong> ${escHtml(order.notes)}</p>` : ''}
                 </div>
                 <div class="items">
-                    ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">• ${item}</div>`).join('')}
+                    ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">• ${escHtml(item)}</div>`).join('')}
                 </div>
                 <div class="total">Total: $${order.total_amount?.toLocaleString() || order.total?.toLocaleString() || '0'}</div>
             `;
@@ -68,12 +75,12 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                     <p class="subtitle">Ref #${order.id}</p>
                 </div>
                 <div class="info">
-                    <p><strong>Paciente:</strong> ${order.customer_name}</p>
-                    <p><strong>Fecha Cita:</strong> ${date}</p>
-                    <p><strong>Hora:</strong> ${time}</p>
+                    <p><strong>Paciente:</strong> ${escHtml(order.customer_name)}</p>
+                    <p><strong>Fecha Cita:</strong> ${escHtml(date)}</p>
+                    <p><strong>Hora:</strong> ${escHtml(time)}</p>
                     <p><strong>Profesional/Servicio:</strong></p>
                     <div class="items">
-                        ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">${item}</div>`).join('')}
+                        ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">${escHtml(item)}</div>`).join('')}
                     </div>
                 </div>
                 <div class="footer">Por favor llegar 10 minutos antes.</div>
@@ -85,11 +92,11 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                     <p class="subtitle">Reserva #${order.id}</p>
                 </div>
                 <div class="info">
-                    <p><strong>Huésped:</strong> ${order.customer_name}</p>
-                    <p><strong>Check-in Estimado:</strong> ${date} ${time}</p>
+                    <p><strong>Huésped:</strong> ${escHtml(order.customer_name)}</p>
+                    <p><strong>Check-in Estimado:</strong> ${escHtml(date)} ${escHtml(time)}</p>
                     <p><strong>Detalle Habitación:</strong></p>
                     <div class="items">
-                        ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">${item}</div>`).join('')}
+                        ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">${escHtml(item)}</div>`).join('')}
                     </div>
                 </div>
                 <div class="total">Total: $${order.total_amount?.toLocaleString() || order.total?.toLocaleString() || '0'}</div>
@@ -102,12 +109,12 @@ export default function OrderDetailModal({ isOpen, onClose, order, category = 'R
                     <p class="subtitle">Orden #${order.id}</p>
                 </div>
                 <div class="info">
-                    <p><strong>Cliente:</strong> ${order.customer_name}</p>
-                    <p><strong>Fecha:</strong> ${date} ${time}</p>
-                    ${order.notes ? `<p><strong>Notas:</strong> ${order.notes}</p>` : ''}
+                    <p><strong>Cliente:</strong> ${escHtml(order.customer_name)}</p>
+                    <p><strong>Fecha:</strong> ${escHtml(date)} ${escHtml(time)}</p>
+                    ${order.notes ? `<p><strong>Notas:</strong> ${escHtml(order.notes)}</p>` : ''}
                 </div>
                 <div class="items">
-                    ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">• ${item}</div>`).join('')}
+                    ${(order.items_summary || '').split('\n').filter(Boolean).map(item => `<div class="item">• ${escHtml(item)}</div>`).join('')}
                 </div>
                 <div class="total">Total: $${order.total_amount?.toLocaleString() || order.total?.toLocaleString() || '0'}</div>
             `;

@@ -5,6 +5,8 @@ import logging
 import html as html_mod
 import unicodedata
 import threading
+import secrets
+from cryptography.fernet import Fernet, InvalidToken
 
 # Configure Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -116,6 +118,27 @@ if not jwt_secret:
 elif len(jwt_secret) < 32 and _is_production:
     raise RuntimeError("CRITICAL: JWT_SECRET_KEY is too short (minimum 32 characters).")
 app.config['JWT_SECRET_KEY'] = jwt_secret
+
+# SECURITY: At-rest encryption for API tokens (WhatsApp/Telegram)
+_fernet_key = os.getenv('FERNET_KEY')
+if not _fernet_key:
+    if _is_production:
+        raise RuntimeError("CRITICAL: FERNET_KEY must be set in production!")
+    _fernet_key = Fernet.generate_key().decode()
+    logger.warning("FERNET_KEY not set — ephemeral key in use (tokens lost on restart)")
+_fernet = Fernet(_fernet_key.encode() if isinstance(_fernet_key, str) else _fernet_key)
+
+def encrypt_token(token: str) -> str:
+    return _fernet.encrypt(token.encode()).decode()
+
+def decrypt_token(stored) -> str | None:
+    """Decrypt stored token. Falls back to plaintext for legacy unencrypted values (lazy migration)."""
+    if not stored:
+        return None
+    try:
+        return _fernet.decrypt(stored.encode()).decode()
+    except (InvalidToken, Exception):
+        return stored  # Legacy plaintext — still works, encrypted on next save
 
 # Stripe Configuration
 stripe.api_key = os.getenv('STRIPE_SECRET_KEY')
@@ -608,7 +631,7 @@ def register():
     role = 'ADMIN' if requested_role == 'ADMIN' else 'CLIENT'
 
     # Email validation
-    if not email or not re.match(r"[^@]+@[^@]+\.[^@]+", email):
+    if not email or not re.match(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$', email):
         return jsonify({"error": "Formato de correo inválido"}), 400
 
     # SECURITY: Password strength validation
@@ -950,6 +973,7 @@ def get_my_businesses():
 
 
 @app.route('/api/setup', methods=['POST'])
+@limiter.limit("5 per hour")
 @jwt_required()
 def setup_business():
     """Onboarding: Creates a new business with products and knowledge base."""
@@ -1301,6 +1325,7 @@ def delete_order(order_id):
 
 
 @app.route('/api/orders/<int:order_id>/review', methods=['POST'])
+@limiter.limit("10 per day")
 @jwt_required()
 def create_review(order_id):
     current_user = json.loads(get_jwt_identity())
@@ -1638,6 +1663,11 @@ def magic_import_products(business_id):
                 menu_text += "\n" + file.read().decode('utf-8', errors='ignore')
             else:
                 try:
+                    file.seek(0, 2)
+                    _pdf_size = file.tell()
+                    file.seek(0)
+                    if _pdf_size > 15 * 1024 * 1024:
+                        return jsonify({"error": "El PDF es demasiado grande (máx 15 MB)"}), 413
                     pdf = PdfReader(file)
                     if len(pdf.pages) > 50:
                         return jsonify({"error": "El PDF no puede superar 50 páginas."}), 400
@@ -3085,6 +3115,8 @@ def toggle_ban_user(user_id):
     if user.role == 'SUPER_ADMIN':
         return jsonify({"error": "No se puede banear a otro Super Admin"}), 403
 
+    actor = json.loads(get_jwt_identity())
+    logger.info(f"🔒 [AuditLog] SuperAdmin #{actor['id']} → {'ban' if user.is_active else 'unban'} user #{user_id} ({user.email})")
     user.is_active = not user.is_active
     db.session.commit()
     return jsonify({"message": f"Usuario {'activado' if user.is_active else 'baneado'}", "is_active": user.is_active})
@@ -3094,10 +3126,12 @@ def toggle_ban_user(user_id):
 def update_user_plan(user_id):
     user = db.session.get(User, user_id)
     if not user: return jsonify({"error": "Usuario no encontrado"}), 404
-    
+
     data = request.json or request.get_json()
     new_plan = data.get('plan', 'FREE').upper()
     days_to_add = data.get('days')
+    actor = json.loads(get_jwt_identity())
+    logger.info(f"🔒 [AuditLog] SuperAdmin #{actor['id']} → plan={new_plan} days={days_to_add} for user #{user_id}")
 
     if new_plan not in ['FREE', 'BASIC', 'PRO', 'ENTERPRISE']:
         return jsonify({"error": "Plan inválido"}), 400
@@ -3137,7 +3171,9 @@ def delete_user(user_id):
         return jsonify({"error": "No puedes eliminar tu propia cuenta de super admin"}), 400
     user = db.session.get(User, user_id)
     if not user: return jsonify({"error": "Usuario no encontrado"}), 404
-    
+
+    logger.info(f"🔒 [AuditLog] SuperAdmin #{current_user['id']} → DELETE user #{user_id} ({user.email})")
+
     # Cascade delete: user -> businesses -> orders/products/knowledge
     try:
 
@@ -3599,7 +3635,7 @@ def whatsapp_config(business_id):
     business.whatsapp_phone_id = phone_id or None
     # Only overwrite token if user provided a new one; empty = keep existing
     if token:
-        business.whatsapp_token = token
+        business.whatsapp_token = encrypt_token(token)
     business.whatsapp_verify_token = verify_token or None
     business.whatsapp_enabled = bool(enabled)
     db.session.commit()
@@ -3609,6 +3645,7 @@ def whatsapp_config(business_id):
 
 
 @app.route('/api/whatsapp/webhook', methods=['GET'])
+@limiter.limit("30 per minute")
 def whatsapp_webhook_verify():
     """Meta sends a GET request to verify the webhook URL"""
     mode = request.args.get('hub.mode')
@@ -3799,7 +3836,7 @@ def _send_whatsapp_reply(business, to_phone, text):
         "text": {"body": text}
     }
     wa_headers = {
-        "Authorization": f"Bearer {business.whatsapp_token}",
+        "Authorization": f"Bearer {decrypt_token(business.whatsapp_token)}",
         "Content-Type": "application/json"
     }
     try:
@@ -3828,11 +3865,14 @@ def _transcribe_wa_audio_safe(business_id, sender_phone, media_id):
             business = db.session.get(Business, business_id)
             if not business or not business.whatsapp_token:
                 return
+            _wa_token = decrypt_token(business.whatsapp_token)
+            if not _wa_token:
+                return
 
             # Step 1: Resolve media URL from Meta
             url_resp = _requests.get(
                 f"https://graph.facebook.com/v21.0/{media_id}",
-                headers={"Authorization": f"Bearer {business.whatsapp_token}"},
+                headers={"Authorization": f"Bearer {_wa_token}"},
                 timeout=10
             )
             if url_resp.status_code != 200:
@@ -3848,7 +3888,7 @@ def _transcribe_wa_audio_safe(business_id, sender_phone, media_id):
             # Step 2: Download audio bytes
             audio_resp = _requests.get(
                 media_url,
-                headers={"Authorization": f"Bearer {business.whatsapp_token}"},
+                headers={"Authorization": f"Bearer {_wa_token}"},
                 timeout=30
             )
             if audio_resp.status_code != 200:
@@ -4330,7 +4370,7 @@ def telegram_config(business_id):
             return jsonify({"error": "No se pudo validar el token con Telegram. Revisa tu conexión."}), 400
 
         # Generate webhook secret if not existing
-        webhook_secret = business.telegram_webhook_secret or uuid.uuid4().hex[:32]
+        webhook_secret = business.telegram_webhook_secret or secrets.token_hex(32)
 
         # Register webhook with Telegram
         webhook_url = f"https://solodilo.cloud/api/telegram/webhook/{business_id}"
@@ -4348,7 +4388,7 @@ def telegram_config(business_id):
             logger.warning(f"⚠️ [Telegram] Error registrando webhook: {e}")
             return jsonify({"error": "No se pudo registrar el webhook con Telegram."}), 400
 
-        business.telegram_token = token
+        business.telegram_token = encrypt_token(token)
         business.telegram_bot_username = bot_username
         business.telegram_webhook_secret = webhook_secret
 
@@ -4372,6 +4412,91 @@ def telegram_config(business_id):
         "enabled": business.telegram_enabled,
         "telegram_bot_username": business.telegram_bot_username or '',
     })
+
+
+def _validate_tg_init_data(init_data_raw: str, bot_token: str) -> bool:
+    """Validates Telegram WebApp initData using HMAC-SHA256 per Telegram docs."""
+    try:
+        params = dict(pair.split('=', 1) for pair in init_data_raw.split('&') if '=' in pair)
+        received_hash = params.pop('hash', None)
+        if not received_hash:
+            return False
+        data_check = '\n'.join(f"{k}={v}" for k, v in sorted(params.items()))
+        secret_key = hmac.new(b'WebAppData', bot_token.encode(), hashlib.sha256).digest()
+        computed = hmac.new(secret_key, data_check.encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(computed, received_hash)
+    except Exception:
+        return False
+
+
+@app.route('/api/telegram/mini-app-order', methods=['POST'])
+@limiter.limit("30 per minute")
+def telegram_mini_app_order():
+    data = request.get_json() or {}
+    business_id = data.get('business_id')
+    chat_id = str(data.get('chat_id', ''))
+    items = data.get('items', [])
+    total = data.get('total', 0)
+    customer_name = (data.get('customer_name') or '').strip()
+    customer_phone = (data.get('customer_phone') or '').strip()
+    notes = (data.get('notes') or '').strip() or None
+
+    if not business_id or not chat_id or not items or not customer_name or not customer_phone:
+        return jsonify({"error": "Faltan datos requeridos"}), 400
+
+    business = db.session.get(Business, business_id)
+    if not business or not business.telegram_enabled or not business.is_bot_active:
+        return jsonify({"error": "Negocio no disponible"}), 404
+
+    is_plan_active = business.plan_expires_at is None or \
+        business.plan_expires_at > datetime.now(timezone.utc).replace(tzinfo=None)
+    if business.plan_tier not in ('PRO', 'ENTERPRISE') or not is_plan_active:
+        return jsonify({"error": "Plan no activo"}), 403
+
+    init_data = (data.get('init_data') or '').strip()
+    bot_token_raw = decrypt_token(business.telegram_token)
+    if not init_data or not bot_token_raw or not _validate_tg_init_data(init_data, bot_token_raw):
+        logger.warning(f"⚠️ [MiniApp] initData inválido biz#{business_id} chat_id={chat_id}")
+        return jsonify({"error": "No autorizado"}), 403
+
+    items_summary = ", ".join(
+        f"{i['quantity']}x {i['name']} (${int(i['price']):,})"
+        for i in items if i.get('name') and i.get('quantity', 0) > 0
+    )
+
+    order = Order(
+        business_id=business_id,
+        customer_name=customer_name,
+        customer_phone=customer_phone,
+        items_summary=items_summary,
+        total_amount=total,
+        status='PENDIENTE',
+        order_type='ORDER',
+        notes=notes,
+    )
+    db.session.add(order)
+    db.session.commit()
+
+    confirm_msg = (
+        f"✅ *Pedido \\#{order.id} recibido*\n\n"
+        f"📋 {items_summary}\n\n"
+        f"💰 *Total:* ${int(total):,}\n"
+        f"📞 *Tel:* {customer_phone}"
+    )
+    if notes:
+        confirm_msg += f"\n\n📝 *Nota:* {notes}"
+    confirm_msg += "\n\n_En breve el negocio se comunicará contigo_ 🙌"
+
+    threading.Thread(
+        target=_send_telegram_reply_safe,
+        args=(business_id, chat_id, confirm_msg),
+        daemon=True
+    ).start()
+
+    business.conversations_count = (business.conversations_count or 0) + 1
+    db.session.commit()
+
+    return jsonify({"ok": True, "order_id": order.id})
 
 
 @app.route('/api/telegram/webhook/<int:business_id>', methods=['POST'])
@@ -4521,7 +4646,7 @@ def telegram_webhook_receive(business_id):
 
 def _send_telegram_reply(business, chat_id, text):
     """Send a text message via Telegram Bot API."""
-    url = f"https://api.telegram.org/bot{business.telegram_token}/sendMessage"
+    url = f"https://api.telegram.org/bot{decrypt_token(business.telegram_token)}/sendMessage"
     try:
         resp = _requests.post(url, json={"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}, timeout=10)
         if not resp.json().get('ok'):
@@ -4548,10 +4673,13 @@ def _transcribe_tg_audio_safe(business_id, chat_id, sender_name, file_id):
             business = db.session.get(Business, business_id)
             if not business or not business.telegram_token:
                 return
+            _tg_token = decrypt_token(business.telegram_token)
+            if not _tg_token:
+                return
 
             # Step 1: Resolve file path via getFile
             file_resp = _requests.get(
-                f"https://api.telegram.org/bot{business.telegram_token}/getFile",
+                f"https://api.telegram.org/bot{_tg_token}/getFile",
                 params={"file_id": file_id},
                 timeout=10
             )
@@ -4564,7 +4692,7 @@ def _transcribe_tg_audio_safe(business_id, chat_id, sender_name, file_id):
 
             # Step 2: Download audio bytes
             audio_resp = _requests.get(
-                f"https://api.telegram.org/file/bot{business.telegram_token}/{file_path}",
+                f"https://api.telegram.org/file/bot{_tg_token}/{file_path}",
                 timeout=30
             )
             if audio_resp.status_code != 200:

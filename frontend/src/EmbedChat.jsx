@@ -64,11 +64,16 @@ export default function EmbedChat() {
     }, [isChatMode]);
 
     // Telegram Mini App: detect context, notify ready, expand to full screen.
-    // initData es string no vacío SOLO dentro de un Mini App real;
-    // fuera de Telegram siempre es '' aunque el SDK esté cargado globalmente.
+    // Dual check: initData (present when opened via keyboard button) OR
+    // platform !== 'unknown' (Telegram always sets android/ios/tdesktop/etc;
+    // in a plain browser the SDK loads but leaves platform as 'unknown').
     useEffect(() => {
         const twa = window.Telegram?.WebApp;
-        if (twa && twa.initData) {
+        const inTelegram = !!(twa && (
+            twa.initData ||
+            (twa.platform && twa.platform !== 'unknown')
+        ));
+        if (inTelegram) {
             setIsTelegramApp(true);
             setTgChatId(twa.initDataUnsafe?.user?.id || null);
             twa.ready();

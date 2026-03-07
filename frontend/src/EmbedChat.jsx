@@ -291,6 +291,7 @@ export default function EmbedChat() {
                                 brandColor={isPro ? brandColor : '#F97316'}
                                 darkMode={embedDarkMode}
                                 apiUrl={import.meta.env.VITE_API_URL}
+                                category={businessCategory}
                                 onOrder={(orderText) => { setIsChatOpen(true); sendMessage(orderText); }}
                             />
                         ) : (

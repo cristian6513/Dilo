@@ -161,7 +161,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
     };
 
     const addToCart = (product) => {
-        setCart(prev => ({ ...prev, [product.id]: (prev[product.id] || 0) + 1 }));
+        setCart(prev => ({ ...prev, [product.id]: isBooking ? 1 : (prev[product.id] || 0) + 1 }));
     };
 
     const removeFromCart = (productId) => {
@@ -384,8 +384,8 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                         {businessName}
                     </h1>
                     <p className="text-xs" style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
-                        {products.length} producto{products.length !== 1 ? 's' : ''}
-                        {totalItems > 0 && ` · ${totalItems} en carrito`}
+                        {products.length} {isBooking ? `servicio${products.length !== 1 ? 's' : ''}` : `producto${products.length !== 1 ? 's' : ''}`}
+                        {totalItems > 0 && (isBooking ? ` · ${totalItems} seleccionado${totalItems !== 1 ? 's' : ''}` : ` · ${totalItems} en carrito`)}
                     </p>
                 </div>
             </div>
@@ -459,10 +459,32 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                                     className={`w-full ${compact ? 'py-1.5' : 'py-2'} rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1 transition-all active:scale-95`}
                                     style={{ backgroundColor: brandColor }}
                                 >
-                                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                    {isBooking ? (
+                                        <>
+                                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                                            </svg>
+                                            Seleccionar
+                                        </>
+                                    ) : (
+                                        <>
+                                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                            </svg>
+                                            Agregar
+                                        </>
+                                    )}
+                                </button>
+                            ) : isBooking ? (
+                                <button
+                                    onClick={() => removeFromCart(product.id)}
+                                    className={`w-full ${compact ? 'py-1.5' : 'py-2'} rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all active:scale-95`}
+                                    style={{ backgroundColor: brandBg, color: brandColor, border: `1px solid ${brandBorder}` }}
+                                >
+                                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
                                     </svg>
-                                    Agregar
+                                    Seleccionado
                                 </button>
                             ) : (
                                 <div className={`flex items-center justify-between rounded-xl overflow-hidden ${compact ? 'h-[30px]' : 'h-[34px]'}`}

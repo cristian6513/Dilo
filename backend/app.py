@@ -29,6 +29,7 @@ import math
 import hmac
 import hashlib
 import pytz
+from urllib.parse import parse_qsl
 import requests as _requests
 import stripe
 import resend
@@ -4415,9 +4416,13 @@ def telegram_config(business_id):
 
 
 def _validate_tg_init_data(init_data_raw: str, bot_token: str) -> bool:
-    """Validates Telegram WebApp initData using HMAC-SHA256 per Telegram docs."""
+    """Validates Telegram WebApp initData using HMAC-SHA256 per Telegram docs.
+    parse_qsl is used to properly URL-decode values (e.g. user JSON field)
+    before computing the data-check-string, matching Telegram's own computation.
+    """
     try:
-        params = dict(pair.split('=', 1) for pair in init_data_raw.split('&') if '=' in pair)
+        # parse_qsl URL-decodes values automatically — critical for correct HMAC
+        params = dict(parse_qsl(init_data_raw, strict_parsing=False))
         received_hash = params.pop('hash', None)
         if not received_hash:
             return False

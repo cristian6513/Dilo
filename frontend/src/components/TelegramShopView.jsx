@@ -120,6 +120,10 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
         } catch (err) {
             twa?.MainButton?.hideProgress?.();
             setLoading(false);
+            const msg = err?.response?.status === 403
+                ? 'Sesión no válida. Cierra y abre la tienda de nuevo.'
+                : 'No se pudo enviar el pedido. Intenta de nuevo.';
+            twa?.showAlert ? twa.showAlert(msg) : alert(msg);
         }
     };
 

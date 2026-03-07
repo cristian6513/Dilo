@@ -251,6 +251,7 @@ export default function AdminPanel() {
   };
 
   const fetchTgConfig = async () => {
+    if (!selectedBizId) return;
     try {
       const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/telegram`);
       setTgConfig(res.data);

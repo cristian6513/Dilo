@@ -223,6 +223,7 @@ export default function EmbedChat() {
                 brandColor={brandColor}
                 logoUrl={logoUrl}
                 products={products}
+                category={businessCategory}
                 apiUrl={import.meta.env.VITE_API_URL || ''}
             />
         );

@@ -4445,6 +4445,8 @@ def telegram_mini_app_order():
     customer_name = (data.get('customer_name') or '').strip()
     customer_phone = (data.get('customer_phone') or '').strip()
     notes = (data.get('notes') or '').strip() or None
+    booking_date_raw = (data.get('booking_date') or '').strip() or None
+    delivery_address = (data.get('delivery_address') or '').strip() or None
 
     if not business_id or not chat_id or not items or not customer_name or not customer_phone:
         return jsonify({"error": "Faltan datos requeridos"}), 400
@@ -4464,6 +4466,25 @@ def telegram_mini_app_order():
         logger.warning(f"⚠️ [MiniApp] initData inválido biz#{business_id} chat_id={chat_id}")
         return jsonify({"error": "No autorizado"}), 403
 
+    # Determine order type based on business category
+    _booking_categories = {'CITAS', 'HOSPEDAJE'}
+    is_booking_biz = business.category in _booking_categories
+    order_type = 'BOOKING' if is_booking_biz else 'ORDER'
+
+    # Validate category-specific required fields
+    if is_booking_biz and not booking_date_raw:
+        return jsonify({"error": "La fecha y hora son requeridas"}), 400
+    if business.category == 'RESTAURANTE' and not delivery_address:
+        return jsonify({"error": "La dirección de entrega es requerida"}), 400
+
+    # Parse booking date
+    booking_date_dt = None
+    if booking_date_raw:
+        try:
+            booking_date_dt = datetime.fromisoformat(booking_date_raw)
+        except ValueError:
+            return jsonify({"error": "Formato de fecha inválido"}), 400
+
     items_summary = ", ".join(
         f"{i['quantity']}x {i['name']} (${int(i['price']):,})"
         for i in items if i.get('name') and i.get('quantity', 0) > 0
@@ -4476,18 +4497,32 @@ def telegram_mini_app_order():
         items_summary=items_summary,
         total_amount=total,
         status='PENDIENTE',
-        type='ORDER',
+        type=order_type,
+        booking_date=booking_date_dt,
+        delivery_address=delivery_address,
         notes=notes,
     )
     db.session.add(order)
     db.session.commit()
 
-    confirm_msg = (
-        f"✅ *Pedido \\#{order.id} recibido*\n\n"
-        f"📋 {items_summary}\n\n"
-        f"💰 *Total:* ${int(total):,}\n"
-        f"📞 *Tel:* {customer_phone}"
-    )
+    if is_booking_biz:
+        _date_str = booking_date_dt.strftime('%d/%m/%Y a las %H:%M') if booking_date_dt else ''
+        confirm_msg = (
+            f"📅 *Cita \\#{order.id} agendada*\n\n"
+            f"🗓 *Fecha:* {_date_str}\n"
+            f"📋 *Servicio:* {items_summary}\n\n"
+            f"💰 *Total:* ${int(total):,}\n"
+            f"📞 *Tel:* {customer_phone}"
+        )
+    else:
+        confirm_msg = (
+            f"✅ *Pedido \\#{order.id} recibido*\n\n"
+            f"📋 {items_summary}\n\n"
+            f"💰 *Total:* ${int(total):,}\n"
+            f"📞 *Tel:* {customer_phone}"
+        )
+        if delivery_address:
+            confirm_msg += f"\n📍 *Dirección:* {delivery_address}"
     if notes:
         confirm_msg += f"\n\n📝 *Nota:* {notes}"
     confirm_msg += "\n\n_En breve el negocio se comunicará contigo_ 🙌"

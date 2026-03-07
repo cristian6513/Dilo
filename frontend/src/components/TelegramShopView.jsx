@@ -3,15 +3,23 @@ import axios from 'axios';
 import { ShoppingBag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export default function TelegramShopView({ businessId, businessName, brandColor, logoUrl, products, apiUrl }) {
+const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE'];
+
+export default function TelegramShopView({ businessId, businessName, brandColor, logoUrl, products, category, apiUrl }) {
     const [cart, setCart] = useState({});
     const [step, setStep] = useState('catalog'); // 'catalog' | 'checkout'
     const [customerName, setCustomerName] = useState('');
     const [customerPhone, setCustomerPhone] = useState('');
     const [notes, setNotes] = useState('');
+    const [bookingDate, setBookingDate] = useState('');
+    const [bookingTime, setBookingTime] = useState('');
+    const [deliveryAddress, setDeliveryAddress] = useState('');
     const [loading, setLoading] = useState(false);
     const [orderId, setOrderId] = useState(null);
     const [activeFilter, setActiveFilter] = useState('all');
+
+    const isBooking = BOOKING_CATEGORIES.includes(category);
+    const isRestaurant = category === 'RESTAURANTE';
 
     // Pre-fill name from Telegram user data
     useEffect(() => {
@@ -53,22 +61,28 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
         if (!twa) return;
         const mb = twa.MainButton;
 
+        const checkoutReady = customerName.trim() && customerPhone.trim()
+            && (!isBooking || (bookingDate && bookingTime))
+            && (!isRestaurant || deliveryAddress.trim());
+
         const handleClick = () => {
             if (step === 'catalog' && totalItems > 0) {
                 setStep('checkout');
-            } else if (step === 'checkout' && customerName.trim() && customerPhone.trim()) {
+            } else if (step === 'checkout' && checkoutReady) {
                 handleConfirm();
             }
         };
 
         mb.offClick(handleClick);
 
+        const mainBtnLabel = isBooking ? 'Confirmar Cita' : 'Confirmar Pedido';
+
         if (step === 'catalog' && totalItems > 0) {
-            mb.setText(`Ver pedido · $${totalPrice.toLocaleString()}`);
+            mb.setText(isBooking ? `Ver cita · $${totalPrice.toLocaleString()}` : `Ver pedido · $${totalPrice.toLocaleString()}`);
             mb.show();
             mb.onClick(handleClick);
-        } else if (step === 'checkout' && customerName.trim() && customerPhone.trim()) {
-            mb.setText('Confirmar Pedido');
+        } else if (step === 'checkout' && checkoutReady) {
+            mb.setText(mainBtnLabel);
             mb.show();
             mb.onClick(handleClick);
         } else {
@@ -76,7 +90,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
         }
 
         return () => mb.offClick(handleClick);
-    }, [step, totalItems, totalPrice, customerName, customerPhone]);
+    }, [step, totalItems, totalPrice, customerName, customerPhone, isBooking, isRestaurant, bookingDate, bookingTime, deliveryAddress]);
 
     // Telegram BackButton
     useEffect(() => {
@@ -103,7 +117,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
         twa?.MainButton?.showProgress(false);
         setLoading(true);
         try {
-            const { data } = await axios.post(`${apiUrl}/api/telegram/mini-app-order`, {
+            const payload = {
                 business_id: businessId,
                 chat_id: twa?.initDataUnsafe?.user?.id,
                 init_data: twa?.initData || '',
@@ -112,7 +126,14 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                 customer_name: customerName,
                 customer_phone: customerPhone,
                 notes: notes || null,
-            });
+            };
+            if (isBooking && bookingDate && bookingTime) {
+                payload.booking_date = `${bookingDate}T${bookingTime}:00`;
+            }
+            if (isRestaurant && deliveryAddress.trim()) {
+                payload.delivery_address = deliveryAddress.trim();
+            }
+            const { data } = await axios.post(`${apiUrl}/api/telegram/mini-app-order`, payload);
             setOrderId(data.order_id);
             twa?.MainButton?.hide();
             twa?.BackButton?.hide();
@@ -153,7 +174,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                     ✅
                 </div>
                 <h2 className="text-xl font-black mb-2" style={{ color: 'var(--tg-theme-text-color, #1a1a1a)' }}>
-                    ¡Pedido #{orderId} enviado!
+                    {isBooking ? `¡Cita #${orderId} agendada!` : `¡Pedido #${orderId} enviado!`}
                 </h2>
                 <p className="text-sm" style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
                     Revisa tu chat de Telegram — el negocio te confirmará pronto 🙌
@@ -169,7 +190,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                 {/* Header */}
                 <div className="px-4 pt-5 pb-4 border-b" style={{ borderColor: 'var(--tg-theme-hint-color, #eee)' }}>
                     <h2 className="text-lg font-black" style={{ color: 'var(--tg-theme-text-color, #1a1a1a)' }}>
-                        Tu pedido
+                        {isBooking ? 'Tu cita' : 'Tu pedido'}
                     </h2>
                 </div>
 
@@ -231,15 +252,81 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                                 }}
                             />
                         </div>
+
+                        {/* Fecha y hora — solo para CITAS / HOSPEDAJE */}
+                        {isBooking && (
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold mb-1.5 uppercase tracking-wide"
+                                        style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
+                                        Fecha *
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={bookingDate}
+                                        min={new Date().toISOString().split('T')[0]}
+                                        onChange={e => setBookingDate(e.target.value)}
+                                        className="w-full px-3 py-3 rounded-xl text-sm outline-none border transition-all"
+                                        style={{
+                                            backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',
+                                            color: 'var(--tg-theme-text-color, #1a1a1a)',
+                                            borderColor: bookingDate ? brandColor + '60' : 'transparent',
+                                            colorScheme: 'light',
+                                        }}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold mb-1.5 uppercase tracking-wide"
+                                        style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
+                                        Hora *
+                                    </label>
+                                    <input
+                                        type="time"
+                                        value={bookingTime}
+                                        onChange={e => setBookingTime(e.target.value)}
+                                        className="w-full px-3 py-3 rounded-xl text-sm outline-none border transition-all"
+                                        style={{
+                                            backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',
+                                            color: 'var(--tg-theme-text-color, #1a1a1a)',
+                                            borderColor: bookingTime ? brandColor + '60' : 'transparent',
+                                            colorScheme: 'light',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Dirección — obligatoria para RESTAURANTE */}
+                        {isRestaurant && (
+                            <div>
+                                <label className="block text-xs font-bold mb-1.5 uppercase tracking-wide"
+                                    style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
+                                    Dirección de entrega *
+                                </label>
+                                <input
+                                    type="text"
+                                    value={deliveryAddress}
+                                    onChange={e => setDeliveryAddress(e.target.value)}
+                                    placeholder="Calle, barrio, apartamento..."
+                                    className="w-full px-4 py-3 rounded-xl text-sm outline-none border transition-all"
+                                    style={{
+                                        backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',
+                                        color: 'var(--tg-theme-text-color, #1a1a1a)',
+                                        borderColor: deliveryAddress.trim() ? brandColor + '60' : 'transparent',
+                                    }}
+                                />
+                            </div>
+                        )}
+
                         <div>
                             <label className="block text-xs font-bold mb-1.5 uppercase tracking-wide"
                                 style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
-                                Notas (opcional)
+                                {isBooking ? 'Notas adicionales (opcional)' : 'Notas (opcional)'}
                             </label>
                             <textarea
                                 value={notes}
                                 onChange={e => setNotes(e.target.value)}
-                                placeholder="Dirección de entrega, instrucciones especiales..."
+                                placeholder={isBooking ? 'Motivo de la cita, síntomas, preferencias...' : 'Instrucciones especiales...'}
                                 rows={3}
                                 className="w-full px-4 py-3 rounded-xl text-sm outline-none border resize-none transition-all"
                                 style={{

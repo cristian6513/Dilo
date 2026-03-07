@@ -4476,7 +4476,7 @@ def telegram_mini_app_order():
         items_summary=items_summary,
         total_amount=total,
         status='PENDIENTE',
-        order_type='ORDER',
+        type='ORDER',
         notes=notes,
     )
     db.session.add(order)

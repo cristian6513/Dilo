@@ -267,6 +267,8 @@ export default function PricingSection({ businessId, currentPlan }) {
                                     { text: 'Imágenes en catálogo', bold: false },
                                     { text: 'Marca propia (sin DILO)', bold: false },
                                     { text: 'Chat embebido en tu web', bold: false },
+                                    { text: 'Bot de Telegram + Mini App tienda', bold: false },
+                                    { text: 'WhatsApp Bot (Beta)', bold: false },
                                     { text: 'Tablero operativo completo', bold: false },
                                     { text: 'URL única para tu negocio', bold: false },
                                 ].map((item, i) => (
@@ -314,7 +316,7 @@ export default function PricingSection({ businessId, currentPlan }) {
                                     { text: '5,000 conversaciones IA/mes', bold: true },
                                     { text: 'Analíticas avanzadas', bold: false },
                                     { text: 'Reglas de negocio ilimitadas', bold: false },
-                                    { text: 'Soporte prioritario', bold: false },
+                                    { text: 'Soporte prioritario VIP', bold: false },
                                 ].map((item, i) => (
                                     <li key={i} className="flex items-center gap-3 text-xs text-slate-400 group-hover:text-slate-300 transition-colors">
                                         <div className="w-4 h-4 rounded-full bg-purple-500/10 flex items-center justify-center shrink-0">

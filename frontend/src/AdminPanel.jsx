@@ -1122,6 +1122,7 @@ export default function AdminPanel() {
                     onClick={() => switchTab('whatsapp')}
                   >
                     <MessageCircle size={17} className={activeTab === 'whatsapp' ? "text-emerald-400" : "text-emerald-500/70"} /> WhatsApp API
+                    <span className="ml-auto text-[9px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded-full">BETA</span>
                   </Button>
                   <Button
                     variant="ghost"
@@ -2488,16 +2489,28 @@ export default function AdminPanel() {
                   <div className="flex items-center gap-3">
                     <MessageCircle size={32} className="text-emerald-500" />
                     <div>
-                      <h2 className="text-3xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
+                      <h2 className="text-3xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2 flex-wrap">
                         WhatsApp API
-                        <span className="bg-gradient-to-r from-emerald-500 to-green-600 text-white text-[10px] uppercase font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm ml-2">
+                        <span className="bg-gradient-to-r from-emerald-500 to-green-600 text-white text-[10px] uppercase font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
                           <Crown size={12} /> Exclusivo Premium
+                        </span>
+                        <span className="bg-amber-500/15 text-amber-500 border border-amber-500/30 text-[10px] uppercase font-bold px-2 py-0.5 rounded-full">
+                          Beta
                         </span>
                       </h2>
                       <p className="text-slate-500 dark:text-slate-400 mt-1">Sincroniza el cerebro de tu IA a un número oficial de WhatsApp conectado con Meta.</p>
                     </div>
                   </div>
                 </header>
+
+                {/* Beta notice */}
+                <div className="mb-5 flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25">
+                  <span className="text-amber-500 text-lg shrink-0">🧪</span>
+                  <div>
+                    <p className="text-sm font-bold text-amber-700 dark:text-amber-400">Funcionalidad en Beta</p>
+                    <p className="text-xs text-amber-600 dark:text-amber-500 mt-0.5">WhatsApp Business API está en pruebas activas. Si encuentras algún error o comportamiento inesperado, por favor repórtalo — tu feedback nos ayuda a mejorarlo.</p>
+                  </div>
+                </div>
 
                 {!isProOrEnterprise || !isPlanActive ? (
                   <div className="text-center py-16 px-4 bg-white dark:bg-slate-800/40 rounded-xl border border-dashed border-emerald-500/30">

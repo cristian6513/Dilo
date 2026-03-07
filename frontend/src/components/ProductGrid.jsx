@@ -4,6 +4,13 @@ import { cn } from "@/lib/utils";
 export default function ProductGrid({ products, onOrder, brandColor = '#F97316', darkMode = false, apiUrl = '' }) {
     const [cart, setCart] = useState({});
     const [activeFilter, setActiveFilter] = useState('all');
+    const [flippedCards, setFlippedCards] = useState(new Set());
+
+    const toggleFlip = (id) => setFlippedCards(prev => {
+        const next = new Set(prev);
+        next.has(id) ? next.delete(id) : next.add(id);
+        return next;
+    });
 
     // Build category filters from product icons (must be before any early return)
     const categories = useMemo(() => {
@@ -130,109 +137,134 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
                     {filteredProducts.map(product => {
                         const qty = cart[product.id] || 0;
                         const inCart = qty > 0;
+                        const isFlipped = flippedCards.has(product.id);
+                        const hasDesc = !!product.description;
                         const imgSrc = product.image_url
                             ? (product.image_url.startsWith('/') ? `${apiUrl}${product.image_url}` : product.image_url)
                             : null;
 
-                        return (
-                            <div
-                                key={product.id}
-                                className={cn(
-                                    "relative rounded-2xl transition-all duration-300 overflow-hidden",
-                                    darkMode ? "bg-slate-800 hover:bg-slate-750" : "bg-white hover:shadow-lg",
-                                    inCart
-                                        ? "shadow-md ring-2"
-                                        : darkMode
-                                            ? "shadow-sm border border-slate-700"
-                                            : "shadow-sm border border-slate-100 hover:border-slate-200"
-                                )}
-                                style={inCart ? {
-                                    ringColor: brandColor,
-                                    boxShadow: `0 4px 20px ${brandColor}20`,
-                                    borderColor: brandColor + '40',
-                                    outline: `2px solid ${brandColor}30`,
-                                } : undefined}
+                        const cardBg = darkMode ? '#1e293b' : '#ffffff';
+                        const cartBtn = (compact) => !inCart ? (
+                            <button
+                                onClick={() => addToCart(product)}
+                                className={`w-full ${compact ? 'py-1.5' : 'py-2'} rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all hover:brightness-110 active:scale-[0.96]`}
+                                style={{ backgroundColor: brandColor }}
                             >
-                                {/* Quantity Badge */}
-                                {inCart && (
-                                    <div className="absolute top-2 right-2 z-10 animate-in zoom-in-50 duration-200">
-                                        <span className="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center shadow-lg"
-                                            style={{ backgroundColor: brandColor }}>
-                                            {qty}
-                                        </span>
-                                    </div>
-                                )}
+                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                </svg>
+                                Agregar
+                            </button>
+                        ) : (
+                            <div className={`flex items-center justify-between rounded-xl overflow-hidden ${compact ? 'h-[30px]' : 'h-[34px]'}`}
+                                style={{ backgroundColor: brandBg, border: `1px solid ${brandBorder}` }}>
+                                <button onClick={() => removeFromCart(product.id)}
+                                    className={cn("w-9 h-full flex items-center justify-center font-bold transition-colors",
+                                        darkMode ? "hover:bg-red-900/30 hover:text-red-400" : "hover:bg-red-50 hover:text-red-500")}
+                                    style={{ color: brandColor }}>
+                                    {qty === 1 ? (
+                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                        </svg>
+                                    ) : '−'}
+                                </button>
+                                <span className="text-sm font-extrabold min-w-[24px] text-center" style={{ color: brandColor }}>{qty}</span>
+                                <button onClick={() => addToCart(product)}
+                                    className="w-9 h-full flex items-center justify-center text-white font-bold rounded-r-[10px] transition-all hover:brightness-110"
+                                    style={{ backgroundColor: brandColor }}>+</button>
+                            </div>
+                        );
 
-                                {/* Visual Area */}
-                                <div className={cn("w-full flex items-center justify-center relative", imgSrc ? "h-28" : "py-5")}
-                                    style={!imgSrc ? { backgroundColor: inCart ? brandBg : (darkMode ? '#1e293b' : '#f8fafc') } : undefined}>
-                                    {imgSrc ? (
-                                        <img
-                                            src={imgSrc}
-                                            alt={product.name}
-                                            className="w-full h-full object-cover"
-                                            loading="lazy"
-                                        />
-                                    ) : (
-                                        <span className={cn(
-                                            "text-4xl select-none transition-transform duration-300",
-                                            inCart ? "scale-110" : "group-hover:scale-105"
-                                        )}>
-                                            {product.icon || '📦'}
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Info */}
-                                <div className="px-3 pt-2.5 pb-1">
-                                    <h4 className={cn("text-[13px] font-semibold leading-snug line-clamp-2 min-h-[36px]", darkMode ? "text-slate-200" : "text-slate-800")}>
-                                        {product.name}
-                                    </h4>
-                                    <p className="text-[15px] font-extrabold mt-1" style={{ color: brandColor }}>
-                                        ${product.price?.toLocaleString()}
-                                    </p>
-                                </div>
-
-                                {/* Action */}
-                                <div className="px-3 pb-3 pt-1.5">
-                                    {!inCart ? (
-                                        <button
-                                            onClick={() => addToCart(product)}
-                                            className="w-full py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all duration-200 hover:brightness-110 active:scale-[0.96] shadow-sm hover:shadow-md"
-                                            style={{ backgroundColor: brandColor }}
+                        return (
+                            <div key={product.id} style={{ perspective: '800px', height: '248px' }}>
+                                <div style={{
+                                    position: 'relative', width: '100%', height: '100%',
+                                    transformStyle: 'preserve-3d',
+                                    WebkitTransformStyle: 'preserve-3d',
+                                    transition: 'transform 0.38s cubic-bezier(0.4,0,0.2,1)',
+                                    transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                                }}>
+                                    {/* ── FRENTE ── */}
+                                    <div className="rounded-2xl overflow-hidden flex flex-col" style={{
+                                        position: 'absolute', inset: 0,
+                                        backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
+                                        backgroundColor: cardBg,
+                                        outline: inCart ? `2px solid ${brandColor}30` : 'none',
+                                        boxShadow: inCart
+                                            ? `0 4px 20px ${brandColor}20`
+                                            : darkMode ? '0 1px 4px rgba(0,0,0,0.4)' : '0 1px 4px rgba(0,0,0,0.08)',
+                                        border: inCart
+                                            ? `1px solid ${brandColor}40`
+                                            : darkMode ? '1px solid rgba(255,255,255,0.07)' : '1px solid rgba(0,0,0,0.06)',
+                                    }}>
+                                        {inCart && (
+                                            <div className="absolute top-2 right-2 z-10 animate-in zoom-in-50 duration-200">
+                                                <span className="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center shadow-lg"
+                                                    style={{ backgroundColor: brandColor }}>{qty}</span>
+                                            </div>
+                                        )}
+                                        {/* Imagen / emoji — tap si tiene descripción */}
+                                        <div
+                                            className="relative shrink-0 flex items-center justify-center"
+                                            style={{
+                                                height: imgSrc ? 108 : 78,
+                                                cursor: hasDesc ? 'pointer' : 'default',
+                                                backgroundColor: imgSrc ? undefined : (inCart ? brandBg : (darkMode ? '#0f172a' : '#f8fafc')),
+                                            }}
+                                            onClick={hasDesc ? () => toggleFlip(product.id) : undefined}
                                         >
-                                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                                            </svg>
-                                            Agregar
-                                        </button>
-                                    ) : (
-                                        <div className="flex items-center justify-between rounded-xl overflow-hidden h-[34px]"
-                                            style={{ backgroundColor: brandBg, border: `1px solid ${brandBorder}` }}>
-                                            <button
-                                                onClick={() => removeFromCart(product.id)}
-                                                className={cn("w-9 h-full flex items-center justify-center font-bold text-base transition-colors", darkMode ? "hover:bg-red-900/30 hover:text-red-400" : "hover:bg-red-50 hover:text-red-500")}
-                                                style={{ color: brandColor }}
-                                            >
-                                                {qty === 1 ? (
-                                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                                                    </svg>
-                                                ) : '−'}
-                                            </button>
-                                            <span className="text-sm font-extrabold min-w-[24px] text-center"
-                                                style={{ color: brandColor }}>
-                                                {qty}
-                                            </span>
-                                            <button
-                                                onClick={() => addToCart(product)}
-                                                className="w-9 h-full flex items-center justify-center text-white font-bold text-base rounded-r-[10px] transition-all hover:brightness-110"
-                                                style={{ backgroundColor: brandColor }}
-                                            >
-                                                +
-                                            </button>
+                                            {imgSrc ? (
+                                                <img src={imgSrc} alt={product.name} className="w-full h-full object-cover" loading="lazy" />
+                                            ) : (
+                                                <span className={cn("text-4xl select-none", inCart ? "scale-110" : "")}>{product.icon || '📦'}</span>
+                                            )}
+                                            {hasDesc && (
+                                                <div className="absolute bottom-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold"
+                                                    style={{ backgroundColor: 'rgba(0,0,0,0.38)', color: '#fff' }}>i</div>
+                                            )}
                                         </div>
-                                    )}
+                                        <div className="px-3 pt-2.5 pb-1 flex-1 flex flex-col min-h-0">
+                                            <h4 className={cn("text-[13px] font-semibold leading-snug line-clamp-2 flex-1", darkMode ? "text-slate-200" : "text-slate-800")}>
+                                                {product.name}
+                                            </h4>
+                                            <p className="text-[15px] font-extrabold mt-1" style={{ color: brandColor }}>
+                                                ${product.price?.toLocaleString()}
+                                            </p>
+                                        </div>
+                                        <div className="px-3 pb-3 pt-1.5 shrink-0">{cartBtn(false)}</div>
+                                    </div>
+
+                                    {/* ── REVERSO ── */}
+                                    <div className="rounded-2xl flex flex-col" style={{
+                                        position: 'absolute', inset: 0,
+                                        backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
+                                        transform: 'rotateY(180deg)',
+                                        backgroundColor: cardBg,
+                                        border: inCart
+                                            ? `1px solid ${brandColor}40`
+                                            : darkMode ? '1px solid rgba(255,255,255,0.07)' : '1px solid rgba(0,0,0,0.06)',
+                                        boxShadow: darkMode ? '0 1px 4px rgba(0,0,0,0.4)' : '0 1px 4px rgba(0,0,0,0.08)',
+                                    }}>
+                                        <div className="shrink-0 px-3 pt-2.5 pb-1 flex items-start justify-between gap-1">
+                                            <span className={cn("text-[12px] font-black leading-tight", darkMode ? "text-slate-200" : "text-slate-800")}>
+                                                {product.name}
+                                            </span>
+                                            <button onClick={() => toggleFlip(product.id)}
+                                                className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold"
+                                                style={{ backgroundColor: darkMode ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', color: darkMode ? '#cbd5e1' : '#555' }}>✕</button>
+                                        </div>
+                                        <div className="flex-1 overflow-y-auto px-3 pb-1 min-h-0" style={{ WebkitOverflowScrolling: 'touch' }}>
+                                            <p className={cn("text-[11px] leading-relaxed", darkMode ? "text-slate-400" : "text-slate-500")}>
+                                                {product.description}
+                                            </p>
+                                        </div>
+                                        <div className="shrink-0 px-3 pb-3 pt-1.5">
+                                            <p className="text-[14px] font-extrabold mb-1.5" style={{ color: brandColor }}>
+                                                ${product.price?.toLocaleString()}
+                                            </p>
+                                            {cartBtn(true)}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         );

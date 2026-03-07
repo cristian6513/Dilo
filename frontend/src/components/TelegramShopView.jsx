@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE'];
 
-export default function TelegramShopView({ businessId, businessName, brandColor, logoUrl, products, category, apiUrl }) {
+export default function TelegramShopView({ businessId, businessName, brandColor, logoUrl, products, category, isBotActive = true, apiUrl }) {
     const [cart, setCart] = useState({});
     const [step, setStep] = useState('catalog'); // 'catalog' | 'checkout'
     const [customerName, setCustomerName] = useState('');
@@ -17,9 +17,16 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
     const [loading, setLoading] = useState(false);
     const [orderId, setOrderId] = useState(null);
     const [activeFilter, setActiveFilter] = useState('all');
+    const [flippedCards, setFlippedCards] = useState(new Set());
 
     const isBooking = BOOKING_CATEGORIES.includes(category);
     const isRestaurant = category === 'RESTAURANTE';
+
+    const toggleFlip = (id) => setFlippedCards(prev => {
+        const next = new Set(prev);
+        next.has(id) ? next.delete(id) : next.add(id);
+        return next;
+    });
 
     // Pre-fill name from Telegram user data
     useEffect(() => {
@@ -75,6 +82,11 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
 
         mb.offClick(handleClick);
 
+        if (!isBotActive) {
+            mb.hide();
+            return () => mb.offClick(handleClick);
+        }
+
         const mainBtnLabel = isBooking ? 'Confirmar Cita' : 'Confirmar Pedido';
 
         if (step === 'catalog' && totalItems > 0) {
@@ -90,7 +102,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
         }
 
         return () => mb.offClick(handleClick);
-    }, [step, totalItems, totalPrice, customerName, customerPhone, isBooking, isRestaurant, bookingDate, bookingTime, deliveryAddress]);
+    }, [step, totalItems, totalPrice, customerName, customerPhone, isBooking, isRestaurant, bookingDate, bookingTime, deliveryAddress, isBotActive]);
 
     // Telegram BackButton
     useEffect(() => {
@@ -378,6 +390,15 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                 </div>
             </div>
 
+            {/* Bot offline banner */}
+            {!isBotActive && (
+                <div className="mx-4 mb-2 px-3 py-2.5 rounded-xl flex items-center gap-2 text-xs font-semibold"
+                    style={{ backgroundColor: '#FEF3C7', color: '#92400E', border: '1px solid #FDE68A' }}>
+                    <span>😴</span>
+                    <span>Esta tienda está temporalmente cerrada. Puedes explorar el catálogo.</span>
+                </div>
+            )}
+
             {/* Category filter chips */}
             {categories.length > 1 && (
                 <div className="px-3 pb-2 flex gap-1.5 overflow-x-auto scrollbar-hide">
@@ -421,94 +442,131 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                         {filteredProducts.map(product => {
                             const qty = cart[product.id] || 0;
                             const inCart = qty > 0;
+                            const isFlipped = flippedCards.has(product.id);
+                            const hasDesc = !!product.description;
                             const imgSrc = product.image_url
                                 ? (product.image_url.startsWith('/') ? `${apiUrl}${product.image_url}` : product.image_url)
                                 : null;
 
-                            return (
-                                <div
-                                    key={product.id}
-                                    className="relative rounded-2xl overflow-hidden transition-all duration-200"
-                                    style={{
-                                        backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',
-                                        outline: inCart ? `2px solid ${brandColor}` : '2px solid transparent',
-                                        boxShadow: inCart ? `0 4px 16px ${brandColor}25` : 'none',
-                                    }}
+                            const cartBtn = (compact) => !isBotActive ? (
+                                <div className="w-full py-2 rounded-xl text-xs font-bold text-center"
+                                    style={{ backgroundColor: 'rgba(0,0,0,0.07)', color: 'var(--tg-theme-hint-color, #999)' }}>
+                                    Cerrado
+                                </div>
+                            ) : !inCart ? (
+                                <button
+                                    onClick={() => addToCart(product)}
+                                    className={`w-full ${compact ? 'py-1.5' : 'py-2'} rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1 transition-all active:scale-95`}
+                                    style={{ backgroundColor: brandColor }}
                                 >
-                                    {/* Quantity badge */}
-                                    {inCart && (
-                                        <div className="absolute top-2 right-2 z-10 animate-in zoom-in-50 duration-200">
-                                            <span className="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center shadow-lg"
-                                                style={{ backgroundColor: brandColor }}>
-                                                {qty}
-                                            </span>
-                                        </div>
-                                    )}
+                                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                    </svg>
+                                    Agregar
+                                </button>
+                            ) : (
+                                <div className={`flex items-center justify-between rounded-xl overflow-hidden ${compact ? 'h-[30px]' : 'h-[34px]'}`}
+                                    style={{ backgroundColor: brandBg, border: `1px solid ${brandBorder}` }}>
+                                    <button onClick={() => removeFromCart(product.id)}
+                                        className="w-8 h-full flex items-center justify-center font-bold"
+                                        style={{ color: brandColor }}>
+                                        {qty === 1 ? (
+                                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                            </svg>
+                                        ) : '−'}
+                                    </button>
+                                    <span className="text-sm font-extrabold min-w-[22px] text-center" style={{ color: brandColor }}>{qty}</span>
+                                    <button onClick={() => addToCart(product)}
+                                        className="w-8 h-full flex items-center justify-center text-white font-bold rounded-r-[10px]"
+                                        style={{ backgroundColor: brandColor }}>+</button>
+                                </div>
+                            );
 
-                                    {/* Image or emoji */}
-                                    <div className="w-full flex items-center justify-center"
-                                        style={{ height: imgSrc ? 112 : undefined, backgroundColor: inCart ? brandColor + '12' : undefined }}>
-                                        {imgSrc ? (
-                                            <img src={imgSrc} alt={product.name}
-                                                className="w-full h-28 object-cover" loading="lazy" />
-                                        ) : (
-                                            <span className="text-4xl py-5 block text-center select-none">
-                                                {product.icon || '📦'}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {/* Info */}
-                                    <div className="px-3 pt-2.5 pb-1">
-                                        <h4 className="text-[13px] font-semibold leading-snug line-clamp-2 min-h-[36px]"
-                                            style={{ color: 'var(--tg-theme-text-color, #1a1a1a)' }}>
-                                            {product.name}
-                                        </h4>
-                                        <p className="text-[15px] font-extrabold mt-1" style={{ color: brandColor }}>
-                                            ${product.price?.toLocaleString()}
-                                        </p>
-                                    </div>
-
-                                    {/* Add/remove */}
-                                    <div className="px-3 pb-3 pt-1.5">
-                                        {!inCart ? (
-                                            <button
-                                                onClick={() => addToCart(product)}
-                                                className="w-full py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all active:scale-95"
-                                                style={{ backgroundColor: brandColor }}
+                            return (
+                                <div key={product.id} style={{ perspective: '800px', height: '248px' }}>
+                                    <div style={{
+                                        position: 'relative', width: '100%', height: '100%',
+                                        transformStyle: 'preserve-3d',
+                                        WebkitTransformStyle: 'preserve-3d',
+                                        transition: 'transform 0.38s cubic-bezier(0.4,0,0.2,1)',
+                                        transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                                    }}>
+                                        {/* ── FRENTE ── */}
+                                        <div className="rounded-2xl overflow-hidden flex flex-col" style={{
+                                            position: 'absolute', inset: 0,
+                                            backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
+                                            backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',
+                                            outline: inCart ? `2px solid ${brandColor}` : '2px solid transparent',
+                                            boxShadow: inCart ? `0 4px 16px ${brandColor}25` : 'none',
+                                        }}>
+                                            {inCart && (
+                                                <div className="absolute top-2 right-2 z-10">
+                                                    <span className="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center shadow-lg"
+                                                        style={{ backgroundColor: brandColor }}>{qty}</span>
+                                                </div>
+                                            )}
+                                            {/* Imagen / emoji — tap para ver descripción */}
+                                            <div
+                                                className="relative shrink-0 flex items-center justify-center"
+                                                style={{
+                                                    height: imgSrc ? 108 : 78,
+                                                    cursor: hasDesc ? 'pointer' : 'default',
+                                                    backgroundColor: inCart ? brandColor + '12' : undefined,
+                                                }}
+                                                onClick={hasDesc ? () => toggleFlip(product.id) : undefined}
                                             >
-                                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                                                </svg>
-                                                Agregar
-                                            </button>
-                                        ) : (
-                                            <div className="flex items-center justify-between rounded-xl overflow-hidden h-[34px]"
-                                                style={{ backgroundColor: brandBg, border: `1px solid ${brandBorder}` }}>
-                                                <button
-                                                    onClick={() => removeFromCart(product.id)}
-                                                    className="w-9 h-full flex items-center justify-center font-bold text-base transition-colors"
-                                                    style={{ color: brandColor }}
-                                                >
-                                                    {qty === 1 ? (
-                                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                                            <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                                                        </svg>
-                                                    ) : '−'}
-                                                </button>
-                                                <span className="text-sm font-extrabold min-w-[24px] text-center"
-                                                    style={{ color: brandColor }}>
-                                                    {qty}
-                                                </span>
-                                                <button
-                                                    onClick={() => addToCart(product)}
-                                                    className="w-9 h-full flex items-center justify-center text-white font-bold text-base rounded-r-[10px] transition-all"
-                                                    style={{ backgroundColor: brandColor }}
-                                                >
-                                                    +
-                                                </button>
+                                                {imgSrc ? (
+                                                    <img src={imgSrc} alt={product.name} className="w-full h-full object-cover" loading="lazy" />
+                                                ) : (
+                                                    <span className="text-4xl select-none">{product.icon || '📦'}</span>
+                                                )}
+                                                {hasDesc && (
+                                                    <div className="absolute bottom-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold"
+                                                        style={{ backgroundColor: 'rgba(0,0,0,0.38)', color: '#fff' }}>
+                                                        i
+                                                    </div>
+                                                )}
                                             </div>
-                                        )}
+                                            <div className="px-2.5 pt-2 pb-1 flex-1 flex flex-col min-h-0">
+                                                <h4 className="text-[12px] font-semibold leading-snug line-clamp-2 flex-1"
+                                                    style={{ color: 'var(--tg-theme-text-color, #1a1a1a)' }}>{product.name}</h4>
+                                                <p className="text-[14px] font-extrabold mt-1" style={{ color: brandColor }}>
+                                                    ${product.price?.toLocaleString()}
+                                                </p>
+                                            </div>
+                                            <div className="px-2.5 pb-2.5 pt-1 shrink-0">{cartBtn(false)}</div>
+                                        </div>
+
+                                        {/* ── REVERSO ── */}
+                                        <div className="rounded-2xl flex flex-col" style={{
+                                            position: 'absolute', inset: 0,
+                                            backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
+                                            transform: 'rotateY(180deg)',
+                                            backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',
+                                            outline: inCart ? `2px solid ${brandColor}` : '2px solid transparent',
+                                        }}>
+                                            <div className="shrink-0 px-3 pt-2.5 pb-1 flex items-start justify-between gap-1">
+                                                <span className="text-[12px] font-black leading-tight"
+                                                    style={{ color: 'var(--tg-theme-text-color, #1a1a1a)' }}>{product.name}</span>
+                                                <button onClick={() => toggleFlip(product.id)}
+                                                    className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold"
+                                                    style={{ backgroundColor: 'rgba(0,0,0,0.14)', color: 'var(--tg-theme-text-color, #555)' }}>✕</button>
+                                            </div>
+                                            <div className="flex-1 overflow-y-auto px-3 pb-1 min-h-0"
+                                                style={{ WebkitOverflowScrolling: 'touch' }}>
+                                                <p className="text-[11px] leading-relaxed"
+                                                    style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
+                                                    {product.description}
+                                                </p>
+                                            </div>
+                                            <div className="shrink-0 px-2.5 pb-2.5 pt-1">
+                                                <p className="text-[14px] font-extrabold mb-1.5" style={{ color: brandColor }}>
+                                                    ${product.price?.toLocaleString()}
+                                                </p>
+                                                {cartBtn(true)}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             );

@@ -224,6 +224,7 @@ export default function EmbedChat() {
                 logoUrl={logoUrl}
                 products={products}
                 category={businessCategory}
+                isBotActive={isBotActive}
                 apiUrl={import.meta.env.VITE_API_URL || ''}
             />
         );

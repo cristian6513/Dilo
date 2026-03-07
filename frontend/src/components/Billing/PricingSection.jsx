@@ -232,6 +232,7 @@ export default function PricingSection({ businessId, currentPlan }) {
                             >
                                 {businessId ? 'Contratar Básico' : 'Empezar Básico'}
                             </Button>
+                            <p className="text-[10px] text-slate-500 text-center mt-2">🌎 Tarjetas internacionales aceptadas</p>
                         </div>
 
                         {/* --- PRO PLAN (Highlighted) --- */}
@@ -290,7 +291,7 @@ export default function PricingSection({ businessId, currentPlan }) {
                             >
                                 {businessId ? 'Contratar PRO' : 'Empezar PRO'}
                             </Button>
-                            <p className="text-[10px] text-slate-500 text-center mt-3 relative">Cancela cuando quieras.</p>
+                            <p className="text-[10px] text-slate-500 text-center mt-3 relative">Cancela cuando quieras · 🌎 Tarjetas internacionales aceptadas</p>
                         </div>
 
                         {/* --- ENTERPRISE PLAN --- */}
@@ -336,6 +337,7 @@ export default function PricingSection({ businessId, currentPlan }) {
                             >
                                 {businessId ? 'Contratar Enterprise' : 'Contactar Ventas'}
                             </Button>
+                            <p className="text-[10px] text-slate-500 text-center mt-2">🌎 Tarjetas internacionales aceptadas</p>
                         </div>
                     </div>
 

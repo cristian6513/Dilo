@@ -184,10 +184,10 @@ export default function LandingPage() {
       <div ref={heroRef} className="grain-overlay min-h-screen bg-[#03040B] text-slate-200 font-sans selection:bg-primary/30 overflow-x-hidden">
         <PageMeta
           title={null}
-          description="Dilo es tu asistente IA 24/7. Cotiza, toma pedidos, agenda citas y responde preguntas automáticamente desde tu web o un link directo. Sin instalar apps. Listo en minutos."
+          description="Dilo es tu asistente IA 24/7 para WhatsApp, Telegram y tu web. Toma pedidos, agenda citas y cotiza automáticamente en toda Latinoamérica. Sin instalar apps. Listo en minutos."
           canonical="https://solodilo.cloud/"
           ogTitle="Dilo — El Chatbot IA que Vende por Ti 24/7"
-          ogDescription="Olvídate de perder ventas. Dilo cotiza, toma pedidos y agenda citas automáticamente. Pruébalo gratis."
+          ogDescription="Tu IA vende por ti en WhatsApp, Telegram y tu web — en toda Latinoamérica. Toma pedidos, agenda citas y cotiza 24/7. Pruébalo gratis."
         />
         <SchemaOrg schema={[
           {
@@ -196,7 +196,7 @@ export default function LandingPage() {
             'url': 'https://solodilo.cloud',
             'name': 'Dilo',
             'inLanguage': 'es',
-            'description': 'Plataforma de chatbot IA para pequeños negocios latinoamericanos',
+            'description': 'Plataforma de chatbot IA para pequeños negocios en toda Latinoamérica y el mundo hispanohablante.',
           },
           {
             '@context': 'https://schema.org',
@@ -204,7 +204,8 @@ export default function LandingPage() {
             'name': 'Dilo',
             'url': 'https://solodilo.cloud',
             'logo': 'https://solodilo.cloud/dilo-icon-512.png',
-            'description': 'Crea tu chatbot de IA en minutos. Cotiza, toma pedidos y agenda citas automáticamente 24/7.',
+            'description': 'Crea tu chatbot de IA en minutos. Cotiza, toma pedidos y agenda citas automáticamente 24/7 en WhatsApp, Telegram y tu web.',
+            'areaServed': ['CO', 'MX', 'AR', 'CL', 'PE', 'VE', 'EC', 'BO', 'PY', 'UY', 'CR', 'PA', 'DO', 'GT', 'HN', 'SV', 'NI', 'ES'],
             'contactPoint': {
               '@type': 'ContactPoint',
               'contactType': 'customer support',
@@ -219,8 +220,9 @@ export default function LandingPage() {
             'operatingSystem': 'Web',
             'url': 'https://solodilo.cloud',
             'screenshot': 'https://solodilo.cloud/og-image.webp',
-            'description': 'Chatbot de IA para pequeños negocios. Cotiza, toma pedidos, agenda citas y responde preguntas automáticamente 24/7 sin instalar apps.',
+            'description': 'Chatbot de IA para pequeños negocios en Latinoamérica. Cotiza, toma pedidos, agenda citas y responde preguntas automáticamente 24/7 en WhatsApp, Telegram y tu web.',
             'inLanguage': 'es',
+            'areaServed': 'Latin America',
             'offers': [
               {
                 '@type': 'Offer',

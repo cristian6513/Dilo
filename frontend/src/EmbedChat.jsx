@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { SimpleDialog } from "@/components/ui/simple-dialog";
 import MapComponent from "@/components/MapComponent";
 import ProductGrid from "@/components/ProductGrid";
+import TelegramShopView from "@/components/TelegramShopView";
 import PageMeta from "@/components/PageMeta";
 
 export default function EmbedChat() {
@@ -36,6 +37,7 @@ export default function EmbedChat() {
     const [isTelegramApp, setIsTelegramApp] = useState(false);
     const [tgChatId, setTgChatId] = useState(null);
     const [orderConfirmedTg, setOrderConfirmedTg] = useState(false);
+    const [bizLoaded, setBizLoaded] = useState(false);
 
     // UI State
     const [isChatOpen, setIsChatOpen] = useState(false);
@@ -61,16 +63,16 @@ export default function EmbedChat() {
         };
     }, [isChatMode]);
 
-    // Telegram Mini App: detect context, notify ready, expand to full screen
+    // Telegram Mini App: detect context, notify ready, expand to full screen.
+    // initData es string no vacío SOLO dentro de un Mini App real;
+    // fuera de Telegram siempre es '' aunque el SDK esté cargado globalmente.
     useEffect(() => {
         const twa = window.Telegram?.WebApp;
-        if (twa && twa.initDataUnsafe?.user) {
+        if (twa && twa.initData) {
             setIsTelegramApp(true);
-            setTgChatId(twa.initDataUnsafe.user.id);
+            setTgChatId(twa.initDataUnsafe?.user?.id || null);
             twa.ready();
             twa.expand();
-            // Open chat directly when in Telegram
-            setIsChatOpen(true);
         }
     }, []);
 
@@ -111,7 +113,7 @@ export default function EmbedChat() {
             setMessages([{ role: 'bot', text: `¡Hola! Soy tu asistente virtual. ¿Qué deseas pedir?` }]);
             setProducts([]);
             iziToast.warning({ title: 'Aviso', message: 'No pudimos cargar el negocio', position: 'topRight' });
-        });
+        }).finally(() => setBizLoaded(true));
     }, [businessId]);
 
     useEffect(() => {
@@ -199,6 +201,27 @@ export default function EmbedChat() {
     // Derived colors
     const brandColorLight = brandColor + '18';
     const brandColorMid = brandColor + '35';
+
+    // Telegram Mini App: show catalog instead of chat
+    if (isTelegramApp) {
+        if (!bizLoaded) return (
+            <div className="min-h-screen flex items-center justify-center"
+                style={{ backgroundColor: 'var(--tg-theme-bg-color, #ffffff)' }}>
+                <div className="w-8 h-8 rounded-full border-4 animate-spin"
+                    style={{ borderColor: brandColor, borderTopColor: 'transparent' }} />
+            </div>
+        );
+        return (
+            <TelegramShopView
+                businessId={businessId}
+                businessName={businessName}
+                brandColor={brandColor}
+                logoUrl={logoUrl}
+                products={products}
+                apiUrl={import.meta.env.VITE_API_URL || ''}
+            />
+        );
+    }
 
     return (
         <div className={cn(

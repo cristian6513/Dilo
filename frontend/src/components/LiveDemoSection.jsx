@@ -71,7 +71,7 @@ export default function LiveDemoSection() {
                             </div>
                             <div className="mt-3 text-center">
                                 <a
-                                    href="#faq"
+                                    href="/faq"
                                     className="text-xs text-slate-400 hover:text-primary transition-colors inline-flex items-center gap-1"
                                 >
                                     <Sparkles size={11} />

@@ -14,6 +14,7 @@ const SuperAdminPanel = lazy(() => import('./SuperAdminPanel'));
 const EmbedChat = lazy(() => import('./EmbedChat'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const FAQPage = lazy(() => import('./pages/FAQPage'));
 import CompleteProfileModal from './components/CompleteProfileModal'
 import ErrorBoundary from './components/ErrorBoundary'
 
@@ -93,6 +94,7 @@ function App() {
           {/* --- PÁGINAS LEGALES --- */}
           <Route path="/legal/terminos" element={<TermsPage />} />
           <Route path="/legal/privacy" element={<PrivacyPage />} />
+          <Route path="/faq" element={<FAQPage />} />
         </Routes>
       </Suspense>
 

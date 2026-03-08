@@ -1111,8 +1111,8 @@ function Dashboard() {
           brandColor={selectedBusiness?.brand_color}
         />
 
-        {/* Chat / Menú Tab Bar */}
-        {chatProducts.length > 0 && (
+        {/* Chat / Menú Tab Bar — oculto para SOPORTE */}
+        {chatProducts.length > 0 && selectedBusiness?.category !== 'SOPORTE' && (
           <div className="flex bg-white/80 dark:bg-black/30 backdrop-blur-md border-b border-slate-100 dark:border-white/10 relative z-20">
             <button
               onClick={() => setChatActiveView('chat')}

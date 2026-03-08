@@ -3017,7 +3017,7 @@ export default function AdminPanel() {
                 onClick={() => setActiveEditTab('products')}
                 className={cn("text-left px-3 py-2.5 rounded-md text-sm font-medium transition-all flex items-center gap-3", activeEditTab === 'products' ? "bg-white dark:bg-slate-700 text-orange-600 shadow-sm ring-1 ring-slate-200 dark:ring-slate-600" : "text-slate-500 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-white/5 hover:text-slate-700 dark:hover:text-slate-300")}
               >
-                <Utensils size={16} /> Menú / Productos
+                <Utensils size={16} /> {editBizData?.category === 'SOPORTE' ? 'FAQ / Recursos' : 'Menú / Productos'}
               </button>
               <button
                 onClick={() => setActiveEditTab('brand')}
@@ -3301,11 +3301,17 @@ export default function AdminPanel() {
                 <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col h-full">
                   <div className="flex justify-between items-center shrink-0">
                     <div>
-                      <h3 className="font-bold text-slate-800 dark:text-white">Menú Digital</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Gestiona los productos que ven tus clientes.</p>
+                      <h3 className="font-bold text-slate-800 dark:text-white">
+                        {editBizData?.category === 'SOPORTE' ? 'FAQ / Base de Conocimiento' : 'Menú Digital'}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {editBizData?.category === 'SOPORTE'
+                          ? 'Agrega preguntas frecuentes y recursos que el bot usará para responder.'
+                          : 'Gestiona los productos que ven tus clientes.'}
+                      </p>
                     </div>
                     <Button size="sm" onClick={() => setIsProductModalOpen(true)} className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
-                      <Plus size={16} /> Nuevo
+                      <Plus size={16} /> {editBizData?.category === 'SOPORTE' ? 'Nueva FAQ' : 'Nuevo'}
                     </Button>
                   </div>
 
@@ -3313,7 +3319,11 @@ export default function AdminPanel() {
                   <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 p-3 rounded-lg border border-blue-100 dark:border-blue-800/40 flex items-center justify-between">
                     <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300">
                       <div className="p-1.5 bg-white dark:bg-slate-700 rounded-md shadow-sm"><Bot size={16} /></div>
-                      <span className="text-xs font-semibold">¿Tienes el menú en PDF o Texto?</span>
+                      <span className="text-xs font-semibold">
+                        {editBizData?.category === 'SOPORTE'
+                          ? '¿Tienes un documento con preguntas frecuentes?'
+                          : '¿Tienes el menú en PDF o Texto?'}
+                      </span>
                     </div>
                     <Button size="sm" variant="outline" onClick={() => setIsMagicImportOpen(true)} className="bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-blue-600 border-blue-200 dark:border-blue-700 h-8 text-xs">
                       Importar con IA
@@ -3325,9 +3335,9 @@ export default function AdminPanel() {
                     <table className="w-full text-sm text-left">
                       <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium border-b dark:border-slate-700 sticky top-0 z-10">
                         <tr>
-                          <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800 w-14 text-center">📷</th>
-                          <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800">Producto</th>
-                          <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">Precio</th>
+                          <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800 w-14 text-center">{editBizData?.category === 'SOPORTE' ? '💬' : '📷'}</th>
+                          <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800">{editBizData?.category === 'SOPORTE' ? 'Pregunta / Tema' : 'Producto'}</th>
+                          <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">{editBizData?.category === 'SOPORTE' ? '' : 'Precio'}</th>
                           <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">Acciones</th>
                         </tr>
                       </thead>

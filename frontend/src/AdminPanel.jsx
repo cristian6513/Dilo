@@ -3368,12 +3368,16 @@ export default function AdminPanel() {
                                 <div className="flex items-center gap-2">
                                   {product.name}
                                   {product.is_visible === false && (
-                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">Agotado</span>
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+                                      {editBizData?.category === 'SOPORTE' ? 'Inactiva' : 'Agotado'}
+                                    </span>
                                   )}
                                 </div>
                                 {product.description && <p className="text-[10px] text-slate-400 font-normal truncate max-w-[200px]">{product.description}</p>}
                               </td>
-                              <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300 font-mono">${product.price.toLocaleString()}</td>
+                              {editBizData?.category !== 'SOPORTE' && (
+                                <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300 font-mono">${product.price.toLocaleString()}</td>
+                              )}
                               <td className="px-4 py-3 text-right">
                                 {editingProduct?.id === product.id ? (
                                   <div className="flex justify-end gap-2">
@@ -3665,12 +3669,14 @@ export default function AdminPanel() {
         description={
           <div className="space-y-4 py-4">
             <div className="flex gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Icono</label>
-                <div className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center text-3xl">
-                  {editingProduct?.icon || (_isSuporteBiz ? '❓' : '📦')}
+              {!_isSuporteBiz && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Icono</label>
+                  <div className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center text-3xl">
+                    {editingProduct?.icon || '📦'}
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="space-y-2 flex-1">
                 <label className="text-sm font-medium">{_isSuporteBiz ? 'Pregunta o Tema' : 'Nombre del Producto'}</label>
                 <Input
@@ -3680,7 +3686,7 @@ export default function AdminPanel() {
                 />
               </div>
             </div>
-            <div className="space-y-2">
+            {!_isSuporteBiz && <div className="space-y-2">
               <label className="text-xs font-semibold text-slate-500 uppercase">Elige un emoji</label>
               <div className="grid grid-cols-10 gap-1.5 p-2 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 max-h-28 overflow-y-auto">
                 {EMOJI_PRESETS.map(emoji => (
@@ -3697,7 +3703,7 @@ export default function AdminPanel() {
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
             {!_isSuporteBiz && (
               <div className="space-y-2">
                 <label className="text-sm font-medium">Precio</label>
@@ -3726,7 +3732,9 @@ export default function AdminPanel() {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                      {editingProduct?.is_visible !== false ? 'Producto Activo' : 'Producto Oculto'}
+                      {editingProduct?.is_visible !== false
+                        ? (_isSuporteBiz ? 'FAQ Activa' : 'Producto Activo')
+                        : (_isSuporteBiz ? 'FAQ Oculta' : 'Producto Oculto')}
                     </p>
                     <p className="text-[11px] text-slate-400">
                       {editingProduct?.is_visible !== false

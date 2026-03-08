@@ -560,58 +560,106 @@ with app.app_context():
 
 
 # --- HELPER FUNCTIONS ---
-def parse_products_with_ai(menu_text):
+def parse_products_with_ai(menu_text, category='RESTAURANTE'):
     if len(menu_text) < 10: return []
-    
-    # Process text in chunks to avoid token limits (aprox 12k chars per chunk for gpt-4o-mini)
+
     chunk_size = 10000
     chunks = [menu_text[i:i+chunk_size] for i in range(0, len(menu_text), chunk_size)]
-    
     all_products = []
-    
+
+    # --- Prompt por categoría ---
+    if category == 'SOPORTE':
+        system_instruction = """Eres un extractor de preguntas frecuentes (FAQ).
+Tu misión: extraer TODAS las preguntas y sus respuestas del texto.
+Reglas:
+1. "name": la pregunta completa (ej: "¿Cuáles son los horarios de atención?").
+2. "description": la respuesta completa y clara a esa pregunta.
+3. "icon": un emoji que represente el tema. Ejemplos:
+   - Horarios → 🕐, Precios → 💰, Contacto → 📞, Proceso → 🔄
+   - Envíos → 🚚, Garantía → ✅, Cancelación → ❌, Soporte → 💬
+   - Si no sabes, usa ❓
+4. "price": siempre 0.
+5. Ignora textos que no sean pregunta-respuesta (títulos, presentaciones, etc.).
+RESPONDE SOLO CON EL JSON ARRAY. SIN MARKDOWN.
+[{"name": "¿...?", "price": 0, "icon": "❓", "description": "..."}, ...]"""
+
+    elif category in ('CITAS', 'SALUD'):
+        system_instruction = """Eres un extractor de servicios médicos y citas.
+Tu misión: extraer TODOS los servicios o tipos de consulta del texto.
+Reglas:
+1. "name": nombre del servicio o tipo de consulta (ej: "Consulta General", "Limpieza Dental").
+2. "description": descripción breve del servicio si aparece en el texto. Si no, deja vacío.
+3. "price": precio NUMÉRICO entero. Si es rango usa el menor. Si no hay, pon 0.
+4. "icon": emoji representativo:
+   - Consulta → 🩺, Dental → 🦷, Cirugía → 🔬, Terapia → 🧘
+   - Pediatría → 👶, Dermatología → 🧴, Nutrición → 🥗, Psicología → 🧠
+   - Inyección → 💉, Examen → 📋, Si no sabes → 🏥
+5. Ignora horarios, direcciones y textos administrativos que no sean servicios.
+RESPONDE SOLO CON EL JSON ARRAY. SIN MARKDOWN.
+[{"name": "...", "price": 0, "icon": "🩺", "description": "..."}, ...]"""
+
+    elif category == 'HOSPEDAJE':
+        system_instruction = """Eres un extractor de habitaciones, suites y paquetes de hotel/hospedaje.
+Tu misión: extraer TODAS las opciones de alojamiento del texto.
+Reglas:
+1. "name": nombre de la habitación o paquete (ej: "Suite Ejecutiva", "Habitación Doble").
+2. "description": características incluidas (capacidad, cama, amenities, vista, etc.) si aparecen.
+3. "price": precio NUMÉRICO entero por noche. Si es rango usa el menor. Si no hay, pon 0.
+4. "icon": emoji representativo:
+   - Suite → 🛏️, Sencilla → 🛏, Cabaña → 🏕️, Villa → 🏡
+   - Paquete → 📦, Desayuno incluido → 🍳, Si no sabes → 🏨
+5. Ignora servicios del hotel que no sean alojamiento (spa, restaurante interno, etc.) a menos que sean paquetes.
+RESPONDE SOLO CON EL JSON ARRAY. SIN MARKDOWN.
+[{"name": "...", "price": 0, "icon": "🛏️", "description": "..."}, ...]"""
+
+    elif category == 'SERVICIOS':
+        system_instruction = """Eres un extractor de servicios de negocios (peluquerías, spas, talleres, etc.).
+Tu misión: extraer TODOS los servicios y sus precios del texto.
+Reglas:
+1. "name": nombre del servicio (ej: "Corte de Cabello", "Manicure Semipermanente").
+2. "description": descripción breve o detalles del servicio si aparecen en el texto.
+3. "price": precio NUMÉRICO entero. Si es rango usa el menor. Si no hay, pon 0.
+4. "icon": emoji representativo:
+   - Corte → 💇, Manicure → 💅, Masaje → 💆, Maquillaje → 💄
+   - Mecánica → 🔧, Limpieza → 🧹, Diseño → 🎨, Si no sabes → ⚙️
+5. Ignora textos administrativos o descriptivos del negocio.
+RESPONDE SOLO CON EL JSON ARRAY. SIN MARKDOWN.
+[{"name": "...", "price": 0, "icon": "⚙️", "description": "..."}, ...]"""
+
+    else:  # RESTAURANTE, OTRO, default
+        system_instruction = """Eres un extractor de menú de restaurante o negocio de comida.
+Tu misión: extraer TODOS los platos, bebidas y productos vendibles del texto.
+Reglas:
+1. "name": nombre completo del plato o producto (ej: "Hamburguesa Doble con Queso").
+2. "description": ingredientes o descripción breve si aparecen en el texto.
+3. "price": precio NUMÉRICO entero. Si es rango usa el menor. Si no hay, pon 0.
+4. "icon": emoji del alimento:
+   - Hamburguesa → 🍔, Pizza → 🍕, Ensalada → 🥗, Sushi → 🍣
+   - Café → ☕, Jugo → 🧃, Cerveza → 🍺, Postre → 🍰
+   - Pollo → 🍗, Carne → 🥩, Pasta → 🍝, Tacos → 🌮
+   - Si no sabes → 🍽️
+5. Ignora categorías, encabezados y textos que no sean platos vendibles.
+RESPONDE SOLO CON EL JSON ARRAY. SIN MARKDOWN.
+[{"name": "...", "price": 0, "icon": "🍔", "description": "..."}, ...]"""
+
     for i, chunk in enumerate(chunks):
-        prompt = f"""
-        Actúa como un extractor de datos experto.
-        Tu misión es extraer TODOS los productos, servicios, platos o ítems vendibles del siguiente texto.
-        El negocio puede ser un Restaurante, Hotel, Clínica, Peluquería, etc. Sé flexible.
-
-        Reglas:
-        1. Extrae el nombre completo del ítem/servicio.
-        2. Extrae el precio NUMÉRICO (entero). Si es un rango, usa el menor. Si no hay precio, pon 0.
-        3. Asigna un emoji representativo como "icon". Ejemplos:
-           - Hamburguesa → 🍔, Pizza → 🍕, Ensalada → 🥗, Sushi → 🍣
-           - Café → ☕, Jugo → 🧃, Cerveza → 🍺, Postre → 🍰
-           - Corte de pelo → 💇, Masaje → 💆, Manicure → 💅
-           - Consulta médica → 🩺, Inyección → 💉, Terapia → 🧘
-           - Habitación → 🏨, Suite → 🛏️, Paquete → 📦
-           - Si no estás seguro, usa 📦
-        4. Ignora encabezados, categorías o textos descriptivos que no sean vendibles.
-        5. Formato de salida: JSON Array puro.
-
-        Texto (Parte {i+1}):
-        {chunk}
-        
-        RESPOND ONLY WITH THE JSON ARRAY. NO MARKDOWN.
-        [{{"name": "...", "price": 100, "icon": "🍔"}}, ...]
-        """
+        prompt = f"{system_instruction}\n\nTexto (Parte {i+1}):\n{chunk}"
         try:
             ai_extract = client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": prompt}],
-                timeout=75.0  # Timeout generoso por chunk; el cliente global es 90s
+                timeout=75.0
             )
             content = ai_extract.choices[0].message.content.strip()
             if content.startswith("```"):
                 content = content.split("```")[1]
                 if content.startswith("json"):
                     content = content[4:]
-            
             chunk_products = json.loads(content)
             if isinstance(chunk_products, list):
                 all_products.extend(chunk_products)
-                
         except Exception as e:
-            logger.warning(f"⚠️ [Setup] Error extrayendo chunk de menú #{i}: {e}")
+            logger.warning(f"⚠️ [Import] Error extrayendo chunk #{i} (cat={category}): {e}")
             continue
 
     return all_products
@@ -1677,12 +1725,13 @@ def magic_import_products(business_id):
                 except Exception as e:
                     return jsonify({"error": f"Error parsing PDF: {str(e)}"}), 400
 
-    products_data = parse_products_with_ai(menu_text)
+    products_data = parse_products_with_ai(menu_text, category=business.category or 'RESTAURANTE')
 
     # Build a lookup of existing products by normalized name for deduplication
     existing_products = Product.query.filter_by(business_id=business_id).all()
     existing_map = {p.name.strip().lower(): p for p in existing_products}
 
+    is_support = (business.category == 'SOPORTE')
     created_count = 0
     updated_count = 0
     for prod in products_data:
@@ -1690,25 +1739,40 @@ def magic_import_products(business_id):
             break
         try:
             _raw_price = prod.get('price', 0)
-            price_clean = float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0)
+            price_clean = 0.0 if is_support else (float(_raw_price) if isinstance(_raw_price, (int, float)) else float(str(_raw_price).replace('.', '').replace(',', '') or 0))
             prod_name = (prod.get('name') or '').strip()
-            prod_icon = prod.get('icon', '📦')
+            prod_icon = prod.get('icon', '❓' if is_support else '📦')
+            prod_desc = (prod.get('description') or '').strip()
+
+            if not prod_name:
+                continue
 
             # Check if product already exists (case-insensitive match)
             existing = existing_map.get(prod_name.lower())
             if existing:
-                # Update price and icon if they changed
+                changed = False
                 if existing.price != price_clean or existing.icon != prod_icon:
                     existing.price = price_clean
                     existing.icon = prod_icon
+                    changed = True
+                if prod_desc and existing.description != prod_desc:
+                    existing.description = prod_desc
+                    changed = True
+                if changed:
                     updated_count += 1
             else:
-                new_product = Product(business_id=business_id, name=prod_name, price=price_clean, icon=prod_icon)
+                new_product = Product(
+                    business_id=business_id,
+                    name=prod_name,
+                    price=price_clean,
+                    icon=prod_icon,
+                    description=prod_desc or None
+                )
                 db.session.add(new_product)
                 existing_map[prod_name.lower()] = new_product
                 created_count += 1
         except Exception as e:
-            logger.warning(f"⚠️ [Import] Producto omitido en bulk import: {prod.get('name')} — {e}")
+            logger.warning(f"⚠️ [Import] Ítem omitido en bulk import: {prod.get('name')} — {e}")
             continue
 
     db.session.commit()
@@ -1717,7 +1781,8 @@ def magic_import_products(business_id):
         parts.append(f"{created_count} nuevos")
     if updated_count:
         parts.append(f"{updated_count} actualizados")
-    msg = f"Se importaron {' y '.join(parts) if parts else '0'} productos"
+    item_label = "FAQs" if is_support else "productos"
+    msg = f"Se importaron {' y '.join(parts) if parts else '0'} {item_label}"
     if max_to_import is not None and created_count == max_to_import:
         msg += ". Límite del Trial Gratuito alcanzado (15 máx). Actualiza a un plan de pago para más."
     return jsonify({"message": msg, "count": created_count, "updated": updated_count})

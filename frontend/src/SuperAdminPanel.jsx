@@ -1224,14 +1224,16 @@ function SuperAdminPanel() {
                 <option value="OTRO">📦 Otro</option>
               </select>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Ubicación</label>
-              <MapComponent
-                initialPos={newBusiness.location}
-                onLocationSelect={(pos) => setNewBusiness(prev => ({ ...prev, location: pos }))}
-                height="200px"
-              />
-            </div>
+            {newBusiness.category !== 'SOPORTE' && (
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Ubicación</label>
+                <MapComponent
+                  initialPos={newBusiness.location}
+                  onLocationSelect={(pos) => setNewBusiness(prev => ({ ...prev, location: pos }))}
+                  height="200px"
+                />
+              </div>
+            )}
           </div>
         }
         confirmText="Crear Negocio"

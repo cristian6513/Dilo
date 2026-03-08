@@ -391,7 +391,7 @@ function SuperAdminPanel() {
             .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
             .slice(0, 5);
 
-          const categoryLabels = { RESTAURANTE: '🍴 Restaurante', SALUD: '🏥 Salud', HOSPEDAJE: '🏨 Hospedaje', SERVICIOS: '🔧 Servicios', SOPORTE: '💬 Soporte', OTRO: '📦 Otro' };
+          const categoryLabels = { RESTAURANTE: '🍔 Restaurante', SALUD: '🩺 Salud', HOSPEDAJE: '🏨 Hospedaje', SERVICIOS: '💇 Servicios', CITAS: '📅 Citas', SOPORTE: '💬 Soporte', OTRO: '📦 Otro' };
           const categoryData = Object.entries(
             businesses.reduce((acc, b) => { const c = b.category || 'OTRO'; acc[c] = (acc[c] || 0) + 1; return acc; }, {})
           ).map(([cat, count]) => ({ name: categoryLabels[cat] || cat, count }))
@@ -1135,10 +1135,10 @@ function SuperAdminPanel() {
                 value={editForm.category}
                 onChange={(e) => setEditForm(prev => ({ ...prev, category: e.target.value }))}
               >
-                <option value="RESTAURANTE">🍴 Restaurante</option>
-                <option value="SALUD">🏥 Salud</option>
+                <option value="RESTAURANTE">🍔 Restaurante</option>
+                <option value="SALUD">🩺 Salud</option>
                 <option value="HOSPEDAJE">🏨 Hospedaje</option>
-                <option value="SERVICIOS">🔧 Servicios</option>
+                <option value="SERVICIOS">💇 Servicios</option>
                 <option value="SOPORTE">💬 Soporte</option>
                 <option value="OTRO">📦 Otro</option>
               </select>
@@ -1216,10 +1216,10 @@ function SuperAdminPanel() {
                 value={newBusiness.category}
                 onChange={(e) => setNewBusiness(prev => ({ ...prev, category: e.target.value }))}
               >
-                <option value="RESTAURANTE">🍴 Restaurante</option>
-                <option value="SALUD">🏥 Salud</option>
+                <option value="RESTAURANTE">🍔 Restaurante</option>
+                <option value="SALUD">🩺 Salud</option>
                 <option value="HOSPEDAJE">🏨 Hospedaje</option>
-                <option value="SERVICIOS">🔧 Servicios</option>
+                <option value="SERVICIOS">💇 Servicios</option>
                 <option value="SOPORTE">💬 Soporte</option>
                 <option value="OTRO">📦 Otro</option>
               </select>

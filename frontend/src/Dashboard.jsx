@@ -1129,8 +1129,38 @@ function Dashboard() {
         {/* Chat Area */}
         {chatActiveView === 'chat' ? (
           <main role="log" aria-live="polite" aria-label="Historial de conversación" className="flex-1 overflow-y-auto px-4 pb-48 pt-2 scrollbar-hide z-10 flex flex-col gap-6 scroll-smooth">
+
+            {/* Business Profile Hero */}
+            {selectedBusiness && (
+              <div className="flex flex-col items-center pt-4 pb-2 gap-3">
+                <div
+                  className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden border-4 border-white/40 dark:border-white/10"
+                  style={{ background: `linear-gradient(135deg, ${selectedBusiness.brand_color || '#F97316'}33, ${selectedBusiness.brand_color || '#F97316'}99)` }}
+                >
+                  {selectedBusiness.logo_url ? (
+                    <img src={selectedBusiness.logo_url} alt={selectedBusiness.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-3xl font-black text-white">
+                      {selectedBusiness.name?.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()}
+                    </span>
+                  )}
+                </div>
+                <div className="text-center">
+                  <h3 className="font-bold text-slate-800 dark:text-white text-base">{selectedBusiness.name}</h3>
+                  <span
+                    className="text-xs px-2.5 py-0.5 rounded-full font-semibold mt-1 inline-block"
+                    style={{ backgroundColor: `${selectedBusiness.brand_color || '#F97316'}22`, color: selectedBusiness.brand_color || '#F97316' }}
+                  >
+                    {{ RESTAURANTE: '🍽️ Restaurante', SALUD: '🩺 Salud', HOSPEDAJE: '🛏️ Hospedaje', SERVICIOS: '⚙️ Servicios', CITAS: '📅 Citas', SOPORTE: '💬 Soporte' }[selectedBusiness.category] || selectedBusiness.category}
+                  </span>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">Asistente IA disponible 24/7</p>
+                </div>
+                <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-200 dark:via-slate-700 to-transparent" />
+              </div>
+            )}
+
             {/* Date Divider */}
-            <div className="flex justify-center my-2">
+            <div className="flex justify-center -mt-2">
               <span className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest bg-white/30 dark:bg-black/20 px-3 py-1 rounded-full backdrop-blur-sm">Hoy</span>
             </div>
 
@@ -1177,9 +1207,14 @@ function Dashboard() {
               <div className="flex items-end gap-3 w-full animate-fade-in-up" role="status" aria-live="polite" aria-label="El asistente está escribiendo...">
                 <div className="relative shrink-0">
                   <div
-                    className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10 shadow-lg border-2 border-white/50 dark:border-white/10 bg-white"
-                    style={{ backgroundImage: 'url("/mascot.png")' }}
-                  />
+                    className="flex items-center justify-center rounded-full w-10 h-10 shadow-lg border-2 border-white/50 dark:border-white/10 overflow-hidden"
+                    style={{ background: selectedBusiness?.logo_url ? 'transparent' : `linear-gradient(135deg, ${selectedBusiness?.brand_color || '#F97316'}, ${selectedBusiness?.brand_color || '#F97316'}aa)` }}
+                  >
+                    {selectedBusiness?.logo_url
+                      ? <img src={selectedBusiness.logo_url} alt="" className="w-full h-full object-cover" />
+                      : <span className="text-white text-xs font-black">{selectedBusiness?.name?.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span>
+                    }
+                  </div>
                   <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-white dark:border-[#0D111F] rounded-full" />
                 </div>
                 <div className="bg-white/70 dark:bg-[#0D111F]/80 backdrop-blur-xl border border-white/40 dark:border-white/10 rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">

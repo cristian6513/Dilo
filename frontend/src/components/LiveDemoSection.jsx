@@ -69,6 +69,15 @@ export default function LiveDemoSection() {
                                     allow="microphone"
                                 />
                             </div>
+                            <div className="mt-3 text-center">
+                                <a
+                                    href="#faq"
+                                    className="text-xs text-slate-400 hover:text-primary transition-colors inline-flex items-center gap-1"
+                                >
+                                    <Sparkles size={11} />
+                                    ¿Tienes dudas sobre la respuesta? Consulta las preguntas frecuentes
+                                </a>
+                            </div>
                         </div>
                     </TiltCard>
                 </ScrollReveal>

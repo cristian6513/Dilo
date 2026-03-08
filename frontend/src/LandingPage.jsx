@@ -718,7 +718,7 @@ export default function LandingPage() {
         </Suspense>
 
         {/* ═══════════════ FAQ ═══════════════ */}
-        <section className="py-20 bg-[#03040B]">
+        <section id="faq" className="py-20 bg-[#03040B]">
           <div className="max-w-3xl mx-auto px-6">
             <h2 className="text-3xl font-extrabold text-white text-center mb-12" style={{ fontFamily: 'Syne, sans-serif' }}>
               Preguntas frecuentes
@@ -770,6 +770,19 @@ export default function LandingPage() {
                 q: '¿Si cancelo mi plan pierdo mis datos?',
                 a: 'No. Tu negocio, productos, pedidos y base de conocimiento se conservan. Si reactivás el plan en el futuro, todo sigue ahí.',
               },
+              { group: 'Personalización y marca' },
+              {
+                q: '¿Puedo poner el logo y colores de mi negocio en el chatbot?',
+                a: 'Sí, en planes PRO y Enterprise puedes subir tu logo y el chatbot adoptará tu marca en todos los canales. En planes Free y Básico aparece la marca de Dilo.',
+              },
+              {
+                q: '¿Puedo cambiar el nombre, la moneda y la zona horaria?',
+                a: 'Sí. Desde "Configuración" puedes cambiar el nombre del negocio, el símbolo y código de moneda (útil si estás fuera de Colombia) y la zona horaria para que las citas y horarios sean precisos.',
+              },
+              {
+                q: '¿Puedo agregar instrucciones personalizadas al bot?',
+                a: 'Sí. En la pestaña "Reglas" puedes escribir cualquier instrucción que el bot debe seguir: políticas de cancelación, preguntas frecuentes propias, restricciones, saludos especiales, y más.',
+              },
               { group: 'Operaciones y pedidos' },
               {
                 q: '¿Puedo importar mi menú o catálogo desde un PDF?',
@@ -790,6 +803,18 @@ export default function LandingPage() {
               {
                 q: '¿Hay soporte humano si tengo problemas?',
                 a: 'Sí. Todos los planes incluyen soporte por correo. El plan Enterprise tiene soporte prioritario VIP. También puedes abrir un ticket directamente desde tu panel de administración.',
+              },
+              {
+                q: '¿Qué diferencia hay entre un pedido, una cita y una cotización?',
+                a: 'Pedido: el cliente selecciona productos para recoger o domicilio. Cita: el cliente agenda fecha y hora para un servicio (peluquería, médico, etc.). Cotización/Lead: el cliente solicita información o presupuesto sin compromiso de compra inmediata.',
+              },
+              {
+                q: '¿Puedo cambiar el estado de un pedido o cita desde el panel?',
+                a: 'Sí. En el tablero de operaciones puedes mover cada pedido o cita por sus estados (Pendiente → Confirmado → En proceso → Completado) con un solo clic.',
+              },
+              {
+                q: '¿Puedo pausar mi suscripción temporalmente?',
+                a: 'Puedes cancelar en cualquier momento y el plan activo se mantiene hasta que venza el período pagado. Al volver, solo debes reactivar el plan y todos tus datos siguen intactos.',
               },
               { group: 'Canales y técnico' },
               {

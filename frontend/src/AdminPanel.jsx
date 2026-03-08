@@ -2064,63 +2064,50 @@ export default function AdminPanel() {
                   <div className={cn("rounded-xl shadow-sm border overflow-hidden", isDarkMode ? "bg-slate-800/50 border-slate-700" : "bg-white border-slate-200")}>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm text-left min-w-[500px]">
-                        <thead className={cn("font-medium border-b", isDarkMode ? "bg-slate-900/50 text-slate-400 border-slate-700" : "bg-slate-50 text-slate-500 border-slate-200")}>
-                          {(() => { const _isSup = businesses.find(b => b.id == selectedBizId)?.category === 'SOPORTE'; return (
-                          <tr>
-                            <th className="px-4 py-3">{_isSup ? 'Pregunta / Tema' : 'Nombre del Producto'}</th>
-                            {!_isSup && <th className="px-4 py-3 w-[120px]">Precio</th>}
-                            <th className="px-4 py-3 text-right w-[150px]">Acciones</th>
-                          </tr>
-                          ); })()}
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                          {products.map(product => (
-                            {(() => { const _isSup = businesses.find(b => b.id == selectedBizId)?.category === 'SOPORTE'; return (
-                            <tr key={product.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 group product-row-premium">
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-3">
-                                  {!_isSup && (product.image_url ? (
-                                    <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt={product.name} width="36" height="36" loading="lazy" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
-                                  ) : (
-                                    <span className="text-2xl shrink-0">{product.icon || '📦'}</span>
-                                  ))}
-                                  <div className="flex-1 min-w-0">
-                                    <span className={cn("font-semibold block truncate", isDarkMode ? "text-slate-200" : "text-slate-700")}>{product.name}</span>
-                                    {product.description && (
-                                      <p className="text-xs text-slate-400 truncate max-w-[300px] mt-0.5">
-                                        {product.description}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              </td>
-                              {!_isSup && <td className="px-4 py-3">
-                                <span className={cn("font-medium", isDarkMode ? "text-slate-300" : "text-slate-600")}>${product.price.toLocaleString()}</span>
-                              </td>}
-                              <td className="px-4 py-3 text-right">
-                                <div className="flex justify-end gap-1 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => handleEditProductClick(product)}
-                                    className="h-8 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                                  >
-                                    Editar
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => handleDeleteProduct(product)}
-                                    className="h-8 px-2 text-red-400 hover:text-red-500 hover:bg-red-50"
-                                  >
-                                    Borrar
-                                  </Button>
-                                </div>
-                              </td>
-                            </tr>
-                            ); })()}
-                          ))}
-                        </tbody>
+                        {(() => {
+                          const _isSup = businesses.find(b => b.id == selectedBizId)?.category === 'SOPORTE';
+                          return (<>
+                            <thead className={cn("font-medium border-b", isDarkMode ? "bg-slate-900/50 text-slate-400 border-slate-700" : "bg-slate-50 text-slate-500 border-slate-200")}>
+                              <tr>
+                                <th className="px-4 py-3">{_isSup ? 'Pregunta / Tema' : 'Nombre del Producto'}</th>
+                                {!_isSup && <th className="px-4 py-3 w-[120px]">Precio</th>}
+                                <th className="px-4 py-3 text-right w-[150px]">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                              {products.map(product => (
+                                <tr key={product.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 group product-row-premium">
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-3">
+                                      {!_isSup && (product.image_url ? (
+                                        <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt={product.name} width="36" height="36" loading="lazy" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
+                                      ) : (
+                                        <span className="text-2xl shrink-0">{product.icon || '📦'}</span>
+                                      ))}
+                                      <div className="flex-1 min-w-0">
+                                        <span className={cn("font-semibold block truncate", isDarkMode ? "text-slate-200" : "text-slate-700")}>{product.name}</span>
+                                        {product.description && (
+                                          <p className="text-xs text-slate-400 truncate max-w-[300px] mt-0.5">
+                                            {product.description}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+                                  {!_isSup && <td className="px-4 py-3">
+                                    <span className={cn("font-medium", isDarkMode ? "text-slate-300" : "text-slate-600")}>${product.price.toLocaleString()}</span>
+                                  </td>}
+                                  <td className="px-4 py-3 text-right">
+                                    <div className="flex justify-end gap-1 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <Button size="sm" variant="ghost" onClick={() => handleEditProductClick(product)} className="h-8 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50">Editar</Button>
+                                      <Button size="sm" variant="ghost" onClick={() => handleDeleteProduct(product)} className="h-8 px-2 text-red-400 hover:text-red-500 hover:bg-red-50">Borrar</Button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </>);
+                        })()}
                       </table>
                     </div>
                   </div>

@@ -3741,10 +3741,10 @@ export default function AdminPanel() {
                 />
               </div>
             )}
-            {/* IMAGE UPLOAD - PRO/Enterprise only */}
+            {/* IMAGE UPLOAD - PRO/Enterprise only, hidden for SOPORTE */}
             {(() => {
               const biz = businesses.find(b => b.id == selectedBizId);
-              const canUploadImage = biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE';
+              const canUploadImage = (biz?.plan_tier === 'PRO' || biz?.plan_tier === 'ENTERPRISE') && biz?.category !== 'SOPORTE';
               if (!canUploadImage) return null;
               return (
                 <div className="space-y-2">

@@ -203,7 +203,8 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                     </div>
                 </div>
 
-                {/* REGIONAL SETTINGS */}
+                {/* REGIONAL SETTINGS — oculto para SOPORTE (no maneja precios) */}
+                {formData.category !== 'SOPORTE' && (
                 <div className="relative group mb-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-3 ml-1 flex items-center gap-1">
                         <span className="material-symbols-outlined text-[16px]">public</span> Configuración Regional
@@ -257,6 +258,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                         </div>
                     </div>
                 </div>
+                )}
 
                 {/* 1. SECCIÓN MENÚ */}
                 <div className="relative mb-8 group bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm">
@@ -278,8 +280,12 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             <div className="w-10 h-10 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mb-2">
                                 <FileText size={20} />
                             </div>
-                            <p className="font-medium text-slate-700 dark:text-slate-200 text-sm">{formData.file_menu ? formData.file_menu.name : "Sube tu Menú (PDF)"}</p>
-                            <p className="text-[10px] text-slate-400 mt-1">La IA leerá los productos automáticamente.</p>
+                            <p className="font-medium text-slate-700 dark:text-slate-200 text-sm">
+                                {formData.file_menu ? formData.file_menu.name : (formData.category === 'SOPORTE' ? 'Sube tu documento de FAQ (PDF)' : 'Sube tu Menú (PDF)')}
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-1">
+                                {formData.category === 'SOPORTE' ? 'La IA extraerá preguntas y respuestas.' : 'La IA leerá los productos automáticamente.'}
+                            </p>
                         </div>
                     )}
 
@@ -289,7 +295,9 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             value={formData.menu_text}
                             onChange={(e) => setFormData({ ...formData, menu_text: e.target.value })}
                             className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-text-main dark:text-white placeholder-slate-300 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-100 resize-none p-3 min-h-[100px] text-sm"
-                            placeholder="Pega aquí el texto de tu menú..."
+                            placeholder={formData.category === 'SOPORTE'
+                                ? '¿Cómo puedo contactarlos? → Escríbenos a contacto@...\n¿Cuáles son los horarios? → Atendemos de lunes a viernes...'
+                                : 'Pega aquí el texto de tu menú...'}
                         />
                     )}
 
@@ -299,25 +307,27 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             {manualProducts.map((prod, idx) => (
                                 <div key={idx} className="flex gap-2 items-center">
                                     <input
-                                        placeholder="Nombre (ej. Pizza)"
+                                        placeholder={formData.category === 'SOPORTE' ? 'Pregunta o tema...' : 'Nombre (ej. Pizza)'}
                                         className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:text-white dark:placeholder-slate-500 focus:outline-none focus:border-green-400"
                                         value={prod.name}
                                         onChange={e => handleManualProductChange(idx, 'name', e.target.value)}
                                     />
-                                    <input
-                                        type="number"
-                                        placeholder="Precio"
-                                        className="w-24 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:text-white dark:placeholder-slate-500 focus:outline-none focus:border-green-400"
-                                        value={prod.price}
-                                        onChange={e => handleManualProductChange(idx, 'price', e.target.value)}
-                                    />
+                                    {formData.category !== 'SOPORTE' && (
+                                        <input
+                                            type="number"
+                                            placeholder="Precio"
+                                            className="w-24 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:text-white dark:placeholder-slate-500 focus:outline-none focus:border-green-400"
+                                            value={prod.price}
+                                            onChange={e => handleManualProductChange(idx, 'price', e.target.value)}
+                                        />
+                                    )}
                                     {manualProducts.length > 1 && (
                                         <button type="button" onClick={() => handleRemoveProduct(idx)} className="text-slate-400 hover:text-red-500"><Trash2 size={16} /></button>
                                     )}
                                 </div>
                             ))}
                             <button type="button" onClick={handleAddProduct} className="text-xs font-bold text-green-600 flex items-center gap-1 mt-2 hover:bg-green-50 dark:hover:bg-green-900/20 px-2 py-1 rounded-md transition-colors">
-                                <Plus size={14} /> Agregar Producto
+                                <Plus size={14} /> {formData.category === 'SOPORTE' ? 'Agregar Pregunta' : 'Agregar Producto'}
                             </button>
                         </div>
                     )}
@@ -442,7 +452,8 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                     </div>
                 </div>
 
-                {/* LOCATION */}
+                {/* LOCATION — oculto para SOPORTE (no tiene local físico) */}
+                {formData.category !== 'SOPORTE' && (
                 <div className="relative group mb-10">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-2 ml-1">Ubicación</label>
 
@@ -471,6 +482,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                         {formData.latitude ? `Seleccionado: ${formData.latitude.toFixed(4)}, ${formData.longitude.toFixed(4)}` : "Toca el mapa para fijar la ubicación del local."}
                     </p>
                 </div>
+                )}
 
                 {/* SUBMIT BUTTON */}
                 <div className="sticky bottom-4 w-full flex justify-center z-40 mt-4">

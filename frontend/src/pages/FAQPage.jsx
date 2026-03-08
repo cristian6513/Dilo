@@ -286,17 +286,29 @@ export default function FAQPage() {
           ))
         )}
 
-        {/* CTA bot */}
-        <div className="mt-12 p-6 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 border border-orange-100 dark:border-orange-800/30 text-center">
-          <p className="font-bold text-slate-800 dark:text-white mb-1">¿No encontraste lo que buscabas?</p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Nuestro asistente IA responde en segundos.</p>
-          <Link
-            to="/#demo"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-bold transition-all hover:brightness-110"
-            style={{ backgroundColor: '#f97316' }}
-          >
-            Hablar con el asistente
-          </Link>
+        {/* CTA bot + email */}
+        <div className="mt-12 grid sm:grid-cols-2 gap-4">
+          <div className="p-6 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 border border-orange-100 dark:border-orange-800/30 text-center flex flex-col items-center">
+            <p className="font-bold text-slate-800 dark:text-white mb-1">¿No encontraste lo que buscabas?</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Nuestro asistente IA responde en segundos.</p>
+            <Link
+              to="/#demo"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-bold transition-all hover:brightness-110"
+              style={{ backgroundColor: '#f97316' }}
+            >
+              Hablar con el asistente
+            </Link>
+          </div>
+          <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col items-center">
+            <p className="font-bold text-slate-800 dark:text-white mb-1">¿Tu duda es más específica?</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Escríbenos al correo y te respondemos personalmente.</p>
+            <a
+              href="mailto:contacto@solodilo.cloud"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-sm font-bold transition-all hover:bg-slate-700 dark:hover:bg-slate-600"
+            >
+              contacto@solodilo.cloud
+            </a>
+          </div>
         </div>
       </main>
     </div>

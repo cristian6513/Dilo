@@ -724,21 +724,18 @@ export default function LandingPage() {
               Preguntas frecuentes
             </h2>
             {[
+              { group: 'General' },
               {
                 q: '¿Necesito conocimientos técnicos para configurarlo?',
                 a: 'No. En menos de 5 minutos describes tu negocio, subes tu catálogo y listo. Dilo hace todo lo demás — sin código, sin servidores, sin complicaciones.',
-              },
-              {
-                q: '¿Qué pasa si un turista o cliente me escribe en inglés u otro idioma?',
-                a: 'Dilo es multilingüe. Entiende a tus clientes en más de 50 idiomas y procesa su pedido o reserva sin problema, respondiéndoles en un español claro y cordial. Perfecto para negocios con clientes internacionales.',
               },
               {
                 q: '¿Puedo usarlo si no estoy en Colombia?',
                 a: 'Sí. Dilo funciona en toda Latinoamérica y España. Los pagos se procesan en COP pero se aceptan tarjetas internacionales (Visa, Mastercard, Amex) — tu banco hace la conversión automáticamente.',
               },
               {
-                q: '¿Qué canales soporta Dilo?',
-                a: 'Tu página web (widget embebido), Telegram (Mini App con tienda visual) y WhatsApp Business API (plan PRO/Enterprise). Todos los canales comparten el mismo catálogo y bandeja de pedidos.',
+                q: '¿Qué pasa si un turista o cliente me escribe en inglés u otro idioma?',
+                a: 'Dilo es multilingüe. Entiende a tus clientes en más de 50 idiomas y procesa su pedido o reserva sin problema, respondiéndoles en un español claro y cordial. Perfecto para negocios con clientes internacionales.',
               },
               {
                 q: '¿Qué pasa cuando se acaban mis mensajes?',
@@ -748,15 +745,49 @@ export default function LandingPage() {
                 q: '¿Puedo cancelar en cualquier momento?',
                 a: 'Sí. No hay contratos ni permanencia. Si no renuevas, tu plan baja al nivel gratuito y conservas todo tu historial de pedidos.',
               },
-            ].map(({ q, a }, i) => (
-              <details key={i} className="group border-b border-white/10 py-5 cursor-pointer">
-                <summary className="flex items-center justify-between gap-4 list-none text-white font-semibold text-base select-none" style={{ fontFamily: 'DM Sans, sans-serif' }}>
-                  {q}
-                  <span className="shrink-0 w-6 h-6 rounded-full border border-white/20 flex items-center justify-center text-primary transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <p className="mt-3 text-slate-400 text-sm leading-relaxed" style={{ fontFamily: 'DM Sans, sans-serif' }}>{a}</p>
-              </details>
-            ))}
+              {
+                q: '¿Mis datos y los de mis clientes están seguros?',
+                a: 'Sí. Toda la comunicación va por HTTPS cifrado. Las conversaciones se almacenan en servidores seguros y nunca se comparten con terceros. Puedes solicitar la eliminación de tus datos en cualquier momento.',
+              },
+              { group: 'Canales y técnico' },
+              {
+                q: '¿Cómo funciona el widget en mi página web?',
+                a: 'Dilo te da un snippet de código de una línea que pegas en cualquier página web, WordPress, Shopify o Wix. En segundos aparece el chat flotante con tu marca y tu catálogo.',
+              },
+              {
+                q: '¿Cómo conecto Telegram?',
+                a: 'Desde tu panel crea un bot con @BotFather en Telegram (gratis, 2 minutos), pega el token en Dilo y actívalo. Tus clientes podrán chatear y ver tu tienda visual directamente en Telegram — sin instalar nada extra.',
+              },
+              {
+                q: '¿Cómo conecto WhatsApp?',
+                a: 'WhatsApp requiere una cuenta de WhatsApp Business API (número dedicado). Desde tu panel introduces el número, el token de acceso y el webhook — Dilo se encarga del resto. Esta funcionalidad está disponible en planes PRO y Enterprise y actualmente está en beta activa.',
+              },
+              {
+                q: '¿Necesito un número de WhatsApp nuevo para el bot?',
+                a: 'Sí. La API de WhatsApp Business requiere un número dedicado que no esté asociado a la app normal de WhatsApp. Puede ser una SIM nueva o un número virtual. Una vez conectado, ese número queda como tu canal oficial de atención automatizada.',
+              },
+              {
+                q: '¿El bot de WhatsApp y Telegram comparten los mismos mensajes del plan?',
+                a: 'Sí. Todos los canales (web, WhatsApp y Telegram) consumen el mismo pool de mensajes de tu plan. Así controlas el gasto desde un solo lugar y puedes comprar recargas cuando lo necesites.',
+              },
+              {
+                q: '¿Puedo tener varios negocios con una sola cuenta?',
+                a: 'Sí. Desde el panel puedes gestionar múltiples negocios, cada uno con su propio catálogo, bot, canales y estadísticas. Cada negocio tiene su propio plan y mensajes independientes.',
+              },
+            ].map((item, i) => {
+              if (item.group) return (
+                <p key={i} className="text-xs font-bold uppercase tracking-widest text-primary/70 pt-8 pb-2 first:pt-0" style={{ fontFamily: 'DM Sans, sans-serif' }}>{item.group}</p>
+              );
+              return (
+                <details key={i} className="group border-b border-white/10 py-5 cursor-pointer">
+                  <summary className="flex items-center justify-between gap-4 list-none text-white font-semibold text-base select-none" style={{ fontFamily: 'DM Sans, sans-serif' }}>
+                    {item.q}
+                    <span className="shrink-0 w-6 h-6 rounded-full border border-white/20 flex items-center justify-center text-primary transition-transform group-open:rotate-45">+</span>
+                  </summary>
+                  <p className="mt-3 text-slate-400 text-sm leading-relaxed" style={{ fontFamily: 'DM Sans, sans-serif' }}>{item.a}</p>
+                </details>
+              );
+            })}
           </div>
         </section>
 

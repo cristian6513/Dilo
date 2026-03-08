@@ -387,13 +387,25 @@ function Dashboard() {
                 <div key={biz.id} className="@container" onClick={() => openChat(biz)}>
                   <div className="group flex flex-col items-stretch justify-start rounded-xl overflow-hidden bg-white/70 dark:bg-gray-900/40 backdrop-blur-md border border-white/60 dark:border-white/5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.2)] transition-all hover:scale-[1.01] cursor-pointer">
                     <div className="relative w-full aspect-video">
-                      {/* Category gradient with business initials */}
+                      {/* Banner: logo if available, else category gradient */}
                       {(() => {
-                        const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400', SOPORTE: 'from-sky-400 via-blue-400 to-indigo-500' };
-                        const emojis = { RESTAURANTE: '🍽️', SALUD: '🩺', HOSPEDAJE: '🛏️', SERVICIOS: '⚙️', SOPORTE: '💬' };
+                        const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400', CITAS: 'from-violet-400 via-purple-400 to-indigo-500', SOPORTE: 'from-sky-400 via-blue-400 to-indigo-500' };
+                        const emojis = { RESTAURANTE: '🍽️', SALUD: '🩺', HOSPEDAJE: '🛏️', SERVICIOS: '⚙️', CITAS: '📅', SOPORTE: '💬' };
                         const gradient = gradients[biz.category] || 'from-slate-400 to-slate-600';
                         const emoji = emojis[biz.category] || '🏪';
                         const initials = biz.name.split(' ').slice(0, 2).map(w => w && w[0]).filter(Boolean).join('').toUpperCase();
+                        if (biz.logo_url) {
+                          return (
+                            <div className={'w-full h-full bg-gradient-to-br ' + gradient + ' flex items-center justify-center'}>
+                              <img
+                                src={biz.logo_url}
+                                alt={`Logo de ${biz.name}`}
+                                className="h-24 w-24 object-contain rounded-2xl shadow-lg bg-white/10 p-2"
+                                onError={e => { e.currentTarget.style.display = 'none'; }}
+                              />
+                            </div>
+                          );
+                        }
                         return (
                           <div className={'w-full h-full bg-gradient-to-br ' + gradient + ' flex flex-col items-center justify-center gap-1'}>
                             <span className="text-4xl">{emoji}</span>
@@ -1088,6 +1100,8 @@ function Dashboard() {
           title={selectedBusiness?.name || 'Dilo AI'}
           onBack={() => setView('home')}
           onMenu={() => { }}
+          logo={selectedBusiness?.logo_url}
+          brandColor={selectedBusiness?.brand_color}
         />
 
         {/* Chat / Menú Tab Bar */}

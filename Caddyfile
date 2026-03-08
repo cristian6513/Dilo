@@ -1,3 +1,7 @@
+www.solodilo.cloud {
+    redir https://solodilo.cloud{uri} permanent
+}
+
 solodilo.cloud {
     # Compresión automática (zstd > gzip; br no está en caddy:2-alpine estándar)
     encode zstd gzip

@@ -749,6 +749,48 @@ export default function LandingPage() {
                 q: '¿Mis datos y los de mis clientes están seguros?',
                 a: 'Sí. Toda la comunicación va por HTTPS cifrado. Las conversaciones se almacenan en servidores seguros y nunca se comparten con terceros. Puedes solicitar la eliminación de tus datos en cualquier momento.',
               },
+              { group: 'Planes y facturación' },
+              {
+                q: '¿Necesito tarjeta de crédito para crear una cuenta?',
+                a: 'No. El plan de prueba es completamente gratis y no requiere datos de pago. Solo necesitarás una tarjeta cuando decidas actualizar a un plan de pago.',
+              },
+              {
+                q: '¿Cuántos productos puedo tener en el plan gratuito?',
+                a: 'Hasta 15 productos en el plan de prueba. A partir del plan Básico los productos son ilimitados.',
+              },
+              {
+                q: '¿Puedo agregar fotos a mis productos?',
+                a: 'Sí, en planes PRO y Enterprise puedes subir una imagen por producto. En el plan Básico el catálogo es solo texto.',
+              },
+              {
+                q: '¿Los mensajes adicionales (addons) vencen?',
+                a: 'No. Los mensajes adicionales que compres no tienen fecha de vencimiento y se acumulan mes a mes junto al cupo de tu plan.',
+              },
+              {
+                q: '¿Si cancelo mi plan pierdo mis datos?',
+                a: 'No. Tu negocio, productos, pedidos y base de conocimiento se conservan. Si reactivás el plan en el futuro, todo sigue ahí.',
+              },
+              { group: 'Operaciones y pedidos' },
+              {
+                q: '¿Puedo importar mi menú o catálogo desde un PDF?',
+                a: 'Sí. Al crear tu negocio puedes subir un PDF de hasta 15MB y la IA extrae automáticamente los productos, precios y descripciones. También puedes pegarlo como texto plano.',
+              },
+              {
+                q: '¿Dónde veo los pedidos y citas que llegan?',
+                a: 'En el panel de administración, sección "Operaciones". Verás un tablero Kanban con todos los pedidos/citas en tiempo real — nombre del cliente, productos, total y estado.',
+              },
+              {
+                q: '¿El bot maneja tanto pedidos normales como citas con fecha y hora?',
+                a: 'Sí. Dependiendo de la categoría de tu negocio, el bot adapta su flujo: pedidos para restaurantes y tiendas, citas con fecha/hora para salud y servicios, reservas para hospedaje.',
+              },
+              {
+                q: '¿Puedo configurar el horario de atención del bot?',
+                a: 'Sí. Configuras horarios por día de la semana. Fuera de horario el bot informa cuándo vuelve a atender y puede seguir respondiendo preguntas generales.',
+              },
+              {
+                q: '¿Hay soporte humano si tengo problemas?',
+                a: 'Sí. Todos los planes incluyen soporte por correo. El plan Enterprise tiene soporte prioritario VIP. También puedes abrir un ticket directamente desde tu panel de administración.',
+              },
               { group: 'Canales y técnico' },
               {
                 q: '¿Cómo funciona el widget en mi página web?',

@@ -2065,22 +2065,25 @@ export default function AdminPanel() {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm text-left min-w-[500px]">
                         <thead className={cn("font-medium border-b", isDarkMode ? "bg-slate-900/50 text-slate-400 border-slate-700" : "bg-slate-50 text-slate-500 border-slate-200")}>
+                          {(() => { const _isSup = businesses.find(b => b.id == selectedBizId)?.category === 'SOPORTE'; return (
                           <tr>
-                            <th className="px-4 py-3">Nombre del Producto</th>
-                            <th className="px-4 py-3 w-[120px]">Precio</th>
+                            <th className="px-4 py-3">{_isSup ? 'Pregunta / Tema' : 'Nombre del Producto'}</th>
+                            {!_isSup && <th className="px-4 py-3 w-[120px]">Precio</th>}
                             <th className="px-4 py-3 text-right w-[150px]">Acciones</th>
                           </tr>
+                          ); })()}
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                           {products.map(product => (
+                            {(() => { const _isSup = businesses.find(b => b.id == selectedBizId)?.category === 'SOPORTE'; return (
                             <tr key={product.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 group product-row-premium">
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
-                                  {product.image_url ? (
+                                  {!_isSup && (product.image_url ? (
                                     <img src={product.image_url.startsWith('/') ? `${import.meta.env.VITE_API_URL}${product.image_url}` : product.image_url} alt={product.name} width="36" height="36" loading="lazy" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-600" />
                                   ) : (
                                     <span className="text-2xl shrink-0">{product.icon || '📦'}</span>
-                                  )}
+                                  ))}
                                   <div className="flex-1 min-w-0">
                                     <span className={cn("font-semibold block truncate", isDarkMode ? "text-slate-200" : "text-slate-700")}>{product.name}</span>
                                     {product.description && (
@@ -2091,9 +2094,9 @@ export default function AdminPanel() {
                                   </div>
                                 </div>
                               </td>
-                              <td className="px-4 py-3">
+                              {!_isSup && <td className="px-4 py-3">
                                 <span className={cn("font-medium", isDarkMode ? "text-slate-300" : "text-slate-600")}>${product.price.toLocaleString()}</span>
-                              </td>
+                              </td>}
                               <td className="px-4 py-3 text-right">
                                 <div className="flex justify-end gap-1 sm:opacity-0 group-hover:opacity-100 transition-opacity">
                                   <Button
@@ -2115,6 +2118,7 @@ export default function AdminPanel() {
                                 </div>
                               </td>
                             </tr>
+                            ); })()}
                           ))}
                         </tbody>
                       </table>
@@ -3337,9 +3341,9 @@ export default function AdminPanel() {
                     <table className="w-full text-sm text-left">
                       <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium border-b dark:border-slate-700 sticky top-0 z-10">
                         <tr>
-                          <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800 w-14 text-center">{editBizData?.category === 'SOPORTE' ? '💬' : '📷'}</th>
+                          {editBizData?.category !== 'SOPORTE' && <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800 w-14 text-center">📷</th>}
                           <th className="px-4 py-3 bg-slate-50 dark:bg-slate-800">{editBizData?.category === 'SOPORTE' ? 'Pregunta / Tema' : 'Producto'}</th>
-                          <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">{editBizData?.category === 'SOPORTE' ? '' : 'Precio'}</th>
+                          {editBizData?.category !== 'SOPORTE' && <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">Precio</th>}
                           <th className="px-4 py-3 text-right bg-slate-50 dark:bg-slate-800">Acciones</th>
                         </tr>
                       </thead>
@@ -3347,23 +3351,25 @@ export default function AdminPanel() {
                         {products.length > 0 ? (
                           products.map(product => (
                             <tr key={product.id} className={`hover:bg-slate-50 dark:hover:bg-white/5 group transition-colors ${product.is_visible === false ? 'opacity-50' : ''}`}>
-                              <td className="px-4 py-3 text-center">
-                                <button
-                                  onClick={() => { setEditingProduct(product); setIsProductModalOpen(true); }}
-                                  className="text-2xl hover:scale-125 transition-transform cursor-pointer"
-                                  title="Click para cambiar emoji"
-                                >{product.image_url ? (
-                                  <img
-                                    src={product.image_url.startsWith('/')
-                                      ? `${import.meta.env.VITE_API_URL}${product.image_url}`
-                                      : product.image_url}
-                                    alt={product.name}
-                                    className="w-9 h-9 rounded-lg object-cover"
-                                  />
-                                ) : (
-                                  <span className="text-3xl">{product.icon || '📦'}</span>
-                                )}</button>
-                              </td>
+                              {editBizData?.category !== 'SOPORTE' && (
+                                <td className="px-4 py-3 text-center">
+                                  <button
+                                    onClick={() => { setEditingProduct(product); setIsProductModalOpen(true); }}
+                                    className="text-2xl hover:scale-125 transition-transform cursor-pointer"
+                                    title="Click para cambiar emoji"
+                                  >{product.image_url ? (
+                                    <img
+                                      src={product.image_url.startsWith('/')
+                                        ? `${import.meta.env.VITE_API_URL}${product.image_url}`
+                                        : product.image_url}
+                                      alt={product.name}
+                                      className="w-9 h-9 rounded-lg object-cover"
+                                    />
+                                  ) : (
+                                    <span className="text-3xl">{product.icon || '📦'}</span>
+                                  )}</button>
+                                </td>
+                              )}
                               <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-200">
                                 <div className="flex items-center gap-2">
                                   {product.name}

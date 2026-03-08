@@ -261,7 +261,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 {/* 1. SECCIÓN MENÚ */}
                 <div className="relative mb-8 group bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-sm">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-3 ml-1">
-                        {formData.category === 'RESTAURANTE' ? '1. Menú / Carta' : '1. Lista de Servicios'}
+                        {formData.category === 'RESTAURANTE' ? '1. Menú / Carta' : formData.category === 'SOPORTE' ? '1. Base de Conocimiento (opcional)' : '1. Lista de Servicios'}
                     </label>
 
                     <InputModeSelector mode={menuMode} setMode={setMenuMode} label="Menú" />

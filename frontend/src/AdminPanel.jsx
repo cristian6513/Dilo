@@ -2960,7 +2960,7 @@ export default function AdminPanel() {
               { key: 'regional', label: 'Regional', icon: <span className="material-symbols-outlined text-[14px]">public</span>, color: 'text-blue-600' },
               { key: 'rules', label: 'Reglas', icon: <Bot size={14} />, color: 'text-blue-600' },
               { key: 'schedule', label: 'Horarios', icon: <Clock size={14} />, color: 'text-green-600' },
-              { key: 'products', label: 'Menú', icon: <Utensils size={14} />, color: 'text-orange-600' },
+              { key: 'products', label: editBizData?.category === 'SOPORTE' ? 'FAQ / Recursos' : 'Menú', icon: <Utensils size={14} />, color: 'text-orange-600' },
               { key: 'brand', label: 'Marca', icon: <Palette size={14} />, color: 'text-primary' },
               { key: 'billing', label: 'Facturación', icon: <CreditCard size={14} />, color: 'text-green-600' },
             ].map(tab => (

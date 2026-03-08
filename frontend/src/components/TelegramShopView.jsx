@@ -21,6 +21,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
 
     const isBooking = BOOKING_CATEGORIES.includes(category);
     const isRestaurant = category === 'RESTAURANTE';
+    const isSupport = category === 'SOPORTE';
 
     const toggleFlip = (id) => setFlippedCards(prev => {
         const next = new Set(prev);
@@ -82,7 +83,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
 
         mb.offClick(handleClick);
 
-        if (!isBotActive) {
+        if (!isBotActive || isSupport) {
             mb.hide();
             return () => mb.offClick(handleClick);
         }
@@ -175,6 +176,36 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
 
     const brandBg = brandColor + '12';
     const brandBorder = brandColor + '30';
+
+    // SOPORTE screen — no catalog, just chat instructions
+    if (isSupport) {
+        return (
+            <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
+                style={{ backgroundColor: 'var(--tg-theme-bg-color, #ffffff)' }}>
+                {logoUrl ? (
+                    <img src={logoUrl} alt={businessName} className="w-20 h-20 rounded-2xl object-cover shadow-lg mb-5" />
+                ) : (
+                    <div className="w-20 h-20 rounded-2xl flex items-center justify-center mb-5 text-4xl shadow-lg"
+                        style={{ backgroundColor: brandColor + '20' }}>
+                        💬
+                    </div>
+                )}
+                <h2 className="text-xl font-black mb-2" style={{ color: 'var(--tg-theme-text-color, #1a1a1a)' }}>
+                    {businessName}
+                </h2>
+                <p className="text-sm mb-6 leading-relaxed" style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
+                    Este asistente responde tus preguntas directamente en el chat. Escribe tu consulta y el bot te ayudará.
+                </p>
+                <button
+                    onClick={() => window.Telegram?.WebApp?.close()}
+                    className="px-6 py-3 rounded-2xl text-white text-sm font-bold shadow-md"
+                    style={{ backgroundColor: brandColor }}
+                >
+                    Ir al chat
+                </button>
+            </div>
+        );
+    }
 
     // Success screen
     if (orderId !== null) {

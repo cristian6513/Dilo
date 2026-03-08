@@ -67,7 +67,7 @@ function App() {
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div></div>}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/app" element={<Dashboard />} />
+          <Route path="/app" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
 

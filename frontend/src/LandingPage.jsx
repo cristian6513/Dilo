@@ -441,7 +441,7 @@ export default function LandingPage() {
                 <motion.button
                   whileHover={{ scale: 1.02, backgroundColor: "rgba(255,255,255,0.05)" }}
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => navigate('/app')}
+                  onClick={(e) => { e.preventDefault(); document.getElementById('demo')?.scrollIntoView({ behavior: 'smooth' }); }}
                   className="h-14 px-8 rounded-full border border-white/10 text-slate-300 font-medium text-lg flex items-center gap-2 transition-colors"
                 >
                   <Play size={18} className="fill-current" /> Probar Demo

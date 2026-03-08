@@ -328,12 +328,14 @@ function Dashboard() {
 
           {/* 3D Categories Grid */}
           <section className="px-4 py-4">
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               {[
                 { id: 'RESTAURANTE', name: 'Comida', emoji: '🍽️', bg: 'from-orange-400 to-red-400' },
                 { id: 'SALUD', name: 'Salud', emoji: '🩺', bg: 'from-teal-400 to-cyan-400' },
                 { id: 'HOSPEDAJE', name: 'Hoteles', emoji: '🛏️', bg: 'from-indigo-400 to-blue-400' },
                 { id: 'SERVICIOS', name: 'Servicios', emoji: '⚙️', bg: 'from-pink-400 to-rose-400' },
+                { id: 'CITAS', name: 'Citas', emoji: '📅', bg: 'from-violet-400 to-purple-500' },
+                { id: 'SOPORTE', name: 'Soporte', emoji: '💬', bg: 'from-sky-400 to-blue-500' },
               ].map(cat => (
                 <div key={cat.id} onClick={() => setActiveCategory(cat.id === activeCategory ? 'ALL' : cat.id)} className="group cursor-pointer">
                   <div className={cn(
@@ -355,7 +357,7 @@ function Dashboard() {
           {/* Headline */}
           <div className="px-4 py-2">
             <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              {activeCategory === 'ALL' ? 'Negocios Destacados' : ({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', SOPORTE: 'Soporte' })[activeCategory] || activeCategory}
+              {activeCategory === 'ALL' ? 'Negocios Destacados' : ({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', CITAS: 'Citas', SOPORTE: 'Soporte' })[activeCategory] || activeCategory}
               <span className="material-symbols-outlined text-primary animate-pulse text-[20px]">bolt</span>
             </h2>
           </div>
@@ -421,7 +423,7 @@ function Dashboard() {
                           <h3 className="text-xl font-bold leading-tight tracking-tight mb-1">{biz.name}</h3>
                           <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
                             <span className="material-symbols-outlined text-[16px] text-primary">location_on</span>
-                            <span>{biz.address || 'Centro'} • {({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', SOPORTE: 'Soporte' })[biz.category] || biz.category}</span>
+                            <span>{biz.address || 'Centro'} • {({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', CITAS: 'Citas', SOPORTE: 'Soporte' })[biz.category] || biz.category}</span>
                           </div>
                         </div>
                       </div>

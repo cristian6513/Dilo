@@ -502,12 +502,10 @@ export default function LandingPage() {
                     width="600"
                     height="600"
                     animate={{
-                      y: [-15, 10, -15],
                       opacity: isGlitching ? [0.8, 1, 0.5, 1] : 1,
                       x: isGlitching ? [-2, 2, -2, 2, 0] : 0
                     }}
                     transition={{
-                      y: { repeat: Infinity, duration: 6, ease: "easeInOut" },
                       opacity: { duration: 0.15 },
                       x: { duration: 0.15 }
                     }}

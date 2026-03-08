@@ -717,6 +717,49 @@ export default function LandingPage() {
           <PricingSection />
         </Suspense>
 
+        {/* ═══════════════ FAQ ═══════════════ */}
+        <section className="py-20 bg-[#03040B]">
+          <div className="max-w-3xl mx-auto px-6">
+            <h2 className="text-3xl font-extrabold text-white text-center mb-12" style={{ fontFamily: 'Syne, sans-serif' }}>
+              Preguntas frecuentes
+            </h2>
+            {[
+              {
+                q: '¿Necesito conocimientos técnicos para configurarlo?',
+                a: 'No. En menos de 5 minutos describes tu negocio, subes tu catálogo y listo. Dilo hace todo lo demás — sin código, sin servidores, sin complicaciones.',
+              },
+              {
+                q: '¿Qué pasa si un turista o cliente me escribe en inglés u otro idioma?',
+                a: 'Dilo es multilingüe. Entiende a tus clientes en más de 50 idiomas y procesa su pedido o reserva sin problema, respondiéndoles en un español claro y cordial. Perfecto para negocios con clientes internacionales.',
+              },
+              {
+                q: '¿Puedo usarlo si no estoy en Colombia?',
+                a: 'Sí. Dilo funciona en toda Latinoamérica y España. Los pagos se procesan en COP pero se aceptan tarjetas internacionales (Visa, Mastercard, Amex) — tu banco hace la conversión automáticamente.',
+              },
+              {
+                q: '¿Qué canales soporta Dilo?',
+                a: 'Tu página web (widget embebido), Telegram (Mini App con tienda visual) y WhatsApp Business API (plan PRO/Enterprise). Todos los canales comparten el mismo catálogo y bandeja de pedidos.',
+              },
+              {
+                q: '¿Qué pasa cuando se acaban mis mensajes?',
+                a: 'El bot avisa amablemente a tus clientes y deja de responder hasta que recargues. Puedes comprar paquetes adicionales de mensajes desde el panel sin interrumpir tu plan.',
+              },
+              {
+                q: '¿Puedo cancelar en cualquier momento?',
+                a: 'Sí. No hay contratos ni permanencia. Si no renuevas, tu plan baja al nivel gratuito y conservas todo tu historial de pedidos.',
+              },
+            ].map(({ q, a }, i) => (
+              <details key={i} className="group border-b border-white/10 py-5 cursor-pointer">
+                <summary className="flex items-center justify-between gap-4 list-none text-white font-semibold text-base select-none" style={{ fontFamily: 'DM Sans, sans-serif' }}>
+                  {q}
+                  <span className="shrink-0 w-6 h-6 rounded-full border border-white/20 flex items-center justify-center text-primary transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 text-slate-400 text-sm leading-relaxed" style={{ fontFamily: 'DM Sans, sans-serif' }}>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
         {/* ═══════════════ CTA FINAL — Kinetic Crescendo ═══════════════ */}
         <section className="py-24 relative overflow-hidden bg-[#03040B]">
           {/* Sweeping gradient line */}

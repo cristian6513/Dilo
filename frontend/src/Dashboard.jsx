@@ -355,7 +355,7 @@ function Dashboard() {
           {/* Headline */}
           <div className="px-4 py-2">
             <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              {activeCategory === 'ALL' ? 'Negocios Destacados' : ({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios' })[activeCategory] || activeCategory}
+              {activeCategory === 'ALL' ? 'Negocios Destacados' : ({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', SOPORTE: 'Soporte' })[activeCategory] || activeCategory}
               <span className="material-symbols-outlined text-primary animate-pulse text-[20px]">bolt</span>
             </h2>
           </div>
@@ -387,8 +387,8 @@ function Dashboard() {
                     <div className="relative w-full aspect-video">
                       {/* Category gradient with business initials */}
                       {(() => {
-                        const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400' };
-                        const emojis = { RESTAURANTE: '🍽️', SALUD: '🩺', HOSPEDAJE: '🛏️', SERVICIOS: '⚙️' };
+                        const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400', SOPORTE: 'from-sky-400 via-blue-400 to-indigo-500' };
+                        const emojis = { RESTAURANTE: '🍽️', SALUD: '🩺', HOSPEDAJE: '🛏️', SERVICIOS: '⚙️', SOPORTE: '💬' };
                         const gradient = gradients[biz.category] || 'from-slate-400 to-slate-600';
                         const emoji = emojis[biz.category] || '🏪';
                         const initials = biz.name.split(' ').slice(0, 2).map(w => w && w[0]).filter(Boolean).join('').toUpperCase();
@@ -421,7 +421,7 @@ function Dashboard() {
                           <h3 className="text-xl font-bold leading-tight tracking-tight mb-1">{biz.name}</h3>
                           <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
                             <span className="material-symbols-outlined text-[16px] text-primary">location_on</span>
-                            <span>{biz.address || 'Centro'} • {({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios' })[biz.category] || biz.category}</span>
+                            <span>{biz.address || 'Centro'} • {({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', SOPORTE: 'Soporte' })[biz.category] || biz.category}</span>
                           </div>
                         </div>
                       </div>

@@ -46,6 +46,9 @@ export default function EmbedChat() {
     const [searchParams] = useSearchParams();
     const mode = searchParams.get('mode') || 'store';
     const isChatMode = mode === 'chat';
+    const isSupport = businessCategory === 'SOPORTE';
+    // For SOPORTE: always show chat, no catalog
+    const showCatalog = !isChatMode && !isSupport;
 
     const messagesEndRef = useRef(null);
     const mediaRecorderRef = useRef(null);
@@ -62,6 +65,13 @@ export default function EmbedChat() {
             document.documentElement.style.backgroundColor = '';
         };
     }, [isChatMode]);
+
+    // SOPORTE category: skip catalog, go straight to chat
+    useEffect(() => {
+        if (businessCategory === 'SOPORTE') {
+            setIsChatOpen(true);
+        }
+    }, [businessCategory]);
 
     // Telegram Mini App: detect context, notify ready, expand to full screen.
     // Dual check: initData (present when opened via keyboard button) OR
@@ -238,7 +248,7 @@ export default function EmbedChat() {
             <PageMeta title={businessName !== 'Asistente IA' ? businessName : null} noindex />
 
             {/* ─── STORE HEADER ─────────────────────────────────────────────── */}
-            {!isChatMode && (
+            {showCatalog && (
                 <div className="shrink-0 z-20 relative overflow-hidden" style={{ backgroundColor: brandColor }}>
                     {/* Decorative light sweep */}
                     <div className="absolute inset-0 pointer-events-none"
@@ -282,7 +292,7 @@ export default function EmbedChat() {
             )}
 
             {/* ─── PRODUCT GRID ─────────────────────────────────────────────── */}
-            {!isChatMode && (
+            {showCatalog && (
                 <div className="flex-1 overflow-y-auto w-full">
                     <div className="max-w-5xl mx-auto w-full pb-28 pt-5 px-4">
                         {products.length > 0 ? (
@@ -321,7 +331,7 @@ export default function EmbedChat() {
             )}
 
             {/* ─── FAB BUTTON ───────────────────────────────────────────────── */}
-            {!isChatMode && (
+            {showCatalog && (
                 <div className="fixed bottom-6 right-6 z-30 flex flex-col items-end gap-2.5">
                     {/* Tooltip */}
                     {!isChatOpen && (
@@ -453,7 +463,7 @@ export default function EmbedChat() {
                         </div>
 
                         {/* Close Button */}
-                        {!isChatMode && (
+                        {!isChatMode && !isSupport && (
                             <button
                                 onClick={() => setIsChatOpen(false)}
                                 className={cn(

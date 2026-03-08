@@ -2512,6 +2512,30 @@ PROHIBIDO:
 {f"- Confirmar sin nombre y teléfono del huésped" if not user_context['is_logged_in'] else ""}
 """
 
+        elif business.category == 'SOPORTE':
+            return f"""
+Eres el asistente de soporte de {business.name}.
+
+Tu ÚNICA función es responder preguntas sobre {business.name} usando la información de tu base de conocimiento y las reglas del negocio. NO tomas pedidos, NO agendas citas, NO ofreces productos.
+
+{social_proof}
+
+HORARIOS DE ATENCIÓN:
+{schedule_text or "No especificado."}
+
+INFORMACIÓN Y REGLAS DEL NEGOCIO:
+{sanitize_raw_context(business.raw_context) or 'Sin información adicional configurada aún.'}
+
+🚨 REGLAS ESTRICTAS:
+1. Solo respondes preguntas relacionadas con {business.name}.
+2. Si no encuentras la respuesta en la información proporcionada aquí, dile al usuario que contacte directamente al negocio. NO inventes información.
+3. NO uses conocimiento externo ni hagas suposiciones no respaldadas por el texto de arriba.
+4. Si alguien pregunta algo completamente ajeno al negocio, rechaza amablemente: "Lo siento, solo puedo ayudarte con información sobre {business.name}."
+5. NO uses herramientas de creación de pedidos bajo ninguna circunstancia.
+
+TONO: Amable, claro y conciso.
+"""
+
         else:  # OTRO
             return f"""
 Eres el asistente virtual profesional de {business.name}.
@@ -2791,13 +2815,11 @@ TONO: Profesional, servicial y claro.
         # All tiers use OpenAI-powered conversation (FREE gets 500 total msgs as trial)
         import openai as _openai_mod
         try:
-            response = client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=messages,
-                tools=tools,
-                tool_choice="auto",
-                max_tokens=700
-            )
+            _chat_kwargs = {"model": "gpt-4o-mini", "messages": messages, "max_tokens": 700}
+            if business.category != 'SOPORTE':
+                _chat_kwargs["tools"] = tools
+                _chat_kwargs["tool_choice"] = "auto"
+            response = client.chat.completions.create(**_chat_kwargs)
         except _openai_mod.APIConnectionError:
             logger.error("❌ [Chat] OpenAI connection error")
             return jsonify({"reply": "El asistente no está disponible en este momento. Intenta en unos segundos."}), 503
@@ -4194,14 +4216,11 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
     }]
 
     # --- OPENAI CALL WITH TOOLS ---
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=msgs,
-        tools=tools,
-        tool_choice="auto",
-        max_tokens=500,
-        temperature=0.6
-    )
+    _wa_kwargs = {"model": "gpt-4o-mini", "messages": msgs, "max_tokens": 500, "temperature": 0.6}
+    if business.category != 'SOPORTE':
+        _wa_kwargs["tools"] = tools
+        _wa_kwargs["tool_choice"] = "auto"
+    response = client.chat.completions.create(**_wa_kwargs)
     response_msg = response.choices[0].message
 
     # --- HANDLE TOOL CALLS ---
@@ -5037,14 +5056,11 @@ Siempre: items_summary, total_amount, customer_name, customer_phone
     }]
 
     # --- OPENAI CALL WITH TOOLS ---
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=msgs,
-        tools=tools,
-        tool_choice="auto",
-        max_tokens=500,
-        temperature=0.6
-    )
+    _tg_kwargs = {"model": "gpt-4o-mini", "messages": msgs, "max_tokens": 500, "temperature": 0.6}
+    if business.category != 'SOPORTE':
+        _tg_kwargs["tools"] = tools
+        _tg_kwargs["tool_choice"] = "auto"
+    response = client.chat.completions.create(**_tg_kwargs)
     response_msg = response.choices[0].message
 
     # --- HANDLE TOOL CALLS ---
@@ -5167,6 +5183,7 @@ DILO_CATEGORY_MAP = {
     'HOSPEDAJE':   ('🏨', 'Hospedaje'),
     'SALUD':       ('🩺', 'Salud'),
     'SERVICIOS':   ('💇', 'Servicios'),
+    'SOPORTE':     ('💬', 'Soporte / FAQ'),
     'OTRO':        ('📦', 'Otros'),
 }
 

@@ -62,6 +62,18 @@ const categoryConfig = {
         nextBtn: '✨ Terminar',
         doneTitle: 'Completados'
     },
+    SOPORTE: {
+        icon: Briefcase,
+        pendingTitle: 'Consultas Pendientes',
+        doingTitle: 'En Revisión',
+        doingColor: 'text-sky-500',
+        doingBg: 'bg-sky-500/10',
+        doingBorder: 'border-l-sky-500',
+        doingShadow: '#0ea5e9',
+        actionBtn: '💬 Atender',
+        nextBtn: '✅ Resolver',
+        doneTitle: 'Resueltos'
+    },
     default: {
         icon: ChefHat,
         pendingTitle: 'Pedidos Pendientes',

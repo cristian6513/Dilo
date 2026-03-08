@@ -197,6 +197,7 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                             <option value="HOSPEDAJE">Hospedaje / Hotel 🏨</option>
                             <option value="SALUD">Salud / Citas 🩺</option>
                             <option value="SERVICIOS">Servicios / Belleza 💇</option>
+                            <option value="SOPORTE">Soporte / FAQ 💬</option>
                             <option value="OTRO">Otro Servicio 📦</option>
                         </select>
                     </div>

@@ -434,13 +434,15 @@ export default function AdminPanel() {
 
   /* PRODUCT MANAGEMENT */
   const handleSaveProduct = async () => {
-    if (!editingProduct?.name || !editingProduct?.price) return iziToast.error({ title: 'Error', message: 'Nombre y precio requeridos' });
+    const isSuporteBiz = editBizData?.category === 'SOPORTE';
+    if (!editingProduct?.name) return iziToast.error({ title: 'Error', message: 'El nombre es requerido' });
+    if (!isSuporteBiz && !editingProduct?.price) return iziToast.error({ title: 'Error', message: 'Nombre y precio requeridos' });
 
     try {
       if (editingProduct.id) {
         await axios.put(`${import.meta.env.VITE_API_URL}/api/products/${editingProduct.id}`, {
           name: editingProduct.name,
-          price: parseFloat(editingProduct.price),
+          price: isSuporteBiz ? 0 : parseFloat(editingProduct.price),
           description: editingProduct.description,
           icon: editingProduct.icon || '📦',
           image_url: editingProduct.image_url,
@@ -454,11 +456,11 @@ export default function AdminPanel() {
           editingProduct.image_url = imgRes.data.image_url;
         }
         setProducts(prev => prev.map(p => p.id === editingProduct.id ? editingProduct : p));
-        iziToast.success({ title: 'Éxito', message: 'Producto actualizado' });
+        iziToast.success({ title: 'Éxito', message: isSuporteBiz ? 'FAQ actualizada' : 'Producto actualizado' });
       } else {
         const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/business/${selectedBizId}/products`, {
           name: editingProduct.name,
-          price: parseFloat(editingProduct.price),
+          price: isSuporteBiz ? 0 : parseFloat(editingProduct.price),
           description: editingProduct.description || '',
           icon: editingProduct.icon || '📦'
         });
@@ -472,7 +474,7 @@ export default function AdminPanel() {
           } catch (_imgErr) { /* Image upload is optional, product was already created */ }
         }
         setProducts(prev => [...prev, res.data.product]);
-        iziToast.success({ title: 'Éxito', message: 'Producto creado' });
+        iziToast.success({ title: 'Éxito', message: isSuporteBiz ? 'FAQ creada' : 'Producto creado' });
       }
 
       setIsProductModalOpen(false);
@@ -3651,25 +3653,30 @@ export default function AdminPanel() {
       />
 
       {/* PRODUCT MODAL (Create/Edit) */}
+      {(() => {
+        const _isSuporteBiz = editBizData?.category === 'SOPORTE';
+        return (
       <SimpleDialog
         isOpen={isProductModalOpen}
         onClose={() => { setIsProductModalOpen(false); setEditingProduct(null); }}
-        title={editingProduct?.id ? "Editar Producto" : "Nuevo Producto"}
+        title={editingProduct?.id
+          ? (_isSuporteBiz ? 'Editar FAQ' : 'Editar Producto')
+          : (_isSuporteBiz ? 'Nueva FAQ' : 'Nuevo Producto')}
         description={
           <div className="space-y-4 py-4">
             <div className="flex gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Icono</label>
                 <div className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 flex items-center justify-center text-3xl">
-                  {editingProduct?.icon || '📦'}
+                  {editingProduct?.icon || (_isSuporteBiz ? '❓' : '📦')}
                 </div>
               </div>
               <div className="space-y-2 flex-1">
-                <label className="text-sm font-medium">Nombre del Producto</label>
+                <label className="text-sm font-medium">{_isSuporteBiz ? 'Pregunta o Tema' : 'Nombre del Producto'}</label>
                 <Input
                   value={editingProduct?.name || ''}
                   onChange={e => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                  placeholder="Ej: Hamburguesa Doble"
+                  placeholder={_isSuporteBiz ? 'Ej: ¿Cómo puedo contactarlos?' : 'Ej: Hamburguesa Doble'}
                 />
               </div>
             </div>
@@ -3691,21 +3698,23 @@ export default function AdminPanel() {
                 ))}
               </div>
             </div>
+            {!_isSuporteBiz && (
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Precio</label>
+                <Input
+                  type="number"
+                  value={editingProduct?.price || ''}
+                  onChange={e => setEditingProduct({ ...editingProduct, price: e.target.value })}
+                  placeholder="0.00"
+                />
+              </div>
+            )}
             <div className="space-y-2">
-              <label className="text-sm font-medium">Precio</label>
-              <Input
-                type="number"
-                value={editingProduct?.price || ''}
-                onChange={e => setEditingProduct({ ...editingProduct, price: e.target.value })}
-                placeholder="0.00"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Descripción (Opcional)</label>
+              <label className="text-sm font-medium">{_isSuporteBiz ? 'Respuesta' : 'Descripción (Opcional)'}</label>
               <Input
                 value={editingProduct?.description || ''}
                 onChange={e => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                placeholder="Ingredientes, detalles..."
+                placeholder={_isSuporteBiz ? 'Escribe la respuesta a esta pregunta...' : 'Ingredientes, detalles...'}
               />
             </div>
             {/* VISIBILITY TOGGLE */}
@@ -3721,8 +3730,8 @@ export default function AdminPanel() {
                     </p>
                     <p className="text-[11px] text-slate-400">
                       {editingProduct?.is_visible !== false
-                        ? 'Visible en menú y disponible para el bot'
-                        : 'No aparece en el menú ni el bot lo ofrece'}
+                        ? (_isSuporteBiz ? 'Disponible para el bot' : 'Visible en menú y disponible para el bot')
+                        : (_isSuporteBiz ? 'El bot no usará esta FAQ' : 'No aparece en el menú ni el bot lo ofrece')}
                     </p>
                   </div>
                 </div>
@@ -3793,12 +3802,17 @@ export default function AdminPanel() {
         confirmText="Guardar"
         onConfirm={handleSaveProduct}
       />
+        );
+      })()}
 
       {/* MAGIC IMPORT MODAL */}
+      {(() => {
+        const _isSuporteBiz = editBizData?.category === 'SOPORTE';
+        return (
       <SimpleDialog
         isOpen={isMagicImportOpen}
         onClose={() => { if (!isImporting) setIsMagicImportOpen(false); }}
-        title="Importar Menú con IA"
+        title={_isSuporteBiz ? 'Importar FAQ con IA' : 'Importar Menú con IA'}
         isLoading={isImporting}
         preventAutoClose={true}
         description={
@@ -3813,7 +3827,9 @@ export default function AdminPanel() {
               </div>
               <div className="text-center">
                 <p className="font-semibold text-slate-700 dark:text-slate-200">Analizando con IA...</p>
-                <p className="text-xs text-slate-400 mt-1">Extrayendo productos y precios del menú</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {_isSuporteBiz ? 'Extrayendo preguntas y respuestas' : 'Extrayendo productos y precios del menú'}
+                </p>
               </div>
             </div>
           ) : (
@@ -3831,10 +3847,14 @@ export default function AdminPanel() {
 
               {magicImportType === 'text' ? (
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase text-slate-400">Pega tu menú aquí</label>
+                  <label className="text-xs font-bold uppercase text-slate-400">
+                    {_isSuporteBiz ? 'Pega tus preguntas frecuentes aquí' : 'Pega tu menú aquí'}
+                  </label>
                   <textarea
                     className="w-full h-32 p-3 text-sm border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none resize-none bg-white dark:bg-slate-800 dark:border-slate-600 dark:text-white dark:placeholder:text-slate-500"
-                    placeholder="Ej: Hamburguesa $15.000, Perro Caliente $12.000..."
+                    placeholder={_isSuporteBiz
+                      ? '¿Cómo puedo contactarlos? → Escríbenos a contacto@...\n¿Cuáles son los horarios? → Atendemos de lunes a viernes...'
+                      : 'Ej: Hamburguesa $15.000, Perro Caliente $12.000...'}
                     value={importText}
                     onChange={(e) => setImportText(e.target.value)}
                   />
@@ -3850,8 +3870,12 @@ export default function AdminPanel() {
                   <div className="w-12 h-12 bg-blue-50 dark:bg-blue-900/30 text-blue-500 dark:text-blue-400 rounded-full flex items-center justify-center mb-3">
                     <Bot size={24} />
                   </div>
-                  <p className="font-medium text-slate-700 dark:text-slate-200">{importFile ? importFile.name : "Sube tu Menú en PDF"}</p>
-                  <p className="text-xs text-slate-400 mt-1">La IA extraerá productos y precios.</p>
+                  <p className="font-medium text-slate-700 dark:text-slate-200">
+                    {importFile ? importFile.name : (_isSuporteBiz ? 'Sube tu documento de FAQ en PDF' : 'Sube tu Menú en PDF')}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {_isSuporteBiz ? 'La IA extraerá preguntas y respuestas.' : 'La IA extraerá productos y precios.'}
+                  </p>
                 </div>
               )}
             </div>
@@ -3860,6 +3884,8 @@ export default function AdminPanel() {
         confirmText="Analizar e Importar"
         onConfirm={handleMagicImport}
       />
+        );
+      })()}
 
       {/* ===== FLOATING SUPPORT BUTTON ===== */}
       <button

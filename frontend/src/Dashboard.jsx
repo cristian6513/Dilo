@@ -25,6 +25,13 @@ import PageMeta from './components/PageMeta'
 const API_URL = import.meta.env.VITE_API_URL || ''
 
 function Dashboard() {
+  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'))
+  useEffect(() => {
+    const obs = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')));
+    obs.observe(document.documentElement, { attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
   const [view, setView] = useState('home')
   const [businesses, setBusinesses] = useState([])
   const [selectedBusiness, setSelectedBusiness] = useState(null)
@@ -1242,6 +1249,8 @@ function Dashboard() {
             <ProductGrid
               products={chatProducts}
               brandColor={selectedBusiness?.brand_color || '#F97316'}
+              darkMode={isDark}
+              category={selectedBusiness?.category}
               onOrder={(orderText) => {
                 setChatActiveView('chat')
                 sendMessage(orderText)

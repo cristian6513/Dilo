@@ -311,6 +311,7 @@ export default function EmbedChat() {
                                 darkMode={embedDarkMode}
                                 apiUrl={import.meta.env.VITE_API_URL}
                                 category={businessCategory}
+                                cols={1}
                                 onOrder={(orderText) => { setIsChatOpen(true); sendMessage(orderText); }}
                             />
                         ) : (

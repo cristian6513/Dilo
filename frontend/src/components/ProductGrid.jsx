@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE'];
 
-export default function ProductGrid({ products, onOrder, brandColor = '#F97316', darkMode = false, apiUrl = '', category = '' }) {
+export default function ProductGrid({ products, onOrder, brandColor = '#F97316', darkMode = false, apiUrl = '', category = '', cols = 2 }) {
     const [cart, setCart] = useState({});
     const [activeFilter, setActiveFilter] = useState('all');
     const [flippedCards, setFlippedCards] = useState(new Set());
@@ -137,7 +137,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
 
             {/* Product Grid */}
             <div className="flex-1 overflow-y-auto px-3 pb-28">
-                <div className="grid grid-cols-2 gap-3">
+                <div className={`grid gap-3 ${cols === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
                     {filteredProducts.map(product => {
                         const qty = cart[product.id] || 0;
                         const inCart = qty > 0;

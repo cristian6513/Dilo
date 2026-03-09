@@ -27,6 +27,8 @@ export function SimpleDialog({
     onCloseRef.current = onClose;
     const isLoadingRef = useRef(isLoading);
     isLoadingRef.current = isLoading;
+    // Tracks whether initial auto-focus has already fired for this open session
+    const hasFocusedRef = useRef(false);
 
     // Back drop animation
     const backdropVariants = shouldReduceMotion ? {} : {
@@ -43,13 +45,22 @@ export function SimpleDialog({
 
     // Focus trap — only re-runs when isOpen changes, not on every parent render
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen) { hasFocusedRef.current = false; return; }
         const previouslyFocused = document.activeElement;
         const frame = requestAnimationFrame(() => {
+            // One-shot: only auto-focus once per open session
+            if (hasFocusedRef.current) return;
+            if (panelRef.current?.contains(document.activeElement)) {
+                hasFocusedRef.current = true;
+                return;
+            }
             const focusable = panelRef.current?.querySelectorAll(
                 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
             );
-            if (focusable?.length) focusable[0].focus();
+            if (focusable?.length) {
+                focusable[0].focus();
+                hasFocusedRef.current = true;
+            }
         });
         const handleKeyDown = (e) => {
             if (!panelRef.current) return;

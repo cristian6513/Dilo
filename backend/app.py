@@ -1725,7 +1725,20 @@ def magic_import_products(business_id):
                 except Exception as e:
                     return jsonify({"error": f"Error parsing PDF: {str(e)}"}), 400
 
-    products_data = parse_products_with_ai(menu_text, category=business.category or 'RESTAURANTE')
+    # Limit text size to prevent very long processing times
+    MAX_CHARS = 60_000
+    if len(menu_text) > MAX_CHARS:
+        menu_text = menu_text[:MAX_CHARS]
+        logger.info(f"⚠️ [Import] Texto truncado a {MAX_CHARS} caracteres para biz#{business_id}")
+
+    if len(menu_text.strip()) < 10:
+        return jsonify({"error": "El texto está vacío o es demasiado corto."}), 400
+
+    try:
+        products_data = parse_products_with_ai(menu_text, category=business.category or 'RESTAURANTE')
+    except Exception as e:
+        logger.error(f"❌ [Import] Error en parse_products_with_ai biz#{business_id}: {e}")
+        return jsonify({"error": "Error al procesar el texto con IA. Intenta con un texto más corto."}), 500
 
     # Build a lookup of existing products by normalized name for deduplication
     existing_products = Product.query.filter_by(business_id=business_id).all()
@@ -1775,7 +1788,13 @@ def magic_import_products(business_id):
             logger.warning(f"⚠️ [Import] Ítem omitido en bulk import: {prod.get('name')} — {e}")
             continue
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"❌ [Import] DB commit error biz#{business_id}: {e}")
+        return jsonify({"error": "Error al guardar en base de datos. Intenta de nuevo."}), 500
+
     parts = []
     if created_count:
         parts.append(f"{created_count} nuevos")

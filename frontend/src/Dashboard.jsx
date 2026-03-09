@@ -169,7 +169,15 @@ function Dashboard() {
 
   const openChat = (business) => {
     setSelectedBusiness(business)
-    setMessages([{ role: 'bot', text: `¡Hola! Bienvenido a **${business.name}**. ¿En qué puedo ayudarte hoy?` }])
+    const _greetings = {
+      RESTAURANTE: `¡Hola! Bienvenido a **${business.name}** 🍔. ¿Qué deseas pedir hoy?`,
+      SALUD:       `¡Hola! Bienvenido a **${business.name}** 🩺. ¿En qué podemos ayudarte? Puedo ayudarte a agendar una cita.`,
+      HOSPEDAJE:   `¡Hola! Bienvenido a **${business.name}** 🏨. ¿Deseas hacer una reserva? Cuéntame las fechas de tu estadía.`,
+      SERVICIOS:   `¡Hola! Bienvenido a **${business.name}** 💇. ¿En qué podemos ayudarte hoy?`,
+      CITAS:       `¡Hola! Bienvenido a **${business.name}** 📅. ¿Qué servicio deseas agendar?`,
+      SOPORTE:     `¡Hola! Bienvenido al soporte de **${business.name}** 💬. ¿En qué puedo ayudarte?`,
+    }
+    setMessages([{ role: 'bot', text: _greetings[business.category] || `¡Hola! Bienvenido a **${business.name}**. ¿En qué puedo ayudarte?` }])
     setChatActiveView('chat')
     setView('chat')
 

@@ -119,7 +119,15 @@ export default function EmbedChat() {
             if (!biz.is_bot_active || biz.is_bot_active === false) {
                 setMessages([{ role: 'bot', text: '😴 **El bot está offline.** Por favor contacta al negocio directamente.' }]);
             } else {
-                setMessages([{ role: 'bot', text: `¡Hola! Bienvenido a **${biz.name}**. ¿Qué deseas pedir?` }]);
+                const _greetings = {
+                    RESTAURANTE: `¡Hola! Bienvenido a **${biz.name}** 🍔. ¿Qué deseas pedir hoy?`,
+                    SALUD:       `¡Hola! Bienvenido a **${biz.name}** 🩺. ¿En qué podemos ayudarte? Puedo ayudarte a agendar una cita.`,
+                    HOSPEDAJE:   `¡Hola! Bienvenido a **${biz.name}** 🏨. ¿Deseas hacer una reserva? Cuéntame las fechas de tu estadía.`,
+                    SERVICIOS:   `¡Hola! Bienvenido a **${biz.name}** 💇. ¿En qué podemos ayudarte hoy?`,
+                    CITAS:       `¡Hola! Bienvenido a **${biz.name}** 📅. ¿Qué servicio deseas agendar?`,
+                    SOPORTE:     `¡Hola! Bienvenido al soporte de **${biz.name}** 💬. ¿En qué puedo ayudarte?`,
+                };
+                setMessages([{ role: 'bot', text: _greetings[biz.category] || `¡Hola! Bienvenido a **${biz.name}**. ¿En qué puedo ayudarte?` }]);
             }
             const list = Array.isArray(prodsRes.data) ? prodsRes.data : [];
             setProducts(list);

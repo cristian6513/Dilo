@@ -56,6 +56,7 @@ function Dashboard() {
   const mediaRecorderRef = useRef(null)
   const chatAbortRef = useRef(null) // A11: cancel in-flight chat requests
   const chunksRef = useRef([])
+  const _lastTouchRef = useRef(0) // ghost-click guard: ignore synthetic mousedown after touchend
   const [_inputHeight, _setInputHeight] = useState('56px')
 
   // Track whether business list has finished loading
@@ -232,7 +233,9 @@ function Dashboard() {
     }
   }
 
-  const startRecording = async () => {
+  const startRecording = async (e) => {
+    // Ignore synthetic mousedown that fires after touchend on mobile
+    if (e?.type === 'mousedown' && Date.now() - _lastTouchRef.current < 500) return;
     if (!selectedBusiness) {
       iziToast.info({ title: 'Selecciona un negocio', message: 'Primero abre el chat de un negocio para usar el micrófono.', position: 'topRight' });
       return;
@@ -273,7 +276,8 @@ function Dashboard() {
     }
   };
 
-  const stopRecording = () => {
+  const stopRecording = (e) => {
+    if (e?.type === 'touchend') _lastTouchRef.current = Date.now();
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop()
       // Release microphone

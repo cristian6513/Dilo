@@ -53,6 +53,7 @@ export default function EmbedChat() {
     const messagesEndRef = useRef(null);
     const mediaRecorderRef = useRef(null);
     const chunksRef = useRef([]);
+    const _lastTouchRef = useRef(0); // ghost-click guard
 
     useEffect(() => {
         if (isChatMode) {
@@ -188,7 +189,9 @@ export default function EmbedChat() {
         }
     };
 
-    const startRecording = async () => {
+    const startRecording = async (e) => {
+        // Ignore synthetic mousedown that fires after touchend on mobile
+        if (e?.type === 'mousedown' && Date.now() - _lastTouchRef.current < 500) return;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
@@ -211,7 +214,8 @@ export default function EmbedChat() {
         } catch (_err) { iziToast.error({ title: 'Error', message: 'Permiso de micrófono denegado', position: 'topRight' }); }
     };
 
-    const stopRecording = () => {
+    const stopRecording = (e) => {
+        if (e?.type === 'touchend') _lastTouchRef.current = Date.now();
         if (mediaRecorderRef.current && isRecording) {
             mediaRecorderRef.current.stop();
             mediaRecorderRef.current.stream?.getTracks().forEach(t => t.stop());

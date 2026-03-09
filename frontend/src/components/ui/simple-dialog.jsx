@@ -23,6 +23,10 @@ export function SimpleDialog({
     const titleId = useId();
     const panelRef = useRef(null);
     const shouldReduceMotion = useReducedMotion();
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+    const isLoadingRef = useRef(isLoading);
+    isLoadingRef.current = isLoading;
 
     // Back drop animation
     const backdropVariants = shouldReduceMotion ? {} : {
@@ -37,7 +41,7 @@ export function SimpleDialog({
         exit: { opacity: 0, scale: 0.95, y: 10, transition: { duration: 0.2 } }
     };
 
-    // Focus trap
+    // Focus trap — only re-runs when isOpen changes, not on every parent render
     useEffect(() => {
         if (!isOpen) return;
         const previouslyFocused = document.activeElement;
@@ -49,7 +53,7 @@ export function SimpleDialog({
         });
         const handleKeyDown = (e) => {
             if (!panelRef.current) return;
-            if (e.key === 'Escape' && !isLoading) { onClose(); return; }
+            if (e.key === 'Escape' && !isLoadingRef.current) { onCloseRef.current(); return; }
             if (e.key !== 'Tab') return;
             const focusable = Array.from(panelRef.current.querySelectorAll(
                 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
@@ -69,7 +73,7 @@ export function SimpleDialog({
             document.removeEventListener('keydown', handleKeyDown);
             previouslyFocused?.focus();
         };
-    }, [isOpen, isLoading, onClose]);
+    }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
         <AnimatePresence>

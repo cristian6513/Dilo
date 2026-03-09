@@ -53,7 +53,6 @@ export default function EmbedChat() {
     const messagesEndRef = useRef(null);
     const mediaRecorderRef = useRef(null);
     const chunksRef = useRef([]);
-    const _lastTouchRef = useRef(0); // ghost-click guard
 
     useEffect(() => {
         if (isChatMode) {
@@ -189,9 +188,8 @@ export default function EmbedChat() {
         }
     };
 
-    const startRecording = async (e) => {
-        // Ignore synthetic mousedown that fires after touchend on mobile
-        if (e?.type === 'mousedown' && Date.now() - _lastTouchRef.current < 500) return;
+    const startRecording = async () => {
+        if (isRecording) return;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
@@ -214,8 +212,7 @@ export default function EmbedChat() {
         } catch (_err) { iziToast.error({ title: 'Error', message: 'Permiso de micrófono denegado', position: 'topRight' }); }
     };
 
-    const stopRecording = (e) => {
-        if (e?.type === 'touchend') _lastTouchRef.current = Date.now();
+    const stopRecording = () => {
         if (mediaRecorderRef.current && isRecording) {
             mediaRecorderRef.current.stop();
             mediaRecorderRef.current.stream?.getTracks().forEach(t => t.stop());
@@ -642,10 +639,7 @@ export default function EmbedChat() {
                                             ? "text-slate-500 hover:text-slate-300 hover:bg-slate-700"
                                             : "text-slate-400 hover:text-slate-600 hover:bg-slate-200"
                                 )}
-                                onMouseDown={startRecording}
-                                onMouseUp={stopRecording}
-                                onTouchStart={startRecording}
-                                onTouchEnd={stopRecording}
+                                onClick={() => isRecording ? stopRecording() : startRecording()}
                             >
                                 {isRecording ? <StopCircle size={17} /> : <Mic size={17} />}
                             </button>

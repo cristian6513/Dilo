@@ -42,7 +42,7 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
                     </button>
                 ) : (
                     <button
-                        disabled={loading || isRecording}
+                        disabled={loading && !isRecording}
                         aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
                         aria-pressed={isRecording}
                         className={cn(
@@ -50,10 +50,7 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
                             isRecording ? "bg-red-500 animate-pulse text-white" : "bg-primary text-white hover:scale-105",
                             loading && !isRecording && "bg-primary/50 cursor-not-allowed text-white/50 hover:scale-100"
                         )}
-                        onMouseDown={onStart}
-                        onMouseUp={onStop}
-                        onTouchStart={onStart}
-                        onTouchEnd={onStop}
+                        onClick={() => isRecording ? onStop() : onStart()}
                     >
                         <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
                             {isRecording ? "stop" : "mic"}

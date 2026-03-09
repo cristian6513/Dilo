@@ -56,7 +56,6 @@ function Dashboard() {
   const mediaRecorderRef = useRef(null)
   const chatAbortRef = useRef(null) // A11: cancel in-flight chat requests
   const chunksRef = useRef([])
-  const _lastTouchRef = useRef(0) // ghost-click guard: ignore synthetic mousedown after touchend
   const [_inputHeight, _setInputHeight] = useState('56px')
 
   // Track whether business list has finished loading
@@ -233,9 +232,8 @@ function Dashboard() {
     }
   }
 
-  const startRecording = async (e) => {
-    // Ignore synthetic mousedown that fires after touchend on mobile
-    if (e?.type === 'mousedown' && Date.now() - _lastTouchRef.current < 500) return;
+  const startRecording = async () => {
+    if (isRecording) return;
     if (!selectedBusiness) {
       iziToast.info({ title: 'Selecciona un negocio', message: 'Primero abre el chat de un negocio para usar el micrófono.', position: 'topRight' });
       return;
@@ -276,8 +274,9 @@ function Dashboard() {
     }
   };
 
-  const stopRecording = (e) => {
-    if (e?.type === 'touchend') _lastTouchRef.current = Date.now();
+  const toggleRecording = () => isRecording ? stopRecording() : startRecording();
+
+  const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop()
       // Release microphone
@@ -525,10 +524,7 @@ function Dashboard() {
 
           {/* FAB Voice */}
           <button
-            onMouseDown={startRecording}
-            onMouseUp={stopRecording}
-            onTouchStart={startRecording}
-            onTouchEnd={stopRecording}
+            onClick={toggleRecording}
             aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
             aria-pressed={isRecording}
             className={cn(
@@ -640,8 +636,7 @@ function Dashboard() {
             <span className="text-[10px] font-bold">Mapa</span>
           </button>
           <button
-            onMouseDown={startRecording} onMouseUp={stopRecording}
-            onTouchStart={startRecording} onTouchEnd={stopRecording}
+            onClick={toggleRecording}
             aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
             aria-pressed={isRecording}
             className={cn(
@@ -887,8 +882,7 @@ function Dashboard() {
             <span className="text-[10px] font-medium">Mapa</span>
           </button>
           <button
-            onMouseDown={startRecording} onMouseUp={stopRecording}
-            onTouchStart={startRecording} onTouchEnd={stopRecording}
+            onClick={toggleRecording}
             aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
             aria-pressed={isRecording}
             className={cn(
@@ -1076,8 +1070,7 @@ function Dashboard() {
             <span className="text-[10px] font-medium">Mapa</span>
           </button>
           <button
-            onMouseDown={startRecording} onMouseUp={stopRecording}
-            onTouchStart={startRecording} onTouchEnd={stopRecording}
+            onClick={toggleRecording}
             aria-label={isRecording ? "Detener grabación de voz" : "Grabar mensaje de voz"}
             aria-pressed={isRecording}
             className={cn(

@@ -163,20 +163,22 @@ function DiloWidgetPreview() {
 
   return (
     <div className="fixed bottom-5 right-5 z-[99999] flex flex-col items-end gap-3">
-      {/* Chat iframe */}
+      {/* Chat iframe — mobile: full screen overlay, desktop: 380×600 */}
       <div
-        className="transition-all duration-300 origin-bottom-right"
-        style={{
-          width: 380, height: 600, maxHeight: '80vh',
-          opacity: chatOpen ? 1 : 0,
-          transform: chatOpen ? 'translateY(0) scale(1)' : 'translateY(16px) scale(0.97)',
-          pointerEvents: chatOpen ? 'auto' : 'none',
-          position: chatOpen ? 'relative' : 'absolute',
-        }}
+        className={[
+          'transition-all duration-300 origin-bottom-right',
+          chatOpen
+            ? 'opacity-100 pointer-events-auto'
+            : 'opacity-0 pointer-events-none absolute translate-y-4 scale-95',
+          // mobile full-screen when open
+          chatOpen
+            ? 'fixed inset-0 sm:relative sm:inset-auto sm:w-[380px] sm:h-[600px] sm:max-h-[80vh]'
+            : 'w-[380px] h-[600px]',
+        ].join(' ')}
       >
         <iframe
           src={embedUrl}
-          className="w-full h-full border-none rounded-t-xl shadow-2xl"
+          className="w-full h-full border-none sm:rounded-t-xl shadow-2xl"
           allowTransparency="true"
           title="Dilo chatbot preview"
         />

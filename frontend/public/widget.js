@@ -126,6 +126,7 @@
     iframe.id = 'dilo-chat-iframe';
     iframe.src = chatUrl;
     iframe.setAttribute('allowtransparency', 'true'); // Important for transparency
+    iframe.setAttribute('allow', 'geolocation; microphone');
 
     var btn = document.createElement('button');
     btn.id = 'dilo-chat-btn';

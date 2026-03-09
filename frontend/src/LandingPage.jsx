@@ -179,6 +179,7 @@ function DiloWidgetPreview() {
           src={embedUrl}
           className="w-full h-full border-none sm:rounded-t-xl shadow-2xl"
           allowTransparency="true"
+          allow="geolocation; microphone"
           title="Dilo chatbot preview"
         />
       </div>

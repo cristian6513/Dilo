@@ -117,6 +117,146 @@ const MASCOT_IMAGES = [
 ];
 const GLITCH_IMAGE = '/Dilo-sinseñal.png';
 
+// ─── Live Widget Preview (landing page) ───────────────────────────────────────
+const DILO_BIZ_ID = '4';
+
+function DiloWidgetPreview() {
+  const [bizId, setBizId] = useState(() => sessionStorage.getItem('dilo_preview_biz') || DILO_BIZ_ID);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [inputVal, setInputVal] = useState('');
+  const [inputError, setInputError] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const isCustom = bizId !== DILO_BIZ_ID;
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://solodilo.cloud';
+  const embedUrl = `${origin}/embed/${bizId}?mode=chat`;
+  const snippet = `<script src="${origin}/widget.js"\n  data-business-id="${DILO_BIZ_ID}"></script>`;
+
+  function applyInput() {
+    const val = inputVal.trim();
+    const match = val.match(/data-business-id=["']?(\d+)["']?/) || (/^\d+$/.test(val) ? [null, val] : null);
+    if (!match) { setInputError('No se encontró ID válido. Pega el script completo o solo el número de tu negocio.'); return; }
+    const id = match[1];
+    setBizId(id);
+    sessionStorage.setItem('dilo_preview_biz', id);
+    setPanelOpen(false);
+    setChatOpen(true);
+    setInputError('');
+  }
+
+  function reset() {
+    setBizId(DILO_BIZ_ID);
+    sessionStorage.removeItem('dilo_preview_biz');
+    setChatOpen(false);
+    setPanelOpen(false);
+    setInputVal('');
+    setInputError('');
+  }
+
+  function copySnippet() {
+    navigator.clipboard.writeText(snippet).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <div className="fixed bottom-5 right-5 z-[99999] flex flex-col items-end gap-3">
+      {/* Chat iframe */}
+      <div
+        className="transition-all duration-300 origin-bottom-right"
+        style={{
+          width: 380, height: 600, maxHeight: '80vh',
+          opacity: chatOpen ? 1 : 0,
+          transform: chatOpen ? 'translateY(0) scale(1)' : 'translateY(16px) scale(0.97)',
+          pointerEvents: chatOpen ? 'auto' : 'none',
+          position: chatOpen ? 'relative' : 'absolute',
+        }}
+      >
+        <iframe
+          src={embedUrl}
+          className="w-full h-full border-none rounded-t-xl shadow-2xl"
+          allowTransparency="true"
+          title="Dilo chatbot preview"
+        />
+      </div>
+
+      {/* Code panel */}
+      {panelOpen && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5 w-80">
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Así se ve en tu sitio web 👇</p>
+          <p className="text-xs text-slate-400 mb-3">Copia este código y pégalo en el <code className="bg-slate-100 dark:bg-slate-800 px-1 rounded">&lt;body&gt;</code> de tu página.</p>
+          <div className="relative">
+            <pre className="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-[11px] text-slate-600 dark:text-slate-300 overflow-x-auto border border-slate-100 dark:border-slate-700 leading-relaxed pr-14">
+              {snippet}
+            </pre>
+            <button
+              onClick={copySnippet}
+              className="absolute top-2 right-2 text-[10px] font-semibold px-2 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+            >
+              {copied ? '✓ Copiado' : 'Copiar'}
+            </button>
+          </div>
+          <div className="border-t border-slate-100 dark:border-slate-700 my-4" />
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-2">¿Ya tienes cuenta? Prueba el tuyo aquí:</p>
+          <div className="flex gap-2">
+            <input
+              value={inputVal}
+              onChange={e => { setInputVal(e.target.value); setInputError(''); }}
+              onKeyDown={e => e.key === 'Enter' && applyInput()}
+              placeholder="Pega tu script o ID de negocio"
+              className="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/50"
+            />
+            <button
+              onClick={applyInput}
+              className="px-3 py-2 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary/90 transition-colors"
+            >
+              Probar
+            </button>
+          </div>
+          {inputError && <p className="text-[11px] text-red-500 mt-1.5">{inputError}</p>}
+          <p className="text-[10px] text-slate-400 mt-3 text-center">
+            ¿No tienes cuenta?{' '}
+            <a href="/login" className="text-primary hover:underline font-semibold">Crear gratis →</a>
+          </p>
+        </div>
+      )}
+
+      {/* Chip: "Quieres probar el tuyo?" or "↺ Volver al de DILO" */}
+      {isCustom ? (
+        <button
+          onClick={reset}
+          className="flex items-center gap-1.5 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium px-3 py-1.5 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+        >
+          <span className="text-base leading-none">↺</span> Volver al de DILO
+        </button>
+      ) : (
+        <button
+          onClick={() => { setPanelOpen(p => !p); if (chatOpen) setChatOpen(false); }}
+          className="flex items-center gap-1.5 bg-white dark:bg-slate-900 text-primary text-xs font-semibold px-3.5 py-2 rounded-full shadow-lg border border-primary/25 hover:bg-primary/5 transition-colors"
+          style={{ boxShadow: '0 4px 20px rgba(249,115,22,0.15)' }}
+        >
+          <span>✨</span> ¿Quieres probar el tuyo?
+        </button>
+      )}
+
+      {/* Main toggle button */}
+      <button
+        onClick={() => { setChatOpen(p => !p); setPanelOpen(false); }}
+        className="w-14 h-14 rounded-full bg-primary flex items-center justify-center hover:scale-105 hover:brightness-105 transition-all border-none cursor-pointer"
+        style={{ boxShadow: '0 4px 20px rgba(249,115,22,0.45)' }}
+        aria-label={chatOpen ? 'Cerrar chat' : 'Abrir chat'}
+      >
+        {chatOpen
+          ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        }
+      </button>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -780,6 +920,9 @@ export default function LandingPage() {
             </div>
           </KineticReveal>
         </section>
+
+        {/* ═══════════════ LIVE WIDGET PREVIEW ═══════════════ */}
+        <DiloWidgetPreview />
 
         {/* ═══════════════ FOOTER — Minimalist ═══════════════ */}
         <footer className="bg-[#03040B] pb-12 pt-0 relative">

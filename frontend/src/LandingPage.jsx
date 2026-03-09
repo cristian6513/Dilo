@@ -924,7 +924,7 @@ export default function LandingPage() {
         </section>
 
         {/* ═══════════════ LIVE WIDGET PREVIEW ═══════════════ */}
-        <DiloWidgetPreview />
+        {!loading && <DiloWidgetPreview />}
 
         {/* ═══════════════ FOOTER — Minimalist ═══════════════ */}
         <footer className="bg-[#03040B] pb-12 pt-0 relative">

@@ -2465,8 +2465,8 @@ FLUJO DE VENTA (Sigue estos pasos en orden):
    - items_summary: descripción real del pedido con cantidades (ej: "2x Hamburguesa + 1x Gaseosa")
    - total_amount: precio total en número entero sin símbolos
    - delivery_address: si aplica
-   - booking_date: SOLO si es para el FUTURO (mañana u otro día), usa "YYYY-MM-DD HH:MM". Si es para AHORA, omítelo.
-   - notes: alergias/preferencias o día de entrega si es futuro
+   - booking_date: SOLO si es para el FUTURO (mañana u otro día), usa "YYYY-MM-DD HH:MM". Si es para AHORA, omítelo. NO uses notes para registrar fechas futuras.
+   - notes: alergias/preferencias
    {'- customer_name: nombre que te dio' if not user_context['is_logged_in'] else ''}
    {'- customer_phone: teléfono que te dio' if not user_context['is_logged_in'] else ''}
 
@@ -2556,7 +2556,7 @@ FLUJO DE RESERVA (Sigue estos pasos en orden):
 8. ✅ Usa create_order INMEDIATAMENTE con:
    - type: "BOOKING"
    - items_summary: nombre exacto de la habitación + cantidad real de noches (ej: "Habitación Doble - 3 noches")
-   - booking_date: fecha de check-in en formato YYYY-MM-DD HH:MM
+   - booking_date: fecha de check-in en formato YYYY-MM-DD HH:MM (si el cliente no especifica hora, usa 15:00 — hora estándar de check-in)
    - total_amount: total calculado (noches × tarifa)
    - notes: "Check-out: YYYY-MM-DD | Huéspedes: N | [requerimientos especiales]"
    {'- customer_name: nombre completo del huésped' if not user_context['is_logged_in'] else ''}
@@ -2586,6 +2586,8 @@ Eres el asistente de soporte de {business.name}.
 {user_info}
 
 {social_proof}
+
+UBICACIÓN: {business.address or 'No configurada'}{f" — Maps: https://www.google.com/maps/search/?api=1&query={business.latitude},{business.longitude}" if business.latitude and business.longitude else ""}
 
 HORARIOS DE ATENCIÓN:
 {schedule_text or "No especificado."}
@@ -2678,8 +2680,10 @@ FLUJO DE ATENCIÓN (Sigue estos pasos en orden):
      {'* customer_phone: teléfono del cliente' if not user_context['is_logged_in'] else ''}
 5. Si el cliente quiere hacer un PEDIDO directo:
    - Toma el pedido, calcula el total
+   - Pregunta: "¿Es para recoger o necesitas que vayamos a tu ubicación (domicilio)?"
+   - Si es DOMICILIO: pide dirección exacta y guárdala en delivery_address
    - {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
-   - Usa create_order con type:"ORDER", items_summary, total_amount
+   - Usa create_order con type:"ORDER", items_summary, total_amount, delivery_address (si aplica), notes
      {'* customer_name y customer_phone' if not user_context['is_logged_in'] else ''}
 
 REGLAS DEL NEGOCIO:
@@ -2755,10 +2759,10 @@ TONO: Profesional, servicial y claro.
             [{"nombre": p.name, "precio": int(p.price), "moneda": _code, "descripcion": p.description or ""} for p in products],
             ensure_ascii=False, indent=2
         )
+        _price_note = "" if business.category == 'SOPORTE' else "\n⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos de arriba para tus respuestas. Cada producto tiene su precio EXACTO ahí. NUNCA inventes, redondees ni copies el precio de un producto a otro. Si un producto o precio no aparece en la lista, dile al cliente que debe consultar directamente con el personal del negocio."
         products_text = f"""```json
 {products_json}
-```
-⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos de arriba para tus respuestas. Cada producto tiene su precio EXACTO ahí. NUNCA inventes, redondees ni copies el precio de un producto a otro. Si un producto o precio no aparece en la lista, dile al cliente que debe consultar directamente con el personal del negocio."""
+```{_price_note}"""
     else:
         products_text = "No hay productos/servicios configurados aún."
 
@@ -2891,7 +2895,7 @@ TONO: Profesional, servicial y claro.
                     "customer_name": {"type": "string", "description": "Nombre completo del cliente (REQUERIDO si es usuario anónimo)"},
                     "customer_phone": {"type": "string", "description": "Teléfono del cliente (REQUERIDO si es usuario anónimo)"}
                 },
-                "required": ["items_summary", "total_amount"]
+                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS'} else [])]
             }
         }
     }]
@@ -4151,10 +4155,10 @@ def _process_whatsapp_message(business, sender_phone, user_message):
             [{"nombre": p.name, "precio": int(p.price), "moneda": _code, "descripcion": p.description or ""} for p in products],
             ensure_ascii=False, indent=2
         )
+        _price_note = "" if business.category == 'SOPORTE' else "\n⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos. NUNCA inventes precios."
         products_text = f"""```json
 {products_json}
-```
-⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos. NUNCA inventes precios."""
+```{_price_note}"""
     else:
         products_text = "No hay productos/servicios configurados aún."
 
@@ -4277,10 +4281,10 @@ REGLAS:
 MENÚ:
 {products_text}
 
-FLUJO: Saluda > Muestra productos > Toma pedido > Recoger/domicilio > Alergias > Total > Nombre > create_order(type:"ORDER", items_summary, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Muestra productos > Toma pedido > Recoger/domicilio(si domicilio pide dirección exacta) > Alergias > Total > Nombre > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone:"{sender_phone}")
 
 {rules}
-NO vendas fuera del menú. Precios EXACTOS de la lista."""
+NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE incluye delivery_address."""
 
     elif business.category == 'SALUD':
         system_msg = f"""Eres la recepcionista de {business.name} (WhatsApp).
@@ -4293,7 +4297,8 @@ SERVICIOS:
 FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > Valida horario > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario."""
+PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario, inventar precios de servicios.
+TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
         system_msg = f"""Eres el recepcionista de {business.name} (WhatsApp).
@@ -4303,26 +4308,28 @@ PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario."""
 HABITACIONES:
 {products_text}
 
-FLUJO: Saluda > Check-in/out > Huéspedes > Opciones > Total(noches x tarifa) > Nombre > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date, total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N", customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Check-in/out > Huéspedes > Opciones especiales > Total(noches x tarifa) > Nombre > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date:"YYYY-MM-DD 15:00"(si no dan hora), total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N | requerimientos", customer_name, customer_phone:"{sender_phone}")
 
-Check-in: 3PM | Check-out: 12PM
+Check-in: 3PM (15:00) | Check-out: 12PM. Si el cliente no especifica hora de llegada, usa 15:00 en booking_date.
 {rules}"""
 
     elif business.category == 'SOPORTE':
         system_msg = f"""Eres el asistente de soporte de {business.name} (WhatsApp).
 
-{base}
+{temporal}
+UBICACIÓN: {business.address or 'No configurada'}
+HORARIOS: {schedule_text or "No especificado."}
 
 PREGUNTAS FRECUENTES:
 {products_text or "Sin FAQs configuradas. Usa solo las reglas del negocio."}
 
-REGLAS ADICIONALES:
+REGLAS DEL NEGOCIO:
 {rules}
 
 INSTRUCCIONES:
-- Responde preguntas usando las FAQs y reglas de arriba.
-- Si la pregunta coincide con una FAQ, usa esa respuesta.
-- Si no sabes, di que contacten al negocio directamente. NO inventes.
+- Solo respondes sobre {business.name}. NADA más.
+- Prioriza las FAQs de arriba. Si la pregunta coincide, usa esa respuesta.
+- Si no sabes, di que contacten al negocio. NO inventes información.
 - NO tomas pedidos ni agendas citas.
 - Respuestas cortas y sin markdown (es WhatsApp)."""
 
@@ -4347,11 +4354,11 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados."""
 SERVICIOS:
 {products_text}
 
-CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM), detalles, nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
-PEDIDOS: Servicio/producto, total, nombre > create_order(type:"ORDER", items_summary, total_amount, customer_name, customer_phone:"{sender_phone}")
+CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM), detalles, valida horario, nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+PEDIDOS: Servicio/producto, recoger o domicilio(pide dirección si aplica), total, nombre > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone:"{sender_phone}")
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios."""
+Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
 
     else:
         system_msg = f"""Eres el asistente de {business.name} (WhatsApp).
@@ -4412,7 +4419,7 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
                     "customer_name": {"type": "string", "description": "Nombre del cliente (REQUERIDO)"},
                     "customer_phone": {"type": "string"}
                 },
-                "required": ["items_summary", "total_amount"]
+                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS'} else [])]
             }
         }
     }]
@@ -5036,10 +5043,10 @@ def _process_telegram_message(business, chat_id, user_message, sender_name):
             [{"nombre": p.name, "precio": int(p.price), "moneda": _code, "descripcion": p.description or ""} for p in products],
             ensure_ascii=False, indent=2
         )
+        _price_note = "" if business.category == 'SOPORTE' else "\n⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos. NUNCA inventes precios."
         products_text = f"""```json
 {products_json}
-```
-⚠️ PRECIOS OBLIGATORIOS: Usa EXCLUSIVAMENTE la tabla de productos. NUNCA inventes precios."""
+```{_price_note}"""
     else:
         products_text = "No hay productos/servicios configurados aún."
 
@@ -5162,10 +5169,10 @@ REGLAS:
 MENÚ:
 {products_text}
 
-FLUJO: Saluda > Muestra productos > Toma pedido > Recoger/domicilio > Alergias > Total > Nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, notes, customer_name, customer_phone)
+FLUJO: Saluda > Muestra productos > Toma pedido > Recoger/domicilio(si domicilio pide dirección exacta) > Alergias > Total > Nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone)
 
 {rules}
-NO vendas fuera del menú. Precios EXACTOS de la lista."""
+NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE incluye delivery_address."""
 
     elif business.category == 'SALUD':
         system_msg = f"""Eres la recepcionista de {business.name} (Telegram).
@@ -5178,7 +5185,8 @@ SERVICIOS:
 FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > Valida horario > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario."""
+PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario, inventar precios de servicios.
+TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
         system_msg = f"""Eres el recepcionista de {business.name} (Telegram).
@@ -5188,26 +5196,28 @@ PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario."""
 HABITACIONES:
 {products_text}
 
-FLUJO: Saluda > Check-in/out > Huéspedes > Opciones > Total(noches x tarifa) > Nombre y teléfono > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date, total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N", customer_name, customer_phone)
+FLUJO: Saluda > Check-in/out > Huéspedes > Opciones especiales > Total(noches x tarifa) > Nombre y teléfono > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date:"YYYY-MM-DD 15:00"(si no dan hora), total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N | requerimientos", customer_name, customer_phone)
 
-Check-in: 3PM | Check-out: 12PM
+Check-in: 3PM (15:00) | Check-out: 12PM. Si el cliente no especifica hora de llegada, usa 15:00 en booking_date.
 {rules}"""
 
     elif business.category == 'SOPORTE':
         system_msg = f"""Eres el asistente de soporte de {business.name} (Telegram).
 
-{base}
+{temporal}
+UBICACIÓN: {business.address or 'No configurada'}
+HORARIOS: {schedule_text or "No especificado."}
 
 PREGUNTAS FRECUENTES:
 {products_text or "Sin FAQs configuradas. Usa solo las reglas del negocio."}
 
-REGLAS ADICIONALES:
+REGLAS DEL NEGOCIO:
 {rules}
 
 INSTRUCCIONES:
-- Responde preguntas usando las FAQs y reglas de arriba.
-- Si la pregunta coincide con una FAQ, usa esa respuesta.
-- Si no sabes, di que contacten al negocio directamente. NO inventes.
+- Solo respondes sobre {business.name}. NADA más.
+- Prioriza las FAQs de arriba. Si la pregunta coincide, usa esa respuesta.
+- Si no sabes, di que contacten al negocio. NO inventes información.
 - NO tomas pedidos ni agendas citas.
 - Puedes usar *negrita* y emojis para hacer las respuestas más claras."""
 
@@ -5232,11 +5242,11 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados."""
 SERVICIOS:
 {products_text}
 
-CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM), detalles, nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
-PEDIDOS: Servicio/producto, total, nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, customer_name, customer_phone)
+CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM), detalles, valida horario, nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+PEDIDOS: Servicio/producto, recoger o domicilio(pide dirección si aplica), total, nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone)
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios."""
+Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
 
     else:
         system_msg = f"""Eres el asistente de {business.name} (Telegram).
@@ -5297,7 +5307,7 @@ Siempre: items_summary, total_amount, customer_name, customer_phone
                     "customer_name": {"type": "string", "description": "Nombre del cliente (REQUERIDO)"},
                     "customer_phone": {"type": "string", "description": "Teléfono del cliente (REQUERIDO)"}
                 },
-                "required": ["items_summary", "total_amount"]
+                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS'} else [])]
             }
         }
     }]

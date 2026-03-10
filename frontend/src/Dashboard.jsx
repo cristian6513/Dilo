@@ -53,6 +53,8 @@ function Dashboard() {
 
   // PARA AUDIO
   const [isRecording, setIsRecording] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(60)
+  const recordingTimerRef = useRef(null)
   const mediaRecorderRef = useRef(null)
   const chatAbortRef = useRef(null) // A11: cancel in-flight chat requests
   const chunksRef = useRef([])
@@ -258,6 +260,21 @@ function Dashboard() {
       }
       mediaRecorderRef.current.start()
       setIsRecording(true)
+      setRecordingSeconds(60)
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds(prev => {
+          if (prev <= 1) {
+            if (mediaRecorderRef.current) {
+              mediaRecorderRef.current.stop()
+              mediaRecorderRef.current.stream?.getTracks().forEach(t => t.stop())
+            }
+            setIsRecording(false)
+            clearInterval(recordingTimerRef.current)
+            return 60
+          }
+          return prev - 1
+        })
+      }, 1000)
     } catch (_err) { showAlert("Error de Micrófono", "No se pudo acceder al micrófono.", "error"); }
   }
 
@@ -278,9 +295,10 @@ function Dashboard() {
 
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
+      clearInterval(recordingTimerRef.current)
+      setRecordingSeconds(60)
       mediaRecorderRef.current.stop()
-      // Release microphone
-      mediaRecorderRef.current.stream?.getTracks().forEach(t => t.stop());
+      mediaRecorderRef.current.stream?.getTracks().forEach(t => t.stop())
       setIsRecording(false)
     }
   }
@@ -337,7 +355,7 @@ function Dashboard() {
                       isRecording ? "bg-red-500 animate-pulse" : "bg-primary"
                     )}
                   >
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
+                    {isRecording ? <span className="text-xs font-bold tabular-nums leading-none">{recordingSeconds}s</span> : <span className="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>}
                   </button>
                 </div>
               </div>
@@ -532,7 +550,7 @@ function Dashboard() {
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
+            {isRecording ? <span className="text-xs font-bold tabular-nums leading-none">{recordingSeconds}s</span> : <span className="material-symbols-outlined text-[28px]" aria-hidden="true">mic</span>}
           </button>
 
           <button onClick={() => setView('orders')} className={cn("flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl transition-colors", view === 'orders' ? "text-primary" : "text-gray-400 hover:text-gray-600")}>
@@ -644,7 +662,7 @@ function Dashboard() {
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
+            {isRecording ? <span className="text-xs font-bold tabular-nums leading-none">{recordingSeconds}s</span> : <span className="material-symbols-outlined text-[28px]" aria-hidden="true">mic</span>}
           </button>
           <button onClick={() => setView('orders')} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-gray-400 hover:text-gray-600 transition-colors">
             <span className="material-symbols-outlined text-[28px]">receipt_long</span>
@@ -890,7 +908,7 @@ function Dashboard() {
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
+            {isRecording ? <span className="text-xs font-bold tabular-nums leading-none">{recordingSeconds}s</span> : <span className="material-symbols-outlined text-[28px]" aria-hidden="true">mic</span>}
           </button>
           <button onClick={() => { }} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-primary bg-primary/10 shadow-[0_0_14px_rgba(255,77,28,0.25)]">
             <span className="material-symbols-outlined text-[28px] font-variation-settings-fill">receipt_long</span>
@@ -1078,7 +1096,7 @@ function Dashboard() {
               isRecording ? "scale-110" : ""
             )}
           >
-            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">{isRecording ? "stop" : "mic"}</span>
+            {isRecording ? <span className="text-xs font-bold tabular-nums leading-none">{recordingSeconds}s</span> : <span className="material-symbols-outlined text-[28px]" aria-hidden="true">mic</span>}
           </button>
           <button onClick={() => setView('orders')} className="flex flex-col items-center justify-center gap-1 w-14 h-14 rounded-xl text-gray-400 hover:text-gray-600 transition-colors">
             <span className="material-symbols-outlined text-[28px]">receipt_long</span>
@@ -1295,6 +1313,7 @@ function Dashboard() {
           isRecording={isRecording}
           onStart={startRecording}
           onStop={stopRecording}
+          recordingSeconds={recordingSeconds}
           textInput={input}
           onTextInputChange={setInput}
           onSendText={sendMessage}

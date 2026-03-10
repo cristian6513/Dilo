@@ -20,6 +20,8 @@ export default function EmbedChat() {
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
+    const [recordingSeconds, setRecordingSeconds] = useState(60);
+    const recordingTimerRef = useRef(null);
     const [showMap, setShowMap] = useState(false);
     const [businessName, setBusinessName] = useState('Asistente IA');
     const [isBotActive, setIsBotActive] = useState(true);
@@ -209,11 +211,28 @@ export default function EmbedChat() {
             };
             mediaRecorderRef.current.start();
             setIsRecording(true);
+            setRecordingSeconds(60);
+            recordingTimerRef.current = setInterval(() => {
+                setRecordingSeconds(prev => {
+                    if (prev <= 1) {
+                        if (mediaRecorderRef.current) {
+                            mediaRecorderRef.current.stop();
+                            mediaRecorderRef.current.stream?.getTracks().forEach(t => t.stop());
+                        }
+                        setIsRecording(false);
+                        clearInterval(recordingTimerRef.current);
+                        return 60;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
         } catch (_err) { iziToast.error({ title: 'Error', message: 'Permiso de micrófono denegado', position: 'topRight' }); }
     };
 
     const stopRecording = () => {
         if (mediaRecorderRef.current && isRecording) {
+            clearInterval(recordingTimerRef.current);
+            setRecordingSeconds(60);
             mediaRecorderRef.current.stop();
             mediaRecorderRef.current.stream?.getTracks().forEach(t => t.stop());
             setIsRecording(false);
@@ -641,7 +660,9 @@ export default function EmbedChat() {
                                 )}
                                 onClick={() => isRecording ? stopRecording() : startRecording()}
                             >
-                                {isRecording ? <StopCircle size={17} /> : <Mic size={17} />}
+                                {isRecording
+                                    ? <span className="text-xs font-bold tabular-nums leading-none">{recordingSeconds}s</span>
+                                    : <Mic size={17} />}
                             </button>
                         ) : (
                             <button

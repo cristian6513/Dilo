@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from "@/lib/utils";
 
-const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange, onSendText, onLocationClick, showLocationButton = true, loading = false }) => {
+const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange, onSendText, onLocationClick, showLocationButton = true, loading = false, recordingSeconds = 60 }) => {
     return (
         <div className="absolute bottom-0 left-0 w-full z-30">
             {/* Floating Glass Input Bar */}
@@ -52,9 +52,10 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
                         )}
                         onClick={() => isRecording ? onStop() : onStart()}
                     >
-                        <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                            {isRecording ? "stop" : "mic"}
-                        </span>
+                        {isRecording
+                            ? <span className="text-xs font-bold tabular-nums leading-none">{recordingSeconds}s</span>
+                            : <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">mic</span>
+                        }
                     </button>
                 )}
             </div>
@@ -63,7 +64,7 @@ const VoiceInput = ({ isRecording, onStart, onStop, textInput, onTextInputChange
             {isRecording && (
                 <div className="absolute bottom-24 left-0 right-0 flex justify-center pointer-events-none">
                     <div className="bg-black/50 backdrop-blur-md px-4 py-1 rounded-full text-white text-xs font-bold uppercase tracking-widest animate-pulse border border-white/10">
-                        Escuchando...
+                        Escuchando... {recordingSeconds}s
                     </div>
                 </div>
             )}

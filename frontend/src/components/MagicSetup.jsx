@@ -395,61 +395,81 @@ export default function MagicSetup({ onSubmit, isLoading, progress }) {
                 {/* SCHEDULE CONFIG (NEW UI) */}
                 <div className="relative group mb-6 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 bg-white dark:bg-slate-800 shadow-soft-lift">
                     <label className="block text-xs font-bold text-dilo-coral uppercase tracking-widest mb-3 flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[16px]">schedule</span> Horarios de Atención
+                        <span className="material-symbols-outlined text-[16px]">schedule</span>
+                        {formData.category === 'HOSPEDAJE' ? 'Horarios del Hotel' : 'Horarios de Atención'}
                     </label>
-                    <div className="space-y-3 h-40 overflow-y-auto pr-1 scrollbar-hide">
-                        {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                            <div key={day} className="flex items-center justify-between text-xs border-b border-slate-50 dark:border-slate-700/50 pb-2 last:border-0 last:pb-0">
-                                <div className="flex items-center gap-2">
+
+                    {formData.category === 'HOSPEDAJE' ? (
+                        // ── HOSPEDAJE: solo Check-in / Check-out ──────────────
+                        <div className="space-y-3">
+                            {[{ key: 'checkin', label: 'Check-in', def: '15:00' }, { key: 'checkout', label: 'Check-out', def: '12:00' }].map(({ key, label, def }) => (
+                                <div key={key} className="flex items-center justify-between text-xs border-b border-slate-50 dark:border-slate-700/50 pb-2 last:border-0 last:pb-0">
+                                    <span className="font-medium text-slate-600 dark:text-slate-300">{label}</span>
                                     <input
-                                        type="checkbox"
-                                        className="accent-dilo-coral rounded-sm w-4 h-4 cursor-pointer"
-                                        checked={formData.schedule?.[day]?.isOpen ?? true}
+                                        type="time"
+                                        className="w-24 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded px-1 text-xs text-slate-700 dark:text-slate-200 focus:border-dilo-coral outline-none"
+                                        value={formData.schedule?.[key]?.start || def}
                                         onChange={e => {
                                             const newSchedule = { ...formData.schedule };
-                                            newSchedule[day] = { ...(newSchedule[day] || { isOpen: true, start: "09:00", end: "18:00" }), isOpen: e.target.checked };
+                                            newSchedule[key] = { start: e.target.value };
                                             setFormData({ ...formData, schedule: newSchedule });
                                         }}
                                     />
-                                    <span className="font-medium text-slate-600 dark:text-slate-300">
-                                        {day === 'Monday' ? 'Lunes' :
-                                            day === 'Tuesday' ? 'Martes' :
-                                                day === 'Wednesday' ? 'Miércoles' :
-                                                    day === 'Thursday' ? 'Jueves' :
-                                                        day === 'Friday' ? 'Viernes' :
-                                                            day === 'Saturday' ? 'Sábado' : 'Domingo'}
-                                    </span>
                                 </div>
-                                {formData.schedule?.[day]?.isOpen ? (
-                                    <div className="flex items-center gap-1">
+                            ))}
+                            <p className="text-[10px] text-slate-400 pt-1">Los hoteles atienden 24/7. Solo configura las horas de ingreso y salida.</p>
+                        </div>
+                    ) : (
+                        // ── OTROS NEGOCIOS: semana normal ─────────────────────
+                        <div className="space-y-3 h-40 overflow-y-auto pr-1 scrollbar-hide">
+                            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
+                                <div key={day} className="flex items-center justify-between text-xs border-b border-slate-50 dark:border-slate-700/50 pb-2 last:border-0 last:pb-0">
+                                    <div className="flex items-center gap-2">
                                         <input
-                                            type="time"
-                                            className="w-20 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded px-1 text-xs text-slate-700 dark:text-slate-200 focus:border-dilo-coral outline-none"
-                                            value={formData.schedule?.[day]?.start || '09:00'}
+                                            type="checkbox"
+                                            className="accent-dilo-coral rounded-sm w-4 h-4 cursor-pointer"
+                                            checked={formData.schedule?.[day]?.isOpen ?? true}
                                             onChange={e => {
                                                 const newSchedule = { ...formData.schedule };
-                                                newSchedule[day] = { ...newSchedule[day], start: e.target.value };
+                                                newSchedule[day] = { ...(newSchedule[day] || { isOpen: true, start: "09:00", end: "18:00" }), isOpen: e.target.checked };
                                                 setFormData({ ...formData, schedule: newSchedule });
                                             }}
                                         />
-                                        <span className="text-slate-300">-</span>
-                                        <input
-                                            type="time"
-                                            className="w-20 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded px-1 text-xs text-slate-700 dark:text-slate-200 focus:border-dilo-coral outline-none"
-                                            value={formData.schedule?.[day]?.end || '18:00'}
-                                            onChange={e => {
-                                                const newSchedule = { ...formData.schedule };
-                                                newSchedule[day] = { ...newSchedule[day], end: e.target.value };
-                                                setFormData({ ...formData, schedule: newSchedule });
-                                            }}
-                                        />
+                                        <span className="font-medium text-slate-600 dark:text-slate-300">
+                                            {day === 'Monday' ? 'Lunes' : day === 'Tuesday' ? 'Martes' : day === 'Wednesday' ? 'Miércoles' : day === 'Thursday' ? 'Jueves' : day === 'Friday' ? 'Viernes' : day === 'Saturday' ? 'Sábado' : 'Domingo'}
+                                        </span>
                                     </div>
-                                ) : (
-                                    <span className="text-slate-300 text-[10px] italic pr-2">Cerrado</span>
-                                )}
-                            </div>
-                        ))}
-                    </div>
+                                    {formData.schedule?.[day]?.isOpen ? (
+                                        <div className="flex items-center gap-1">
+                                            <input
+                                                type="time"
+                                                className="w-20 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded px-1 text-xs text-slate-700 dark:text-slate-200 focus:border-dilo-coral outline-none"
+                                                value={formData.schedule?.[day]?.start || '09:00'}
+                                                onChange={e => {
+                                                    const newSchedule = { ...formData.schedule };
+                                                    newSchedule[day] = { ...newSchedule[day], start: e.target.value };
+                                                    setFormData({ ...formData, schedule: newSchedule });
+                                                }}
+                                            />
+                                            <span className="text-slate-300">-</span>
+                                            <input
+                                                type="time"
+                                                className="w-20 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded px-1 text-xs text-slate-700 dark:text-slate-200 focus:border-dilo-coral outline-none"
+                                                value={formData.schedule?.[day]?.end || '18:00'}
+                                                onChange={e => {
+                                                    const newSchedule = { ...formData.schedule };
+                                                    newSchedule[day] = { ...newSchedule[day], end: e.target.value };
+                                                    setFormData({ ...formData, schedule: newSchedule });
+                                                }}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <span className="text-slate-300 text-[10px] italic pr-2">Cerrado</span>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 {/* LOCATION — oculto para SOPORTE (no tiene local físico) */}

@@ -3237,55 +3237,84 @@ export default function AdminPanel() {
               {activeEditTab === 'schedule' && (
                 <div className="space-y-4 animate-in fade-in zoom-in-95 duration-200">
                   <div className="flex items-center justify-between mb-2">
-                    <label className="text-sm font-medium dark:text-slate-300">Configuración Semanal</label>
+                    <label className="text-sm font-medium dark:text-slate-300">
+                      {editBizData.category === 'HOSPEDAJE' ? 'Horarios del Hotel' : 'Configuración Semanal'}
+                    </label>
                     <Badge variant="outline" className="bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800">Visible para Clientes</Badge>
                   </div>
-                  <div className="space-y-3 bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
-                    {DAYS_ORDER.map(day => {
-                      const scheduleObj = typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule;
-                      const times = scheduleObj[day] || { isOpen: false, start: '09:00', end: '18:00' };
-                      return (
-                        <div key={day} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 shadow-sm rounded-lg hover:border-dilo-coral/30 transition-colors gap-2">
-                          <div className="flex items-center gap-3 min-w-[140px]">
-                            <div className="relative flex items-center">
-                              <input
-                                type="checkbox"
-                                checked={times.isOpen}
-                                onChange={(e) => {
-                                  const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
-                                  if (!newSchedule[day]) newSchedule[day] = {};
-                                  newSchedule[day] = { ...newSchedule[day], isOpen: e.target.checked };
-                                  setEditBizData({ ...editBizData, schedule: newSchedule });
-                                }}
-                                className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
-                              />
-                            </div>
-                            <span className="capitalize font-bold text-sm text-slate-700 dark:text-slate-200">
-                              {day === 'Monday' ? 'Lunes' : day === 'Tuesday' ? 'Martes' : day === 'Wednesday' ? 'Miércoles' : day === 'Thursday' ? 'Jueves' : day === 'Friday' ? 'Viernes' : day === 'Saturday' ? 'Sábado' : 'Domingo'}
-                            </span>
-                          </div>
 
-                          {times.isOpen ? (
-                            <div className="flex items-center gap-2">
-                              <input type="time" value={times.start} onChange={(e) => {
-                                const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
-                                newSchedule[day] = { ...times, start: e.target.value };
+                  {editBizData.category === 'HOSPEDAJE' ? (
+                    // ── HOSPEDAJE: solo Check-in / Check-out ──────────────────
+                    <div className="space-y-3 bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
+                      {[{ key: 'checkin', label: 'Check-in', default: '15:00' }, { key: 'checkout', label: 'Check-out', default: '12:00' }].map(({ key, label, default: def }) => {
+                        const scheduleObj = typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : {};
+                        const time = scheduleObj[key]?.start || def;
+                        return (
+                          <div key={key} className="flex items-center justify-between p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 shadow-sm rounded-lg hover:border-dilo-coral/30 transition-colors">
+                            <span className="font-bold text-sm text-slate-700 dark:text-slate-200 min-w-[120px]">{label}</span>
+                            <input
+                              type="time"
+                              value={time}
+                              onChange={(e) => {
+                                const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : {}) };
+                                newSchedule[key] = { start: e.target.value };
                                 setEditBizData({ ...editBizData, schedule: newSchedule });
-                              }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />
-                              <span className="text-slate-300">-</span>
-                              <input type="time" value={times.end} onChange={(e) => {
-                                const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
-                                newSchedule[day] = { ...times, end: e.target.value };
-                                setEditBizData({ ...editBizData, schedule: newSchedule });
-                              }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />
+                              }}
+                              className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral"
+                            />
+                          </div>
+                        );
+                      })}
+                      <p className="text-xs text-slate-400 pt-1">Los hoteles atienden 24/7. Solo configura las horas de ingreso y salida.</p>
+                    </div>
+                  ) : (
+                    // ── OTROS NEGOCIOS: semana normal ─────────────────────────
+                    <div className="space-y-3 bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-100 dark:border-slate-700">
+                      {DAYS_ORDER.map(day => {
+                        const scheduleObj = typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule;
+                        const times = scheduleObj[day] || { isOpen: false, start: '09:00', end: '18:00' };
+                        return (
+                          <div key={day} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 shadow-sm rounded-lg hover:border-dilo-coral/30 transition-colors gap-2">
+                            <div className="flex items-center gap-3 min-w-[140px]">
+                              <div className="relative flex items-center">
+                                <input
+                                  type="checkbox"
+                                  checked={times.isOpen}
+                                  onChange={(e) => {
+                                    const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
+                                    if (!newSchedule[day]) newSchedule[day] = {};
+                                    newSchedule[day] = { ...newSchedule[day], isOpen: e.target.checked };
+                                    setEditBizData({ ...editBizData, schedule: newSchedule });
+                                  }}
+                                  className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                                />
+                              </div>
+                              <span className="capitalize font-bold text-sm text-slate-700 dark:text-slate-200">
+                                {day === 'Monday' ? 'Lunes' : day === 'Tuesday' ? 'Martes' : day === 'Wednesday' ? 'Miércoles' : day === 'Thursday' ? 'Jueves' : day === 'Friday' ? 'Viernes' : day === 'Saturday' ? 'Sábado' : 'Domingo'}
+                              </span>
                             </div>
-                          ) : (
-                            <span className="text-xs text-slate-400 font-medium italic px-2 bg-slate-100 dark:bg-slate-700 rounded-full">Cerrado</span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                            {times.isOpen ? (
+                              <div className="flex items-center gap-2">
+                                <input type="time" value={times.start} onChange={(e) => {
+                                  const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
+                                  newSchedule[day] = { ...times, start: e.target.value };
+                                  setEditBizData({ ...editBizData, schedule: newSchedule });
+                                }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />
+                                <span className="text-slate-300">-</span>
+                                <input type="time" value={times.end} onChange={(e) => {
+                                  const newSchedule = { ...(typeof editBizData.schedule === 'object' && editBizData.schedule !== null ? editBizData.schedule : defaultSchedule) };
+                                  newSchedule[day] = { ...times, end: e.target.value };
+                                  setEditBizData({ ...editBizData, schedule: newSchedule });
+                                }} className="border dark:border-slate-600 rounded px-2 py-1 text-sm bg-slate-50 dark:bg-slate-700 dark:text-white focus:bg-white dark:focus:bg-slate-600 transition-colors outline-none focus:ring-1 focus:ring-dilo-coral" />
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400 font-medium italic px-2 bg-slate-100 dark:bg-slate-700 rounded-full">Cerrado</span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 

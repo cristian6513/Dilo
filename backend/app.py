@@ -2240,6 +2240,20 @@ def chat():
             logger.warning(f"⚠️ [Schedule] Error formateando horario: {e}")
             return "Horarios no disponibles"  # Fallback limpio para la IA
 
+    # --- HELPER: HOTEL CHECK-IN / CHECK-OUT TIMES ---
+    def get_hotel_times(schedule):
+        """Extrae las horas de check-in/check-out del schedule de HOSPEDAJE."""
+        if not schedule:
+            return '15:00', '12:00'
+        if isinstance(schedule, str):
+            try:
+                schedule = json.loads(schedule)
+            except Exception:
+                return '15:00', '12:00'
+        checkin = (schedule.get('checkin') or {}).get('start') or '15:00'
+        checkout = (schedule.get('checkout') or {}).get('start') or '12:00'
+        return checkin, checkout
+
     # --- HELPER: SANITIZE RAW CONTEXT ---
     def sanitize_raw_context(raw_context: str, max_length: int = 2000) -> str:
         """Elimina patrones de inyección de prompt y trunca a max_length."""
@@ -2577,15 +2591,15 @@ FLUJO DE RESERVA (Sigue estos pasos en orden):
 8. ✅ Usa create_order INMEDIATAMENTE con:
    - type: "BOOKING"
    - items_summary: nombre exacto de la habitación + cantidad real de noches (ej: "Habitación Doble - 3 noches")
-   - booking_date: fecha de check-in en formato YYYY-MM-DD HH:MM (si el cliente no especifica hora, usa 15:00 — hora estándar de check-in)
+   - booking_date: fecha de check-in en formato YYYY-MM-DD HH:MM (si el cliente no especifica hora, usa {get_hotel_times(business.schedule)[0]} — hora de check-in del hotel)
    - total_amount: total calculado (noches × tarifa)
    - notes: "Check-out: YYYY-MM-DD | Huéspedes: N | [requerimientos especiales]"
    {'- customer_name: nombre completo del huésped' if not user_context['is_logged_in'] else ''}
    {'- customer_phone: teléfono del huésped' if not user_context['is_logged_in'] else ''}
 
 POLÍTICAS DEL HOTEL:
-- Check-in: 3:00 PM
-- Check-out: 12:00 PM (mediodía)
+- Check-in: {get_hotel_times(business.schedule)[0]}
+- Check-out: {get_hotel_times(business.schedule)[1]}
 {sanitize_raw_context(business.raw_context) or 'Ninguna política adicional.'}
 
 CÁLCULOS:
@@ -4329,9 +4343,9 @@ TONO: Profesional y empático. NO médico."""
 HABITACIONES:
 {products_text}
 
-FLUJO: Saluda > Check-in/out > Huéspedes > Opciones especiales > Total(noches x tarifa) > Nombre > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date:"YYYY-MM-DD 15:00"(si no dan hora), total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N | requerimientos", customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Check-in/out > Huéspedes > Opciones especiales > Total(noches x tarifa) > Nombre > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date:"YYYY-MM-DD {get_hotel_times(business.schedule)[0]}"(si no dan hora), total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N | requerimientos", customer_name, customer_phone:"{sender_phone}")
 
-Check-in: 3PM (15:00) | Check-out: 12PM. Si el cliente no especifica hora de llegada, usa 15:00 en booking_date.
+Check-in: {get_hotel_times(business.schedule)[0]} | Check-out: {get_hotel_times(business.schedule)[1]}. Si el cliente no especifica hora de llegada, usa {get_hotel_times(business.schedule)[0]} en booking_date.
 {rules}"""
 
     elif business.category == 'SOPORTE':
@@ -5217,9 +5231,9 @@ TONO: Profesional y empático. NO médico."""
 HABITACIONES:
 {products_text}
 
-FLUJO: Saluda > Check-in/out > Huéspedes > Opciones especiales > Total(noches x tarifa) > Nombre y teléfono > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date:"YYYY-MM-DD 15:00"(si no dan hora), total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N | requerimientos", customer_name, customer_phone)
+FLUJO: Saluda > Check-in/out > Huéspedes > Opciones especiales > Total(noches x tarifa) > Nombre y teléfono > create_order(type:"BOOKING", items_summary:"Hab X - N noches", booking_date:"YYYY-MM-DD {get_hotel_times(business.schedule)[0]}"(si no dan hora), total_amount, notes:"Check-out: YYYY-MM-DD | Huéspedes: N | requerimientos", customer_name, customer_phone)
 
-Check-in: 3PM (15:00) | Check-out: 12PM. Si el cliente no especifica hora de llegada, usa 15:00 en booking_date.
+Check-in: {get_hotel_times(business.schedule)[0]} | Check-out: {get_hotel_times(business.schedule)[1]}. Si el cliente no especifica hora de llegada, usa {get_hotel_times(business.schedule)[0]} en booking_date.
 {rules}"""
 
     elif business.category == 'SOPORTE':

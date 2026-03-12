@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { cn } from "@/lib/utils";
 
-const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE'];
+const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE', 'SALUD'];
+const HOSPEDAJE_CATEGORIES = ['HOSPEDAJE'];
 
 export default function ProductGrid({ products, onOrder, brandColor = '#F97316', darkMode = false, apiUrl = '', category = '' }) {
     const [cart, setCart] = useState({});
@@ -9,6 +10,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
     const [flippedCards, setFlippedCards] = useState(new Set());
 
     const isBooking = BOOKING_CATEGORIES.includes(category);
+    const isHospedaje = HOSPEDAJE_CATEGORIES.includes(category);
 
     const toggleFlip = (id) => setFlippedCards(prev => {
         const next = new Set(prev);
@@ -93,7 +95,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
                 {totalItems > 0 && (
                     <span className="text-xs font-bold px-2.5 py-1 rounded-full text-white animate-in zoom-in-50 duration-200"
                         style={{ backgroundColor: brandColor }}>
-                        {isBooking ? `${totalItems} seleccionado${totalItems !== 1 ? 's' : ''}` : `${totalItems} en carrito`}
+                        {isHospedaje ? `${totalItems} seleccionada${totalItems !== 1 ? 's' : ''}` : isBooking ? `${totalItems} agendada${totalItems !== 1 ? 's' : ''}` : `${totalItems} en carrito`}
                     </span>
                 )}
             </div>
@@ -159,7 +161,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
                                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
                                         </svg>
-                                        Seleccionar
+                                        {isHospedaje ? 'Seleccionar' : 'Agendar'}
                                     </>
                                 ) : (
                                     <>
@@ -314,7 +316,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
                                 <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center text-xs font-black">
                                     {totalItems}
                                 </span>
-                                <span>{isBooking ? 'Agendar Citas' : 'Enviar Pedido'}</span>
+                                <span>{isHospedaje ? 'Confirmar Reserva' : isBooking ? 'Agendar' : 'Enviar Pedido'}</span>
                             </span>
                             <span className="font-black text-base">${totalPrice.toLocaleString()}</span>
                         </button>

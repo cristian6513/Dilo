@@ -2402,7 +2402,34 @@ def chat():
                 logger.warning(f"⚠️ [Semaphore] Error calculando estado: {e}")
                 status_line = ""
 
-        return f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {business_tz_name}){status_line}"
+        # --- CALENDARIO PRÓXIMOS 14 DÍAS ---
+        calendar_lines = []
+        if schedule_json:
+            try:
+                sched = schedule_json if isinstance(schedule_json, dict) else json.loads(schedule_json)
+                from datetime import timedelta
+                for i in range(1, 15):
+                    future = local_now + timedelta(days=i)
+                    fday_en = days_en[future.weekday()]
+                    fday_es = days_es[future.weekday()]
+                    fmonth = months_es[future.month - 1]
+                    day_sched = sched.get(fday_en)
+                    if not day_sched or (isinstance(day_sched, dict) and not day_sched.get('isOpen', True)):
+                        estado = "Cerrado"
+                    else:
+                        if isinstance(day_sched, dict):
+                            estado = f"Abierto {day_sched.get('start','09:00')}-{day_sched.get('end','18:00')}"
+                        else:
+                            estado = "Abierto"
+                    calendar_lines.append(f"  {fday_es} {future.day} {fmonth}: {estado}")
+            except Exception:
+                pass
+
+        calendar_block = ""
+        if calendar_lines:
+            calendar_block = "\nCALENDARIO PRÓXIMOS 14 DÍAS (usa esto para saber qué día de la semana cae cada fecha):\n" + "\n".join(calendar_lines)
+
+        return f"HOY ES: {day_name}, {local_now.day} de {month_name} de {local_now.year}, HORA ACTUAL: {time_str} (Formato 24h, Zona: {business_tz_name}){status_line}{calendar_block}"
 
     # --- HELPER: CATEGORY-SPECIFIC PROMPTS ---
     def get_category_prompt(business, products_text, schedule_text, location_context, social_proof, user_context, temporal_context):

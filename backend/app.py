@@ -1003,11 +1003,12 @@ def get_public_products(business_id):
 
     return jsonify([
         {
-            'id': p.id, 
-            'name': p.name, 
-            'price': p.price, 
-            'icon': p.icon or '📦', 
-            'image_url': None if is_free else p.image_url
+            'id': p.id,
+            'name': p.name,
+            'price': p.price,
+            'icon': p.icon or '📦',
+            'image_url': None if is_free else p.image_url,
+            'description': p.description or ''
         }
         for p in products
     ])

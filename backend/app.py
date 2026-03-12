@@ -2561,9 +2561,10 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
 4. 📅 Solicita fecha y hora preferida
    - Usa el TEMPORAL_CONTEXT para entender "mañana", "próxima semana", etc.
    - Calcula la fecha exacta en formato YYYY-MM-DD HH:MM
-5. ⏰ Valida contra los horarios de atención
-   - Si está fuera de horario, ofrece alternativas dentro del horario
-   - Si el día está cerrado, ofrece el siguiente día abierto
+5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
+   - SIEMPRE busca la fecha en el "CALENDARIO PRÓXIMOS 14 DÍAS" antes de aceptarla
+   - Si el día aparece como "Cerrado": rechaza ESA fecha, informa al paciente y ofrece la siguiente fecha disponible. NO continúes el flujo hasta tener una fecha válida.
+   - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta BREVEMENTE el motivo de la consulta
    - NO des diagnósticos ni consejos médicos
    - Solo registra la información
@@ -2689,8 +2690,10 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
 4. 📅 Solicita fecha y hora preferida
    - Usa el TEMPORAL_CONTEXT para calcular fechas relativas ("mañana", "próxima semana")
    - Calcula la fecha exacta en formato YYYY-MM-DD HH:MM
-5. ⏰ Valida que la fecha/hora esté dentro del horario de atención
-   - Si está fuera de horario, ofrece el próximo horario disponible
+5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
+   - SIEMPRE busca la fecha en el "CALENDARIO PRÓXIMOS 14 DÍAS" antes de aceptarla
+   - Si el día aparece como "Cerrado": rechaza ESA fecha, informa al cliente y ofrece la siguiente fecha disponible. NO continúes el flujo hasta tener una fecha válida.
+   - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta cualquier detalle especial del servicio (preferencia de profesional, notas, etc.)
 7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
 8. ✅ Usa create_order INMEDIATAMENTE con:
@@ -4357,10 +4360,10 @@ NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > Valida horario > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario, inventar precios de servicios.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -4404,10 +4407,10 @@ INSTRUCCIONES:
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > Valida horario > Detalles > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Detalles > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (WhatsApp).
@@ -5245,10 +5248,10 @@ NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > Valida horario > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar fuera de horario, inventar precios de servicios.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -5292,10 +5295,10 @@ INSTRUCCIONES:
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > Valida horario > Detalles > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Detalles > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (Telegram).

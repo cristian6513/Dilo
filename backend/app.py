@@ -2605,7 +2605,8 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
    - Usa el TEMPORAL_CONTEXT para entender "mañana", "próxima semana", etc.
    - Calcula la fecha exacta en formato YYYY-MM-DD HH:MM
 5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
-   - SIEMPRE busca la fecha en el "CALENDARIO PRÓXIMOS 14 DÍAS" antes de aceptarla
+   - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para verificar si es abierto o cerrado.
+   - Si la fecha es MÁS LEJOS de 14 días: usa la herramienta get_day_info(date:"YYYY-MM-DD") para verificar. NO rechaces la fecha solo porque no está en el calendario.
    - Si el día aparece como "Cerrado": rechaza ESA fecha, informa al paciente y ofrece la siguiente fecha disponible. NO continúes el flujo hasta tener una fecha válida.
    - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta BREVEMENTE el motivo de la consulta
@@ -2734,7 +2735,8 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
    - Usa el TEMPORAL_CONTEXT para calcular fechas relativas ("mañana", "próxima semana")
    - Calcula la fecha exacta en formato YYYY-MM-DD HH:MM
 5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
-   - SIEMPRE busca la fecha en el "CALENDARIO PRÓXIMOS 14 DÍAS" antes de aceptarla
+   - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para verificar si es abierto o cerrado.
+   - Si la fecha es MÁS LEJOS de 14 días: usa la herramienta get_day_info(date:"YYYY-MM-DD") para verificar. NO rechaces la fecha solo porque no está en el calendario.
    - Si el día aparece como "Cerrado": rechaza ESA fecha, informa al cliente y ofrece la siguiente fecha disponible. NO continúes el flujo hasta tener una fecha válida.
    - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta cualquier detalle especial del servicio (preferencia de profesional, notas, etc.)
@@ -4466,10 +4468,15 @@ NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+
+VALIDACIÓN DE FECHA (obligatorio):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
+- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+- Día Cerrado → informa y ofrece siguiente fecha abierta.
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -4513,10 +4520,15 @@ INSTRUCCIONES:
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Detalles > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+
+VALIDACIÓN DE FECHA (obligatorio):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
+- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+- Día Cerrado → informa y ofrece siguiente fecha abierta.
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (WhatsApp).
@@ -5427,10 +5439,15 @@ NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+
+VALIDACIÓN DE FECHA (obligatorio):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
+- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+- Día Cerrado → informa y ofrece siguiente fecha abierta.
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -5474,10 +5491,15 @@ INSTRUCCIONES:
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > CONSULTA CALENDARIO para verificar día y estado > si Cerrado: rechaza y ofrece siguiente fecha abierta > Detalles > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+
+VALIDACIÓN DE FECHA (obligatorio):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
+- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+- Día Cerrado → informa y ofrece siguiente fecha abierta.
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados. NUNCA asumas el día de la semana sin consultar el CALENDARIO PRÓXIMOS 14 DÍAS."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (Telegram).

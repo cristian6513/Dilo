@@ -2634,6 +2634,7 @@ PROHIBIDO ESTRICTAMENTE:
 - Crear citas con booking_date fuera del horario del negocio
 - Inventar o estimar precios que no estén en la lista de servicios
 - Decir "tu cita está confirmada" o similar sin haber llamado create_order
+- Anunciar "voy a registrar", "un momento" o similares antes de llamar la herramienta — llama create_order directamente y confirma en el mismo mensaje
 
 TONO: Profesional, empático, pero NO médico.
 """
@@ -2760,6 +2761,7 @@ PROHIBIDO:
 - Usar servicios o precios que no estén en la lista
 - Crear citas con booking_date fuera del horario del negocio
 - Decir "tu cita está confirmada" o similar sin haber llamado create_order
+- Anunciar "voy a registrar", "un momento" o similares antes de llamar la herramienta — llama create_order directamente y confirma en el mismo mensaje
 
 TONO: Amable, eficiente y organizado.
 """
@@ -4518,7 +4520,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios, decir "confirmado" sin haber llamado create_order.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios, decir "confirmado" sin haber llamado create_order, anunciar "voy a registrar" o "un momento" antes de la herramienta — llama create_order directamente y confirma en el mismo mensaje.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -4570,7 +4572,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin haber llamado create_order."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin haber llamado create_order. Anunciar "voy a registrar" o "un momento" — llama create_order directamente y confirma en el mismo mensaje."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (WhatsApp).
@@ -4589,7 +4591,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order."""
+Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (WhatsApp).
@@ -5515,7 +5517,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios, decir "confirmado" sin haber llamado create_order.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios, decir "confirmado" sin haber llamado create_order, anunciar "voy a registrar" o "un momento" antes de la herramienta — llama create_order directamente y confirma en el mismo mensaje.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -5567,7 +5569,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin haber llamado create_order."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin haber llamado create_order. Anunciar "voy a registrar" o "un momento" — llama create_order directamente y confirma en el mismo mensaje."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (Telegram).
@@ -5586,7 +5588,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order."""
+Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (Telegram).

@@ -175,7 +175,8 @@ function Dashboard() {
       RESTAURANTE: `¡Hola! Bienvenido a **${business.name}** 🍔. ¿Qué deseas pedir hoy?`,
       SALUD:       `¡Hola! Bienvenido a **${business.name}** 🩺. ¿En qué podemos ayudarte? Puedo ayudarte a agendar una cita.`,
       HOSPEDAJE:   `¡Hola! Bienvenido a **${business.name}** 🏨. ¿Deseas hacer una reserva? Cuéntame las fechas de tu estadía.`,
-      SERVICIOS:   `¡Hola! Bienvenido a **${business.name}** 💇. ¿En qué podemos ayudarte hoy?`,
+      BELLEZA:     `¡Hola! Bienvenido a **${business.name}** 💅. ¿Qué servicio deseas agendar hoy?`,
+      SERVICIOS:   `¡Hola! Bienvenido a **${business.name}** 🔧. ¿En qué podemos ayudarte hoy?`,
       CITAS:       `¡Hola! Bienvenido a **${business.name}** 📅. ¿Qué servicio deseas agendar?`,
       SOPORTE:     `¡Hola! Bienvenido al soporte de **${business.name}** 💬. ¿En qué puedo ayudarte?`,
     }
@@ -369,7 +370,8 @@ function Dashboard() {
                 { id: 'RESTAURANTE', name: 'Comida', emoji: '🍔', bg: 'from-orange-400 to-red-400' },
                 { id: 'SALUD', name: 'Salud', emoji: '🩺', bg: 'from-teal-400 to-cyan-400' },
                 { id: 'HOSPEDAJE', name: 'Hoteles', emoji: '🏨', bg: 'from-indigo-400 to-blue-400' },
-                { id: 'SERVICIOS', name: 'Servicios', emoji: '💇', bg: 'from-pink-400 to-rose-400' },
+                { id: 'BELLEZA', name: 'Belleza', emoji: '💅', bg: 'from-pink-400 to-rose-400' },
+                { id: 'SERVICIOS', name: 'Servicios', emoji: '🔧', bg: 'from-amber-400 to-orange-400' },
                 { id: 'CITAS', name: 'Citas', emoji: '📅', bg: 'from-violet-400 to-purple-500' },
                 { id: 'SOPORTE', name: 'Soporte', emoji: '💬', bg: 'from-sky-400 to-blue-500' },
               ].map(cat => (
@@ -426,7 +428,7 @@ function Dashboard() {
                       {/* Banner: logo if available, else category gradient */}
                       {(() => {
                         const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400', CITAS: 'from-violet-400 via-purple-400 to-indigo-500', SOPORTE: 'from-sky-400 via-blue-400 to-indigo-500' };
-                        const emojis = { RESTAURANTE: '🍔', SALUD: '🩺', HOSPEDAJE: '🏨', SERVICIOS: '💇', CITAS: '📅', SOPORTE: '💬' };
+                        const emojis = { RESTAURANTE: '🍔', SALUD: '🩺', HOSPEDAJE: '🏨', BELLEZA: '💅', SERVICIOS: '🔧', CITAS: '📅', SOPORTE: '💬' };
                         const gradient = gradients[biz.category] || 'from-slate-400 to-slate-600';
                         const emoji = emojis[biz.category] || '🏪';
                         const initials = biz.name.split(' ').slice(0, 2).map(w => w && w[0]).filter(Boolean).join('').toUpperCase();
@@ -1181,7 +1183,7 @@ function Dashboard() {
                     className="text-xs px-2.5 py-0.5 rounded-full font-semibold mt-1 inline-block"
                     style={{ backgroundColor: `${selectedBusiness.brand_color || '#F97316'}22`, color: selectedBusiness.brand_color || '#F97316' }}
                   >
-                    {{ RESTAURANTE: '🍔 Restaurante', SALUD: '🩺 Salud', HOSPEDAJE: '🏨 Hospedaje', SERVICIOS: '💇 Servicios', CITAS: '📅 Citas', SOPORTE: '💬 Soporte' }[selectedBusiness.category] || selectedBusiness.category}
+                    {{ RESTAURANTE: '🍔 Restaurante', SALUD: '🩺 Salud', HOSPEDAJE: '🏨 Hospedaje', BELLEZA: '💅 Belleza', SERVICIOS: '🔧 Servicios', CITAS: '📅 Citas', SOPORTE: '💬 Soporte' }[selectedBusiness.category] || selectedBusiness.category}
                   </span>
                   <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">Asistente IA disponible 24/7</p>
                 </div>

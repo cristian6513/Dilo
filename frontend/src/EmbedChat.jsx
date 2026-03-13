@@ -125,7 +125,8 @@ export default function EmbedChat() {
                     RESTAURANTE: `¡Hola! Bienvenido a **${biz.name}** 🍔. ¿Qué deseas pedir hoy?`,
                     SALUD:       `¡Hola! Bienvenido a **${biz.name}** 🩺. ¿En qué podemos ayudarte? Puedo ayudarte a agendar una cita.`,
                     HOSPEDAJE:   `¡Hola! Bienvenido a **${biz.name}** 🏨. ¿Deseas hacer una reserva? Cuéntame las fechas de tu estadía.`,
-                    SERVICIOS:   `¡Hola! Bienvenido a **${biz.name}** 💇. ¿En qué podemos ayudarte hoy?`,
+                    BELLEZA:     `¡Hola! Bienvenido a **${biz.name}** 💅. ¿Qué servicio deseas agendar hoy?`,
+                    SERVICIOS:   `¡Hola! Bienvenido a **${biz.name}** 🔧. ¿En qué podemos ayudarte hoy?`,
                     CITAS:       `¡Hola! Bienvenido a **${biz.name}** 📅. ¿Qué servicio deseas agendar?`,
                     SOPORTE:     `¡Hola! Bienvenido al soporte de **${biz.name}** 💬. ¿En qué puedo ayudarte?`,
                 };

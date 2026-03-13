@@ -2633,6 +2633,7 @@ PROHIBIDO ESTRICTAMENTE:
 - Dar consejos de salud
 - Crear citas con booking_date fuera del horario del negocio
 - Inventar o estimar precios que no estén en la lista de servicios
+- Decir "tu cita está confirmada" o similar sin haber llamado create_order
 
 TONO: Profesional, empático, pero NO médico.
 """
@@ -2758,6 +2759,7 @@ PROHIBIDO:
 - Agendar en días cerrados
 - Usar servicios o precios que no estén en la lista
 - Crear citas con booking_date fuera del horario del negocio
+- Decir "tu cita está confirmada" o similar sin haber llamado create_order
 
 TONO: Amable, eficiente y organizado.
 """
@@ -4516,7 +4518,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios, decir "confirmado" sin haber llamado create_order.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -4568,7 +4570,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin haber llamado create_order."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (WhatsApp).
@@ -4587,7 +4589,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
+Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (WhatsApp).
@@ -5513,7 +5515,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios.
+PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios, decir "confirmado" sin haber llamado create_order.
 TONO: Profesional y empático. NO médico."""
 
     elif business.category == 'HOSPEDAJE':
@@ -5565,7 +5567,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-PROHIBIDO: Agendar fuera de horario o en días cerrados."""
+PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin haber llamado create_order."""
 
     elif business.category == 'SERVICIOS':
         system_msg = f"""Eres el asistente de {business.name}, negocio de servicios (Telegram).
@@ -5584,7 +5586,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
+Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (Telegram).

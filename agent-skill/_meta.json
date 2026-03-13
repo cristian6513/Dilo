@@ -2,7 +2,7 @@
     "name": "dilo",
     "display_name": "DILO — Comercio por IA",
     "version": "1.0.0",
-    "description": "AI-to-App interface for DILO. Discover restaurants, health services, and hotels. Browse menus, place orders, and book appointments — all via natural language through an AI agent.",
+    "description": "AI-to-App interface for DILO. Discover restaurants, health services, hotels, beauty salons, and professional services. Browse menus, place orders, and book appointments — all via natural language through an AI agent.",
     "author": "DILO Team",
     "homepage": "https://solodilo.cloud",
     "api_base_url": "https://solodilo.cloud/api",
@@ -11,6 +11,8 @@
         "food",
         "health",
         "hospitality",
+        "beauty",
+        "professional-services",
         "booking"
     ],
     "language": "es",
@@ -66,9 +68,13 @@
     ],
     "business_categories": {
         "RESTAURANTE": "Restaurants and food delivery",
-        "SALUD": "Health and wellness services",
-        "HOTEL": "Hotels and lodging",
-        "CITAS": "General appointment-based businesses"
+        "SALUD": "Health and wellness — medical appointments with schedule validation",
+        "HOSPEDAJE": "Hotels and lodging — check-in/check-out reservations",
+        "BELLEZA": "Beauty and aesthetics — hair salons, spas, barbers, nail art",
+        "SERVICIOS": "Professional services — plumbers, lawyers, technicians (appointments + orders)",
+        "CITAS": "General appointment-based businesses",
+        "SOPORTE": "Support and FAQ — question answering only, no orders",
+        "OTRO": "Retail and miscellaneous — general orders and delivery"
     },
     "rate_limits": {
         "chat": "10 requests/minute per IP",

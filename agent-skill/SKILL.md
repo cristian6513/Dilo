@@ -63,12 +63,14 @@ This is the **primary tool for agents**. The AI handles everything: menu queries
 
 | Code | Type | AI Capabilities |
 |------|------|-----------------|
-| `RESTAURANTE` | Restaurant/Food | Menu, orders, physical delivery (requires location) |
-| `SALUD`       | Health/Wellness | Services, medical appointments                      |
-| `HOSPEDAJE`   | Hotel/Lodging   | Rooms, accommodation reservations                   |
-| `CITAS`       | General Appts.  | General booking, scheduling                         |
-| `SERVICIOS`   | Services        | Digital or physical service provisioning            |
-| `OTRO`        | Retail/Misc     | Retail, hardware, delivery (requires location)      |
+| `RESTAURANTE` | Restaurant/Food  | Menu, orders, physical delivery (requires location) |
+| `SALUD`       | Health/Wellness  | Services, medical appointments with date validation |
+| `HOSPEDAJE`   | Hotel/Lodging    | Rooms, check-in/check-out reservations (24/7)       |
+| `BELLEZA`     | Beauty & Aesthetics | Appointments: hair salons, spas, barbers, nail art |
+| `SERVICIOS`   | Professional Services | Appointments + orders: plumbers, lawyers, technicians |
+| `CITAS`       | General Appts.   | General booking and scheduling                      |
+| `SOPORTE`     | Support / FAQ    | FAQ-only bot, no orders or bookings                 |
+| `OTRO`        | Retail/Misc      | Retail, hardware, delivery (requires location)      |
 
 ## CLI Tool
 

@@ -2607,7 +2607,7 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
 5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
    - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para verificar si es abierto o cerrado.
    - Si la fecha es MÁS LEJOS de 14 días: usa la herramienta get_day_info(date:"YYYY-MM-DD") para verificar. NO rechaces la fecha solo porque no está en el calendario.
-   - Si el día aparece como "Cerrado": rechaza ESA fecha, informa al paciente y ofrece la siguiente fecha disponible. NO continúes el flujo hasta tener una fecha válida.
+   - Si el día aparece como "Cerrado": rechaza ESA fecha, infórmale al paciente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
    - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta BREVEMENTE el motivo de la consulta
    - NO des diagnósticos ni consejos médicos
@@ -2737,7 +2737,7 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
 5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
    - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para verificar si es abierto o cerrado.
    - Si la fecha es MÁS LEJOS de 14 días: usa la herramienta get_day_info(date:"YYYY-MM-DD") para verificar. NO rechaces la fecha solo porque no está en el calendario.
-   - Si el día aparece como "Cerrado": rechaza ESA fecha, informa al cliente y ofrece la siguiente fecha disponible. NO continúes el flujo hasta tener una fecha válida.
+   - Si el día aparece como "Cerrado": rechaza ESA fecha, infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
    - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta cualquier detalle especial del servicio (preferencia de profesional, notas, etc.)
 7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
@@ -4473,7 +4473,7 @@ FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver aba
 VALIDACIÓN DE FECHA (obligatorio):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
 - Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
-- Día Cerrado → informa y ofrece siguiente fecha abierta.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
 PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios.
@@ -4525,7 +4525,7 @@ FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abaj
 VALIDACIÓN DE FECHA (obligatorio):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
 - Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
-- Día Cerrado → informa y ofrece siguiente fecha abierta.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
 PROHIBIDO: Agendar fuera de horario o en días cerrados."""
@@ -5444,7 +5444,7 @@ FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver aba
 VALIDACIÓN DE FECHA (obligatorio):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
 - Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
-- Día Cerrado → informa y ofrece siguiente fecha abierta.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
 PROHIBIDO: Diagnósticos, medicamentos, agendar en días cerrados o fuera de horario, inventar precios.
@@ -5496,7 +5496,7 @@ FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abaj
 VALIDACIÓN DE FECHA (obligatorio):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
 - Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
-- Día Cerrado → informa y ofrece siguiente fecha abierta.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
 PROHIBIDO: Agendar fuera de horario o en días cerrados."""

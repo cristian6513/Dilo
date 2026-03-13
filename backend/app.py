@@ -2612,7 +2612,7 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
 6. 📝 Pregunta BREVEMENTE el motivo de la consulta
    - NO des diagnósticos ni consejos médicos
    - Solo registra la información
-7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información de los pasos 1 al 6, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
+7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información, llama create_order EN EL MISMO MENSAJE, sin avisar que lo vas a hacer. NUNCA digas "voy a confirmar", "un momento" ni "procederé" — eso genera confusión. La confirmación la da create_order automáticamente.
 8. ✅ Usa create_order INMEDIATAMENTE con:
    - type: "BOOKING"
    - items_summary: nombre exacto del servicio agendado (ej: "Consulta General - Dr. Pérez")
@@ -2742,7 +2742,7 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
    - Si el día aparece como "Cerrado": infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
    - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta cualquier detalle especial del servicio (preferencia de profesional, notas, etc.)
-7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
+7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información, llama create_order EN EL MISMO MENSAJE, sin avisar que lo vas a hacer. NUNCA digas "voy a confirmar", "un momento" ni "procederé" — eso genera confusión. La confirmación la da create_order automáticamente.
 8. ✅ Usa create_order INMEDIATAMENTE con:
    - type: "BOOKING"
    - items_summary: nombre exacto del servicio agendado
@@ -4512,7 +4512,8 @@ NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA > Motivo > Nombre > llama create_order EN EL MISMO MENSAJE sin avisar. NUNCA digas "voy a confirmar" ni "un momento".
+create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
@@ -4564,7 +4565,8 @@ INSTRUCCIONES:
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA > Detalles > Nombre > llama create_order EN EL MISMO MENSAJE sin avisar. NUNCA digas "voy a confirmar" ni "un momento".
+create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
@@ -5509,7 +5511,8 @@ NO vendas fuera del menú. Precios EXACTOS de la lista. Si es domicilio SIEMPRE 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA > Motivo > Nombre y teléfono > llama create_order EN EL MISMO MENSAJE sin avisar. NUNCA digas "voy a confirmar" ni "un momento".
+create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
@@ -5561,7 +5564,8 @@ INSTRUCCIONES:
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA > Detalles > Nombre y teléfono > llama create_order EN EL MISMO MENSAJE sin avisar. NUNCA digas "voy a confirmar" ni "un momento".
+create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.

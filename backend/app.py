@@ -2778,7 +2778,8 @@ FLUJO DE ATENCIÓN (Sigue estos pasos en orden):
 3. 🎯 Identifica qué servicio necesita el cliente
 4. Si el cliente quiere AGENDAR un servicio:
    - Pregunta fecha y hora preferida (usa TEMPORAL_CONTEXT para fechas relativas)
-   - Valida que esté dentro del horario de atención
+   - VALIDACIÓN OBLIGATORIA: si la fecha está en el CALENDARIO PRÓXIMOS 14 DÍAS, verifica ahí. Si está fuera, LLAMA la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar.
+   - Si el día está Cerrado: infórmale al cliente y pregúntale qué otra fecha le sirve. NO inventes fechas alternativas.
    - Pregunta detalles específicos del servicio (tipo de corte, modelo de equipo a reparar, etc.)
    - {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
    - Usa create_order INMEDIATAMENTE con:
@@ -3010,7 +3011,7 @@ TONO: Profesional, servicial y claro.
             }
         }
     }]
-    if business.category in {'SALUD', 'CITAS'}:
+    if business.category in {'SALUD', 'CITAS', 'SERVICIOS'}:
         tools.append(_GET_DAY_INFO_TOOL)
 
 
@@ -4538,8 +4539,13 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados."""
 SERVICIOS:
 {products_text}
 
-CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM), detalles, valida horario, nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > detalles, nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 PEDIDOS: Servicio/producto, recoger o domicilio(pide dirección si aplica), total, nombre > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone:"{sender_phone}")
+
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
 Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
@@ -4607,7 +4613,7 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
             }
         }
     }]
-    if business.category in {'SALUD', 'CITAS'}:
+    if business.category in {'SALUD', 'CITAS', 'SERVICIOS'}:
         tools.append(_GET_DAY_INFO_TOOL)
 
     # --- OPENAI CALL WITH TOOLS ---
@@ -5509,8 +5515,13 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados."""
 SERVICIOS:
 {products_text}
 
-CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM), detalles, valida horario, nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > detalles, nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 PEDIDOS: Servicio/producto, recoger o domicilio(pide dirección si aplica), total, nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone)
+
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
 Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
@@ -5578,7 +5589,7 @@ Siempre: items_summary, total_amount, customer_name, customer_phone
             }
         }
     }]
-    if business.category in {'SALUD', 'CITAS'}:
+    if business.category in {'SALUD', 'CITAS', 'SERVICIOS'}:
         tools.append(_GET_DAY_INFO_TOOL)
 
     # --- OPENAI CALL WITH TOOLS ---

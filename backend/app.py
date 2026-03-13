@@ -2605,9 +2605,9 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
    - Usa el TEMPORAL_CONTEXT para entender "mañana", "próxima semana", etc.
    - Calcula la fecha exacta en formato YYYY-MM-DD HH:MM
 5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
-   - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para verificar si es abierto o cerrado.
-   - Si la fecha es MÁS LEJOS de 14 días: usa la herramienta get_day_info(date:"YYYY-MM-DD") para verificar. NO rechaces la fecha solo porque no está en el calendario.
-   - Si el día aparece como "Cerrado": rechaza ESA fecha, infórmale al paciente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
+   - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para ver si es Abierto/Cerrado.
+   - Si la fecha está FUERA de los próximos 14 días: LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
+   - Si el día aparece como "Cerrado": infórmale al paciente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
    - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta BREVEMENTE el motivo de la consulta
    - NO des diagnósticos ni consejos médicos
@@ -2735,9 +2735,9 @@ FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
    - Usa el TEMPORAL_CONTEXT para calcular fechas relativas ("mañana", "próxima semana")
    - Calcula la fecha exacta en formato YYYY-MM-DD HH:MM
 5. ⏰ VALIDACIÓN OBLIGATORIA DE FECHA (CRÍTICO — NO OMITIR):
-   - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para verificar si es abierto o cerrado.
-   - Si la fecha es MÁS LEJOS de 14 días: usa la herramienta get_day_info(date:"YYYY-MM-DD") para verificar. NO rechaces la fecha solo porque no está en el calendario.
-   - Si el día aparece como "Cerrado": rechaza ESA fecha, infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
+   - Si la fecha está en el "CALENDARIO PRÓXIMOS 14 DÍAS": búscala ahí para ver si es Abierto/Cerrado.
+   - Si la fecha está FUERA de los próximos 14 días: LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
+   - Si el día aparece como "Cerrado": infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
    - Si la hora está fuera del rango del día: rechaza esa hora y ofrece alternativas dentro del horario
 6. 📝 Pregunta cualquier detalle especial del servicio (preferencia de profesional, notas, etc.)
 7. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información, NO hagas preguntas de confirmación final. Procede INMEDIATAMENTE al paso 8.
@@ -4470,9 +4470,9 @@ SERVICIOS:
 
 FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Motivo > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 
-VALIDACIÓN DE FECHA (obligatorio):
-- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
-- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
@@ -4522,9 +4522,9 @@ SERVICIOS:
 
 FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
 
-VALIDACIÓN DE FECHA (obligatorio):
-- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
-- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
@@ -5441,9 +5441,9 @@ SERVICIOS:
 
 FLUJO: Saluda > Servicio > Fecha/hora (YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Motivo > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 
-VALIDACIÓN DE FECHA (obligatorio):
-- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
-- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
@@ -5493,9 +5493,9 @@ SERVICIOS:
 
 FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
 
-VALIDACIÓN DE FECHA (obligatorio):
-- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
-- Fecha MÁS LEJOS de 14 días → usa get_day_info(date:"YYYY-MM-DD"). NO rechaces por estar fuera del calendario.
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
 - Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}

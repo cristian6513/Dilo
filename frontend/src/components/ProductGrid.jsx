@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { cn } from "@/lib/utils";
 
-const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE', 'SALUD'];
+const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE', 'SALUD', 'BELLEZA'];
 const HOSPEDAJE_CATEGORIES = ['HOSPEDAJE'];
 
 export default function ProductGrid({ products, onOrder, brandColor = '#F97316', darkMode = false, apiUrl = '', category = '' }) {

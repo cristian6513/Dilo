@@ -1,6 +1,6 @@
 # DILO — AI-Powered Business Assistant Platform
 
-> DILO is a SaaS platform that lets small businesses (restaurants, clinics, hotels, services) create an AI chatbot assistant in minutes. The AI handles orders, bookings, and customer questions using RAG (Retrieval-Augmented Generation) with business-specific knowledge.
+> DILO is a SaaS platform that lets small businesses (restaurants, clinics, hotels, beauty salons, professional services) create an AI chatbot assistant in minutes. The AI handles orders, bookings, and customer questions using RAG (Retrieval-Augmented Generation) with business-specific knowledge. Supports web chat, WhatsApp, and Telegram channels.
 
 ## Project Overview
 
@@ -34,7 +34,7 @@
 ## Tech Stack
 
 ### Backend
-- **Framework**: Flask 3.0 (single file: `backend/app.py`, ~2700 lines)
+- **Framework**: Flask 3.0 (single file: `backend/app.py`, ~5800 lines)
 - **Database**: PostgreSQL with pgvector extension (vector similarity search for RAG)
 - **ORM**: Flask-SQLAlchemy
 - **Auth**: Flask-JWT-Extended (JWT tokens), Flask-Bcrypt (password hashing)
@@ -45,7 +45,7 @@
 - **CORS**: Flask-CORS
 
 ### Frontend
-- **Framework**: React 18 + Vite
+- **Framework**: React 19 + Vite
 - **Styling**: Tailwind CSS
 - **UI Components**: Custom shadcn/ui-style components (Button, Card, Input, Dialog)
 - **HTTP Client**: Axios (global JWT interceptor in App.jsx)
@@ -72,7 +72,7 @@
 
 ### Business
 - `id`, `owner_id` (FK → User), `name`, `category`, `plan_tier`
-- **Categories**: `RESTAURANTE`, `SALUD`, `SERVICIOS`, `HOSPEDAJE`, `CITAS`, `OTRO`
+- **Categories**: `RESTAURANTE`, `SALUD`, `BELLEZA`, `SERVICIOS`, `HOSPEDAJE`, `CITAS`, `SOPORTE`, `OTRO`
 - **Plan tiers**: `FREE` (500 msgs trial, nunca recarga), `BASIC` (500 msgs/mes), `PRO` (2000 msgs/mes), `ENTERPRISE` (5000 msgs/mes)
 - `raw_context`: free-text business rules/info the AI uses
 - `conversations_count`: increments per AI message, checked against plan limit
@@ -81,7 +81,9 @@
 - **Geolocation**: `address`, `latitude`, `longitude`, `delivery_radius_km`
 - **Brand**: `brand_color`, `logo_url`
 - **i18n**: `timezone` (default `America/Bogota`), `currency_symbol`, `currency_code`
-- `schedule`: JSON string with day-by-day open/close hours
+- `schedule`: JSON string with day-by-day open/close hours. Exception: `HOSPEDAJE` uses `{ checkin: { start }, checkout: { start } }` instead of day keys
+- `whatsapp_token`, `whatsapp_phone_id`: WhatsApp Cloud API credentials (PRO/ENTERPRISE)
+- `telegram_token`, `telegram_webhook_secret`: Telegram Bot credentials (PRO/ENTERPRISE)
 - `last_payment_reference`: idempotency key for Wompi
 - Has many: `products`, `orders`, `reviews`
 
@@ -105,6 +107,10 @@
 ### Review
 - `id`, `order_id` (unique), `business_id`, `user_id`
 - `rating` (1-5), `comment`, `created_at`
+
+### WhatsAppSession / TelegramSession
+- `id`, `business_id`, `phone_number` / `chat_id`, `history` (JSON array), `last_message_at`
+- Separate tables per channel; history capped at 30 messages
 
 ### SystemBroadcast
 - `id`, `title`, `message`, `action_url`, `is_active`, `created_at`
@@ -216,7 +222,7 @@
 ## Key Frontend Components
 
 ### Pages (src/)
-- **`AdminPanel.jsx`** (~2950 lines) — Main admin dashboard with tabs: dashboard, orders, calendar, products, billing, export, settings. Includes edit business modal with sub-tabs (general, rules, schedule, products, billing).
+- **`AdminPanel.jsx`** (~3200 lines) — Main admin dashboard with tabs: dashboard, orders, calendar, products, billing, export, settings. Includes edit business modal with sub-tabs (general, rules, schedule, products, billing, WhatsApp, Telegram).
 - **`Dashboard.jsx`** (~1200 lines) — Customer marketplace: browse businesses, open chat, view menu/products, place orders via AI or ProductGrid cart.
 - **`LandingPage.jsx`** — Marketing page with scroll animations (GSAP), mascot, feature cards, pricing section, live demo, comparison table.
 - **`EmbedChat.jsx`** — Standalone chat interface for embedding via iframe. Supports product grid menu tab.
@@ -262,10 +268,32 @@ The chat endpoint (`/api/chat`) implements a sophisticated AI pipeline:
 3. **RAG retrieval**: Embed user message → cosine similarity search on `knowledge_base` → top 5 chunks
 4. **System prompt generation**: Includes business name, category, schedule, products, RAG context, current date/time in business timezone
 5. **Tool definitions** (function calling):
-   - `create_order_or_booking` — Creates ORDER, BOOKING, or LEAD with items_summary, total_amount, booking_date, delivery_address, customer info
-6. **AI response**: GPT-4o-mini processes with tools → if tool_call, creates order in DB → sends tool result back → gets final response
+   - `create_order` — Creates ORDER, BOOKING, LEAD, or QUOTE with items_summary, total_amount, booking_date, delivery_address, customer info
+   - `get_day_info` — (SALUD, BELLEZA, SERVICIOS, CITAS only) Given a date string, returns day-of-week + open/closed status computed server-side. Allows AI to validate any future date beyond the pre-computed 14-day calendar.
+6. **AI response**: GPT-4o-mini processes with tools → up to 2 tool call rounds (get_day_info then create_order if needed) → final response
 7. **Low message warning**: If remaining messages < 20% of limit, prepends warning to response
 8. **Counter**: Increments `conversations_count` on the business
+
+---
+
+## Messaging Channels (WhatsApp & Telegram)
+
+Both channels are available for PRO/ENTERPRISE businesses only and share the same message pool as web chat.
+
+### WhatsApp (Meta Cloud API)
+- **Webhook**: `GET/POST /api/whatsapp/webhook` — verify token + receive messages
+- **Config**: `GET/PUT /api/business/<id>/whatsapp` — store phone_id + token
+- **Processing**: async daemon thread (`_process_whatsapp_message_safe`) — same AI pipeline as web chat
+- **Sessions**: `WhatsAppSession` table (business_id, phone_number, history JSON, last_message_at)
+- **Rate limit**: `WA_PLAN_LIMITS` constant (same values as web plan limits)
+
+### Telegram
+- **Webhook**: `POST /api/telegram/webhook/<biz_id>` — receives updates
+- **Config**: `GET/PUT /api/business/<id>/telegram` — store bot token + webhook secret
+- **Processing**: async daemon thread (`_process_telegram_message_safe`)
+- **Sessions**: `TelegramSession` table (business_id, chat_id, history JSON, last_message_at)
+- **Mini App**: `POST /api/telegram/mini-app-order` — Telegram WebApp checkout with HMAC initData validation
+- **DiloBot** (@SoloDiloBot): `POST /api/dilobot/webhook` — business directory bot, lists businesses by category
 
 ---
 
@@ -334,7 +362,7 @@ DILO/
 │
 ├── backend/
 │   ├── .env                    # Database URL, API keys
-│   ├── app.py                  # ENTIRE backend (~2200 lines, monolithic Flask app)
+│   ├── app.py                  # ENTIRE backend (~5800 lines, monolithic Flask app)
 │   └── requirements.txt        # Python dependencies
 │
 └── frontend/
@@ -392,9 +420,9 @@ DILO/
 2. **JWT auth**: Global axios interceptor adds `Authorization: Bearer <token>` to all requests. Backend uses `@jwt_required()` decorator.
 3. **Hybrid commerce**: The `Order` model handles orders, bookings, AND leads via the `type` field.
 4. **RAG pipeline**: PDF → text extraction → chunk (500 chars) → embed via `text-embedding-3-small` → store in pgvector → cosine similarity retrieval.
-5. **AI function calling**: Single tool `create_order_or_booking` lets the AI create orders/bookings/leads autonomously during conversation.
+5. **AI function calling**: Two tools — `create_order` (all categories) and `get_day_info` (SALUD, BELLEZA, SERVICIOS, CITAS). Two-round tool call flow: AI may call get_day_info first to validate a date, then call create_order in a second round.
 6. **Date format**: Backend returns dates as `"YYYY-MM-DD HH:MM"` (space-separated). Frontend must use `.replace(' ', 'T')` for reliable `new Date()` parsing.
-7. **Schedule format**: JSON object with day keys (`lunes`, `martes`, etc.), each containing `{ isOpen: boolean, start: "HH:MM", end: "HH:MM" }`. Stored as JSON string in DB, parsed in `to_dict()`.
+7. **Schedule format**: JSON object with day keys (`lunes`, `martes`, etc.), each containing `{ isOpen: boolean, start: "HH:MM", end: "HH:MM" }`. Exception: `HOSPEDAJE` uses `{ checkin: { start: "HH:MM" }, checkout: { start: "HH:MM" } }`. Stored as JSON string in DB.
 8. **i18n**: Spanish-first UI. Currency and timezone configurable per business.
 9. **Status flow**: Orders follow `PENDIENTE` → `CONFIRMADO` → `PREPARANDO` → `ENTREGADO` (or `CANCELADO`).
 10. **Embeddings**: OpenAI `text-embedding-3-small`, 1536 dimensions, stored via pgvector.

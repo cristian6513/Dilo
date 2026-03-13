@@ -1321,6 +1321,7 @@ export default function AdminPanel() {
                     RESTAURANTE: { sales: 'Ventas Hoy', bookings: 'Reservas', active: 'Pedidos' },
                     CITAS: { sales: 'Facturado', bookings: 'Citas Mañana', active: 'En Consulta' },
                     HOSPEDAJE: { sales: 'Ventas Extra', bookings: 'Check-ins', active: 'Huéspedes' },
+                    BELLEZA: { sales: 'Ingresos', bookings: 'Agenda', active: 'En Proceso' },
                     SERVICIOS: { sales: 'Ingresos', bookings: 'Agenda', active: 'En Proceso' },
                     SOPORTE: { sales: 'Consultas', bookings: 'Resueltas', active: 'Activas' }
                   }[cat] || { sales: 'Ventas Hoy', bookings: 'Reservas', active: 'Pedidos' };
@@ -3125,7 +3126,8 @@ export default function AdminPanel() {
                         <option value="RESTAURANTE">Restaurante 🍔</option>
                         <option value="HOSPEDAJE">Hospedaje / Hotel 🏨</option>
                         <option value="SALUD">Salud / Citas 🩺</option>
-                        <option value="SERVICIOS">Servicios / Belleza 💇</option>
+                        <option value="BELLEZA">Belleza & Estética 💅</option>
+                        <option value="SERVICIOS">Servicios Profesionales 🔧</option>
                         <option value="SOPORTE">Soporte / FAQ 💬</option>
                         <option value="OTRO">Otro Servicio 📦</option>
                         {/* Backward compat for businesses created with 'CITAS' */}

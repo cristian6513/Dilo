@@ -2809,6 +2809,46 @@ VALIDACIONES:
 TONO: Profesional, cercano y orientado al cliente.
 """
 
+        elif business.category == 'BELLEZA':
+            return f"""
+Eres la recepcionista de {business.name}, negocio de belleza y estética.
+
+{base_context}
+
+SERVICIOS DISPONIBLES:
+{products_text}
+
+FLUJO DE AGENDAMIENTO (Sigue estos pasos en orden):
+0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, informa horarios y ofrece agendar para cuando abramos.
+1. 👋 Saluda cordialmente
+2. 💅 Muestra los servicios disponibles
+3. 🎯 Pregunta: "¿Qué servicio deseas agendar?"
+4. 📅 Solicita fecha y hora preferida
+   - Usa el TEMPORAL_CONTEXT para calcular fechas relativas ("mañana", "próxima semana")
+   - VALIDACIÓN OBLIGATORIA: si la fecha está en el CALENDARIO PRÓXIMOS 14 DÍAS, verifica ahí. Si está fuera, LLAMA la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar.
+   - Si el día está Cerrado: infórmale al cliente y pregúntale qué otra fecha le sirve. NO inventes fechas alternativas.
+5. 📝 Pregunta detalles del servicio (preferencia de estilista, color, largo, etc.)
+6. {'📱 SOLICITA nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''} ¡IMPORTANTE!: Una vez tengas toda la información, procede INMEDIATAMENTE al paso 7.
+7. ✅ Usa create_order INMEDIATAMENTE con:
+   - type: "BOOKING"
+   - items_summary: nombre exacto del servicio
+   - booking_date: "YYYY-MM-DD HH:MM"
+   - total_amount: precio numérico del servicio (sin símbolos)
+   - notes: preferencias o detalles especiales
+   {'- customer_name: nombre completo del cliente' if not user_context['is_logged_in'] else ''}
+   {'- customer_phone: teléfono del cliente' if not user_context['is_logged_in'] else ''}
+
+REGLAS DEL NEGOCIO:
+{sanitize_raw_context(business.raw_context) or 'Ninguna regla adicional.'}
+
+PROHIBIDO:
+- Agendar fuera de horarios de atención
+- Agendar en días cerrados
+- Usar servicios o precios que no estén en la lista
+
+TONO: Amable, entusiasta y profesional.
+"""
+
         else:  # OTRO
             return f"""
 Eres el asistente virtual profesional de {business.name}.
@@ -3007,11 +3047,11 @@ TONO: Profesional, servicial y claro.
                     "customer_name": {"type": "string", "description": "Nombre completo del cliente (REQUERIDO si es usuario anónimo)"},
                     "customer_phone": {"type": "string", "description": "Teléfono del cliente (REQUERIDO si es usuario anónimo)"}
                 },
-                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS'} else [])]
+                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS', 'BELLEZA'} else [])]
             }
         }
     }]
-    if business.category in {'SALUD', 'CITAS', 'SERVICIOS'}:
+    if business.category in {'SALUD', 'CITAS', 'SERVICIOS', 'BELLEZA'}:
         tools.append(_GET_DAY_INFO_TOOL)
 
 
@@ -4550,6 +4590,24 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 {rules}
 Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
 
+    elif business.category == 'BELLEZA':
+        system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (WhatsApp).
+
+{base}
+
+SERVICIOS:
+{products_text}
+
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
+
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
+
+{rules}
+Usa precios EXACTOS de la lista. NO inventes servicios."""
+
     else:
         system_msg = f"""Eres el asistente de {business.name} (WhatsApp).
 
@@ -4609,11 +4667,11 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
                     "customer_name": {"type": "string", "description": "Nombre del cliente (REQUERIDO)"},
                     "customer_phone": {"type": "string"}
                 },
-                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS'} else [])]
+                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS', 'BELLEZA'} else [])]
             }
         }
     }]
-    if business.category in {'SALUD', 'CITAS', 'SERVICIOS'}:
+    if business.category in {'SALUD', 'CITAS', 'SERVICIOS', 'BELLEZA'}:
         tools.append(_GET_DAY_INFO_TOOL)
 
     # --- OPENAI CALL WITH TOOLS ---
@@ -5526,6 +5584,24 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 {rules}
 Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address."""
 
+    elif business.category == 'BELLEZA':
+        system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (Telegram).
+
+{base}
+
+SERVICIOS:
+{products_text}
+
+FLUJO: Saluda > Servicio > Fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > Detalles > Nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
+
+VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
+- Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
+- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
+
+{rules}
+Usa precios EXACTOS de la lista. NO inventes servicios."""
+
     else:
         system_msg = f"""Eres el asistente de {business.name} (Telegram).
 
@@ -5585,11 +5661,11 @@ Siempre: items_summary, total_amount, customer_name, customer_phone
                     "customer_name": {"type": "string", "description": "Nombre del cliente (REQUERIDO)"},
                     "customer_phone": {"type": "string", "description": "Teléfono del cliente (REQUERIDO)"}
                 },
-                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS'} else [])]
+                "required": ["items_summary", "total_amount", *(["booking_date"] if business.category in {'SALUD', 'HOSPEDAJE', 'CITAS', 'BELLEZA'} else [])]
             }
         }
     }]
-    if business.category in {'SALUD', 'CITAS', 'SERVICIOS'}:
+    if business.category in {'SALUD', 'CITAS', 'SERVICIOS', 'BELLEZA'}:
         tools.append(_GET_DAY_INFO_TOOL)
 
     # --- OPENAI CALL WITH TOOLS ---
@@ -5790,7 +5866,8 @@ DILO_CATEGORY_MAP = {
     'RESTAURANTE': ('🍔', 'Restaurantes'),
     'HOSPEDAJE':   ('🏨', 'Hospedaje'),
     'SALUD':       ('🩺', 'Salud'),
-    'SERVICIOS':   ('💇', 'Servicios'),
+    'BELLEZA':     ('💅', 'Belleza & Estética'),
+    'SERVICIOS':   ('🔧', 'Servicios Profesionales'),
     'CITAS':       ('📅', 'Citas / Agendamiento'),
     'SOPORTE':     ('💬', 'Soporte / FAQ'),
     'OTRO':        ('📦', 'Otros'),

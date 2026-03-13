@@ -2783,9 +2783,8 @@ FLUJO DE AGENDAMIENTO:
    - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
    - Fecha fuera de 14 días → LLAMA OBLIGATORIAMENTE get_day_info con esa fecha. NO digas que no puedes verificar. NO rechaces la fecha.
    - Día Cerrado → informa al cliente y pregúntale qué otra fecha le sirve. NO inventes fechas alternativas.
-5. Pregunta detalles del servicio (descripción del caso, dirección si requiere visita a domicilio, etc.)
-6. {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
-7. ⚡ EN CUANTO tengas toda la info (servicio + fecha + detalles{'+ nombre y teléfono' if not user_context['is_logged_in'] else ''}): llama create_order CON type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes{',' + 'customer_name, customer_phone' if not user_context['is_logged_in'] else ''}. Confirma con "Tu cita ha sido agendada ✅" EN ESE MISMO MENSAJE.
+5. {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
+6. ⚡ EN CUANTO tengas servicio + fecha{'+ nombre y teléfono' if not user_context['is_logged_in'] else ''}: llama create_order CON type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes (detalles relevantes que haya mencionado el cliente){',' + 'customer_name, customer_phone' if not user_context['is_logged_in'] else ''}. Confirma con "Tu cita ha sido agendada ✅" EN ESE MISMO MENSAJE. NO hagas más preguntas innecesarias antes de agendar.
 
 REGLAS DEL NEGOCIO:
 {sanitize_raw_context(business.raw_context) or 'Ninguna regla adicional.'}

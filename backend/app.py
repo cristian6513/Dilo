@@ -2157,6 +2157,49 @@ def get_business_metrics(business_id):
     })
 
 
+# --- HELPER: DATE + SCHEDULE LOOKUP (used by get_day_info tool) ---
+def _get_day_info_result(date_str, schedule_json):
+    """Calcula día de la semana y estado abierto/cerrado para una fecha dada."""
+    _days_es = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+    _days_en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    try:
+        _target = datetime.strptime(date_str.strip(), '%Y-%m-%d')
+    except (ValueError, AttributeError):
+        return {"error": f"Formato inválido: '{date_str}'. Usa YYYY-MM-DD."}
+    _day_es = _days_es[_target.weekday()]
+    _day_en = _days_en[_target.weekday()]
+    try:
+        _sched = schedule_json
+        if _sched and isinstance(_sched, str):
+            _sched = json.loads(_sched)
+        if not _sched or not isinstance(_sched, dict):
+            return {"day_of_week": _day_es, "is_open": True, "hours": "No configurado"}
+        _day_info = _sched.get(_day_en, {})
+        if not _day_info or (isinstance(_day_info, dict) and not _day_info.get('isOpen', True)):
+            return {"day_of_week": _day_es, "is_open": False, "hours": None,
+                    "message": f"El negocio NO abre los {_day_es}s. Informa al cliente y ofrece el siguiente día disponible."}
+        _hours = f"{_day_info.get('start','09:00')}-{_day_info.get('end','18:00')}" if isinstance(_day_info, dict) else "Abierto"
+        return {"day_of_week": _day_es, "is_open": True, "hours": _hours}
+    except Exception:
+        return {"day_of_week": _day_es, "is_open": True, "hours": "No especificado"}
+
+
+_GET_DAY_INFO_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "get_day_info",
+        "description": "Consulta qué día de la semana cae una fecha y si el negocio está abierto ese día. ÚSALO SIEMPRE antes de confirmar o registrar una cita para validar que la fecha solicitada es válida.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "Fecha a consultar en formato YYYY-MM-DD (ej: 2026-04-15)"}
+            },
+            "required": ["date"]
+        }
+    }
+}
+
+
 # --- AI CHAT AGENT ---
 @app.route('/api/chat', methods=['POST'])
 @jwt_required(optional=True)
@@ -2965,6 +3008,8 @@ TONO: Profesional, servicial y claro.
             }
         }
     }]
+    if business.category in {'SALUD', 'CITAS'}:
+        tools.append(_GET_DAY_INFO_TOOL)
 
 
     # SECURITY: prompt injection filter — normalize Unicode first to bypass l33t/homoglyph evasion
@@ -3076,9 +3121,23 @@ TONO: Profesional, servicial y claro.
         if response_msg.tool_calls:
             messages.append(response_msg)
             _created_order_id = None
+            _processed_day_info = False
 
-            # SECURITY: limit to 1 tool call per turn — prevents multiple simultaneous order creation
-            for tool_call in response_msg.tool_calls[:1]:
+            # SECURITY: limit to 2 tool calls per turn (get_day_info + create_order)
+            for tool_call in response_msg.tool_calls[:2]:
+
+                # --- get_day_info: date/schedule lookup, no side effects ---
+                if tool_call.function.name == 'get_day_info':
+                    _fa = json.loads(tool_call.function.arguments)
+                    _day_result = _get_day_info_result(_fa.get('date', ''), business.schedule)
+                    messages.append({"role": "tool", "tool_call_id": tool_call.id,
+                                     "content": json.dumps(_day_result, ensure_ascii=False)})
+                    _processed_day_info = True
+                    continue
+
+                if tool_call.function.name != 'create_order':
+                    continue
+
                 function_args = json.loads(tool_call.function.arguments)
 
                 # Resolve customer identity: token > AI-provided data
@@ -3240,6 +3299,53 @@ TONO: Profesional, servicial y claro.
                     "tool_call_id": tool_call.id,
                     "content": f"✅ ÉXITO: {order_type} #{new_order.id} registrado."
                 })
+
+            # --- Round 2: if only get_day_info was called, let AI continue ---
+            if _processed_day_info and not _created_order_id:
+                _r2 = client.chat.completions.create(
+                    model="gpt-4o-mini", messages=messages, max_tokens=700,
+                    tools=tools, tool_choice="auto"
+                )
+                _r2_msg = _r2.choices[0].message
+                if not _r2_msg.tool_calls:
+                    _r2_reply = _r2_msg.content or ""
+                    if low_warning: _r2_reply += f"\n\n---\n{low_warning}"
+                    return jsonify({"reply": _r2_reply})
+                # AI wants to create_order after validating the date
+                messages.append(_r2_msg)
+                for _tc2 in _r2_msg.tool_calls[:1]:
+                    if _tc2.function.name != 'create_order':
+                        continue
+                    _fa2 = json.loads(_tc2.function.arguments)
+                    _raw2 = str(_fa2.get("total_amount", 0))
+                    _price2 = float(re.sub(r'[^\d]', '', _raw2) or "0")
+                    _otype2 = _fa2.get('type', 'ORDER')
+                    if _otype2 not in ('ORDER', 'BOOKING', 'LEAD', 'QUOTE'): _otype2 = 'ORDER'
+                    _isv2 = (_fa2.get("items_summary") or "").strip()
+                    if not _isv2 or (_price2 <= 0 and _otype2 != 'LEAD'):
+                        messages.append({"role": "tool", "tool_call_id": _tc2.id,
+                                         "content": "Error: datos incompletos para crear la orden."})
+                    else:
+                        _bdt2 = None
+                        if _fa2.get('booking_date'):
+                            for _fmt2 in ["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y/%m/%d %H:%M"]:
+                                try: _bdt2 = datetime.strptime(_fa2['booking_date'], _fmt2); break
+                                except ValueError: continue
+                        _order2 = Order(
+                            business_id=business_id, items_summary=_isv2,
+                            total_amount=_price2, status='PENDIENTE' if _otype2 == 'LEAD' else 'CONFIRMADO',
+                            type=_otype2, booking_date=_bdt2,
+                            delivery_address=_fa2.get('delivery_address'),
+                            user_id=None,
+                            customer_name=_fa2.get('customer_name', 'Cliente Web'),
+                            customer_phone=_fa2.get('customer_phone'),
+                            notes=_fa2.get('notes')
+                        )
+                        db.session.add(_order2)
+                        db.session.commit()
+                        _created_order_id = _order2.id
+                        messages.append({"role": "tool", "tool_call_id": _tc2.id,
+                                         "content": f"✅ ÉXITO: {_otype2} #{_order2.id} registrado."})
 
             final_response = client.chat.completions.create(model="gpt-4o-mini", messages=messages, max_tokens=700)
             final_reply = final_response.choices[0].message.content
@@ -4489,6 +4595,8 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
             }
         }
     }]
+    if business.category in {'SALUD', 'CITAS'}:
+        tools.append(_GET_DAY_INFO_TOOL)
 
     # --- OPENAI CALL WITH TOOLS ---
     _wa_kwargs = {"model": "gpt-4o-mini", "messages": msgs, "max_tokens": 500, "temperature": 0.6}
@@ -4501,8 +4609,20 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
     # --- HANDLE TOOL CALLS ---
     if response_msg.tool_calls:
         msgs.append(response_msg)
+        _processed_day_info = False
 
-        for tc in response_msg.tool_calls[:1]:
+        for tc in response_msg.tool_calls[:2]:
+            # Handle get_day_info (SALUD/CITAS date validation)
+            if tc.function.name == 'get_day_info':
+                _fa = json.loads(tc.function.arguments)
+                _day_result = _get_day_info_result(_fa.get('date', ''), business.schedule)
+                msgs.append({"role": "tool", "tool_call_id": tc.id,
+                             "content": json.dumps(_day_result, ensure_ascii=False)})
+                _processed_day_info = True
+                continue
+            if tc.function.name != 'create_order':
+                continue
+
             args = json.loads(tc.function.arguments)
             cname = args.get('customer_name', 'Cliente WhatsApp')
             cphone = args.get('customer_phone') or sender_phone
@@ -4586,8 +4706,67 @@ Siempre: items_summary, total_amount, customer_name, customer_phone:"{sender_pho
             logger.info(f"🛒 [WA] Order #{order.id} ({otype}) Biz#{business_id} from {sender_phone}")
             msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"✅ {otype} #{order.id} registrado."})
 
-        fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
-        reply = fr.choices[0].message.content.strip()
+        # Round 2: if only get_day_info was processed, make intermediate call with tools enabled
+        if _processed_day_info:
+            _wa_r2_kwargs = {"model": "gpt-4o-mini", "messages": msgs, "max_tokens": 500, "temperature": 0.6}
+            if business.category != 'SOPORTE':
+                _wa_r2_kwargs["tools"] = tools
+                _wa_r2_kwargs["tool_choice"] = "auto"
+            _wa_r2 = client.chat.completions.create(**_wa_r2_kwargs)
+            _wa_r2_msg = _wa_r2.choices[0].message
+            if _wa_r2_msg.tool_calls:
+                msgs.append(_wa_r2_msg)
+                for _tc2 in _wa_r2_msg.tool_calls[:1]:
+                    if _tc2.function.name != 'create_order':
+                        continue
+                    _a2 = json.loads(_tc2.function.arguments)
+                    _isv2 = (_a2.get("items_summary") or "").strip()
+                    _price2 = float(re.sub(r'[^\d]', '', str(_a2.get("total_amount", 0))) or "0")
+                    _bdt2 = None
+                    if _a2.get('booking_date'):
+                        for _fmt in ["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M"]:
+                            try:
+                                _bdt2 = datetime.strptime(_a2['booking_date'], _fmt)
+                                break
+                            except ValueError:
+                                pass
+                        if not _bdt2:
+                            try:
+                                _bdt2 = datetime.fromisoformat(_a2['booking_date'])
+                            except (ValueError, TypeError):
+                                pass
+                    if _isv2 and _price2 >= 0:
+                        _otype2 = _a2.get('type', 'ORDER')
+                        if _otype2 not in ('ORDER', 'BOOKING', 'LEAD', 'QUOTE'):
+                            _otype2 = 'ORDER'
+                        _ord2 = Order(
+                            business_id=business_id,
+                            items_summary=_isv2,
+                            total_amount=_price2,
+                            status='PENDIENTE' if _otype2 == 'LEAD' else 'CONFIRMADO',
+                            type=_otype2,
+                            booking_date=_bdt2,
+                            delivery_address=_a2.get('delivery_address'),
+                            customer_info=f"WhatsApp: {sender_phone}",
+                            customer_name=_a2.get('customer_name', 'Cliente WhatsApp'),
+                            customer_phone=_a2.get('customer_phone') or sender_phone,
+                            notes=_a2.get('notes')
+                        )
+                        db.session.add(_ord2)
+                        db.session.commit()
+                        logger.info(f"🛒 [WA-R2] Order #{_ord2.id} ({_otype2}) Biz#{business_id}")
+                        msgs.append({"role": "tool", "tool_call_id": _tc2.id,
+                                     "content": f"✅ {_otype2} #{_ord2.id} registrado."})
+                    else:
+                        msgs.append({"role": "tool", "tool_call_id": _tc2.id,
+                                     "content": "Error: datos insuficientes."})
+                fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
+                reply = fr.choices[0].message.content.strip()
+            else:
+                reply = _wa_r2_msg.content.strip()
+        else:
+            fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
+            reply = fr.choices[0].message.content.strip()
     else:
         reply = response_msg.content.strip()
 
@@ -5377,6 +5556,8 @@ Siempre: items_summary, total_amount, customer_name, customer_phone
             }
         }
     }]
+    if business.category in {'SALUD', 'CITAS'}:
+        tools.append(_GET_DAY_INFO_TOOL)
 
     # --- OPENAI CALL WITH TOOLS ---
     _tg_kwargs = {"model": "gpt-4o-mini", "messages": msgs, "max_tokens": 500, "temperature": 0.6}
@@ -5389,8 +5570,20 @@ Siempre: items_summary, total_amount, customer_name, customer_phone
     # --- HANDLE TOOL CALLS ---
     if response_msg.tool_calls:
         msgs.append(response_msg)
+        _processed_day_info = False
 
-        for tc in response_msg.tool_calls[:1]:
+        for tc in response_msg.tool_calls[:2]:
+            # Handle get_day_info (SALUD/CITAS date validation)
+            if tc.function.name == 'get_day_info':
+                _fa = json.loads(tc.function.arguments)
+                _day_result = _get_day_info_result(_fa.get('date', ''), business.schedule)
+                msgs.append({"role": "tool", "tool_call_id": tc.id,
+                             "content": json.dumps(_day_result, ensure_ascii=False)})
+                _processed_day_info = True
+                continue
+            if tc.function.name != 'create_order':
+                continue
+
             args = json.loads(tc.function.arguments)
             cname = args.get('customer_name', '')
             cphone = args.get('customer_phone') or None
@@ -5474,8 +5667,67 @@ Siempre: items_summary, total_amount, customer_name, customer_phone
             logger.info(f"🛒 [TG] Order #{order.id} ({otype}) Biz#{business_id} from chat_id={chat_id}")
             msgs.append({"role": "tool", "tool_call_id": tc.id, "content": f"✅ {otype} #{order.id} registrado."})
 
-        fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
-        reply = fr.choices[0].message.content.strip()
+        # Round 2: if only get_day_info was processed, make intermediate call with tools enabled
+        if _processed_day_info:
+            _tg_r2_kwargs = {"model": "gpt-4o-mini", "messages": msgs, "max_tokens": 500, "temperature": 0.6}
+            if business.category != 'SOPORTE':
+                _tg_r2_kwargs["tools"] = tools
+                _tg_r2_kwargs["tool_choice"] = "auto"
+            _tg_r2 = client.chat.completions.create(**_tg_r2_kwargs)
+            _tg_r2_msg = _tg_r2.choices[0].message
+            if _tg_r2_msg.tool_calls:
+                msgs.append(_tg_r2_msg)
+                for _tc2 in _tg_r2_msg.tool_calls[:1]:
+                    if _tc2.function.name != 'create_order':
+                        continue
+                    _a2 = json.loads(_tc2.function.arguments)
+                    _isv2 = (_a2.get("items_summary") or "").strip()
+                    _price2 = float(re.sub(r'[^\d]', '', str(_a2.get("total_amount", 0))) or "0")
+                    _bdt2 = None
+                    if _a2.get('booking_date'):
+                        for _fmt in ["%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M"]:
+                            try:
+                                _bdt2 = datetime.strptime(_a2['booking_date'], _fmt)
+                                break
+                            except ValueError:
+                                pass
+                        if not _bdt2:
+                            try:
+                                _bdt2 = datetime.fromisoformat(_a2['booking_date'])
+                            except (ValueError, TypeError):
+                                pass
+                    if _isv2 and _price2 >= 0:
+                        _otype2 = _a2.get('type', 'ORDER')
+                        if _otype2 not in ('ORDER', 'BOOKING', 'LEAD', 'QUOTE'):
+                            _otype2 = 'ORDER'
+                        _ord2 = Order(
+                            business_id=business_id,
+                            items_summary=_isv2,
+                            total_amount=_price2,
+                            status='PENDIENTE' if _otype2 == 'LEAD' else 'CONFIRMADO',
+                            type=_otype2,
+                            booking_date=_bdt2,
+                            delivery_address=_a2.get('delivery_address'),
+                            customer_info=f"Telegram: {chat_id}",
+                            customer_name=_a2.get('customer_name', ''),
+                            customer_phone=_a2.get('customer_phone'),
+                            notes=_a2.get('notes')
+                        )
+                        db.session.add(_ord2)
+                        db.session.commit()
+                        logger.info(f"🛒 [TG-R2] Order #{_ord2.id} ({_otype2}) Biz#{business_id}")
+                        msgs.append({"role": "tool", "tool_call_id": _tc2.id,
+                                     "content": f"✅ {_otype2} #{_ord2.id} registrado."})
+                    else:
+                        msgs.append({"role": "tool", "tool_call_id": _tc2.id,
+                                     "content": "Error: datos insuficientes."})
+                fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
+                reply = fr.choices[0].message.content.strip()
+            else:
+                reply = _tg_r2_msg.content.strip()
+        else:
+            fr = client.chat.completions.create(model="gpt-4o-mini", messages=msgs, max_tokens=500)
+            reply = fr.choices[0].message.content.strip()
     else:
         reply = response_msg.content.strip()
 

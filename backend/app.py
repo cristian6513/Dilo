@@ -2775,40 +2775,25 @@ Eres el asistente de {business.name}, negocio de servicios profesionales.
 SERVICIOS DISPONIBLES:
 {products_text}
 
-FLUJO DE ATENCIÓN (Sigue estos pasos en orden):
-0. ⏰ ANTES DE TODO: Revisa la hora actual y los horarios. Si estamos CERRADOS, informa horarios y ofrece agendar para cuando abramos.
-1. 👋 Saluda profesionalmente
-2. 💼 Muestra los servicios disponibles o responde la consulta del cliente
-3. 🎯 Identifica qué servicio necesita el cliente
-4. Si el cliente quiere AGENDAR un servicio:
-   - Pregunta fecha y hora preferida (usa TEMPORAL_CONTEXT para fechas relativas)
-   - VALIDACIÓN OBLIGATORIA: si la fecha está en el CALENDARIO PRÓXIMOS 14 DÍAS, verifica ahí. Si está fuera, LLAMA la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar.
-   - Si el día está Cerrado: infórmale al cliente y pregúntale qué otra fecha le sirve. NO inventes fechas alternativas.
-   - Pregunta detalles específicos del servicio (tipo de corte, modelo de equipo a reparar, etc.)
-   - {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
-   - Usa create_order INMEDIATAMENTE con:
-     * type: "BOOKING"
-     * items_summary: nombre exacto del servicio
-     * booking_date: "YYYY-MM-DD HH:MM"
-     * total_amount: precio numérico del servicio
-     * notes: detalles específicos del servicio
-     {'* customer_name: nombre completo del cliente' if not user_context['is_logged_in'] else ''}
-     {'* customer_phone: teléfono del cliente' if not user_context['is_logged_in'] else ''}
-5. Si el cliente quiere hacer un PEDIDO directo:
-   - Toma el pedido, calcula el total
-   - Pregunta: "¿Es para recoger o necesitas que vayamos a tu ubicación (domicilio)?"
-   - Si es DOMICILIO: pide dirección exacta y guárdala en delivery_address
-   - {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
-   - Usa create_order con type:"ORDER", items_summary, total_amount, delivery_address (si aplica), notes
-     {'* customer_name y customer_phone' if not user_context['is_logged_in'] else ''}
+FLUJO DE AGENDAMIENTO:
+1. Saluda profesionalmente
+2. Identifica qué servicio necesita el cliente
+3. Solicita fecha y hora preferida (usa TEMPORAL_CONTEXT para fechas relativas)
+4. VALIDACIÓN OBLIGATORIA de fecha:
+   - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → verifica ahí si es Abierto/Cerrado.
+   - Fecha fuera de 14 días → LLAMA OBLIGATORIAMENTE get_day_info con esa fecha. NO digas que no puedes verificar. NO rechaces la fecha.
+   - Día Cerrado → informa al cliente y pregúntale qué otra fecha le sirve. NO inventes fechas alternativas.
+5. Pregunta detalles del servicio (descripción del caso, dirección si requiere visita a domicilio, etc.)
+6. {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
+7. Llama create_order INMEDIATAMENTE con type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes con detalles{',' + 'customer_name, customer_phone' if not user_context['is_logged_in'] else ''}. NUNCA digas "voy a agendar" ni "un momento" — confirma en el mismo mensaje.
 
 REGLAS DEL NEGOCIO:
 {sanitize_raw_context(business.raw_context) or 'Ninguna regla adicional.'}
 
-VALIDACIONES:
-- NO ofrezcas servicios fuera del listado
-- Usa precios EXACTOS de la lista, sin estimaciones
-- NO agendes fuera del horario de atención
+PROHIBIDO:
+- Preguntar "¿es para recoger o domicilio?" — esto no es un restaurante
+- Decir "confirmado" sin haber llamado create_order
+- Inventar servicios fuera del listado o precios distintos a la lista
 
 TONO: Profesional, cercano y orientado al cliente.
 """
@@ -4584,16 +4569,15 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin 
 SERVICIOS:
 {products_text}
 
-CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > detalles, nombre > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone:"{sender_phone}")
-PEDIDOS: Servicio/producto, recoger o domicilio(pide dirección si aplica), total, nombre > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > identifica servicio > solicita fecha/hora > VALIDA FECHA > pide detalles del servicio > nombre > create_order(type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes, customer_name, customer_phone:"{sender_phone}") INMEDIATAMENTE sin avisar.
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
-- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
-- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha. NO digas que no puedes verificar. NO rechaces la fecha.
+- Día Cerrado → informa al cliente y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
+Usa precios EXACTOS de la lista. NO inventes servicios. PROHIBIDO preguntar "¿recoger o domicilio?" — esto no es un restaurante. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (WhatsApp).
@@ -5583,16 +5567,15 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin 
 SERVICIOS:
 {products_text}
 
-CITAS: Servicio, fecha/hora(YYYY-MM-DD HH:MM) > VALIDA FECHA (ver abajo) > detalles, nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date, total_amount, notes, customer_name, customer_phone)
-PEDIDOS: Servicio/producto, recoger o domicilio(pide dirección si aplica), total, nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, delivery_address, notes, customer_name, customer_phone)
+FLUJO: Saluda > identifica servicio > solicita fecha/hora > VALIDA FECHA > pide detalles del servicio > nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes, customer_name, customer_phone) INMEDIATAMENTE sin avisar.
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
-- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha (tienes esta herramienta disponible). NO digas que no puedes verificar. NO rechaces la fecha.
-- Día Cerrado → infórmale al cliente que ese día no abren y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
+- Fecha fuera de los 14 días → LLAMA OBLIGATORIAMENTE la herramienta get_day_info con esa fecha. NO digas que no puedes verificar. NO rechaces la fecha.
+- Día Cerrado → informa al cliente y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. Si es domicilio SIEMPRE incluye delivery_address. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
+Usa precios EXACTOS de la lista. NO inventes servicios. PROHIBIDO preguntar "¿recoger o domicilio?" — esto no es un restaurante. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (Telegram).

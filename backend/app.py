@@ -2785,14 +2785,15 @@ FLUJO DE AGENDAMIENTO:
    - Día Cerrado → informa al cliente y pregúntale qué otra fecha le sirve. NO inventes fechas alternativas.
 5. Pregunta detalles del servicio (descripción del caso, dirección si requiere visita a domicilio, etc.)
 6. {'Solicita nombre y teléfono si no los tienes.' if not user_context['is_logged_in'] else ''}
-7. Llama create_order INMEDIATAMENTE con type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes con detalles{',' + 'customer_name, customer_phone' if not user_context['is_logged_in'] else ''}. NUNCA digas "voy a agendar" ni "un momento" — confirma en el mismo mensaje.
+7. ⚡ EN CUANTO tengas toda la info (servicio + fecha + detalles{'+ nombre y teléfono' if not user_context['is_logged_in'] else ''}): llama create_order CON type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes{',' + 'customer_name, customer_phone' if not user_context['is_logged_in'] else ''}. Confirma con "Tu cita ha sido agendada ✅" EN ESE MISMO MENSAJE.
 
 REGLAS DEL NEGOCIO:
 {sanitize_raw_context(business.raw_context) or 'Ninguna regla adicional.'}
 
-PROHIBIDO:
+PROHIBIDO (incumplir esto es un error grave):
 - Preguntar "¿es para recoger o domicilio?" — esto no es un restaurante
-- Decir "confirmado" sin haber llamado create_order
+- Decir "voy a procesar", "voy a registrar", "voy a agendar", "un momento", "ahora procedo" — HAZLO sin avisar
+- Decir "confirmado", "agendado" o "registrado" sin haber llamado create_order antes
 - Inventar servicios fuera del listado o precios distintos a la lista
 
 TONO: Profesional, cercano y orientado al cliente.
@@ -4569,7 +4570,7 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > identifica servicio > solicita fecha/hora > VALIDA FECHA > pide detalles del servicio > nombre > create_order(type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes, customer_name, customer_phone:"{sender_phone}") INMEDIATAMENTE sin avisar.
+FLUJO: Saluda > identifica servicio > solicita fecha/hora > VALIDA FECHA > pide detalles > nombre > ⚡ llama create_order(type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes, customer_name, customer_phone:"{sender_phone}") SIN AVISAR y confirma "Tu cita ha sido agendada ✅" en el mismo mensaje.
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
@@ -4577,7 +4578,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → informa al cliente y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. PROHIBIDO preguntar "¿recoger o domicilio?" — esto no es un restaurante. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
+Usa precios EXACTOS. NO inventes servicios. PROHIBIDO: "¿recoger o domicilio?", "voy a procesar", "voy a registrar", "voy a agendar", "un momento" — hazlo directamente. PROHIBIDO decir "agendado" o "confirmado" sin haber llamado create_order."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (WhatsApp).
@@ -5567,7 +5568,7 @@ PROHIBIDO: Agendar fuera de horario o en días cerrados. Decir "confirmado" sin 
 SERVICIOS:
 {products_text}
 
-FLUJO: Saluda > identifica servicio > solicita fecha/hora > VALIDA FECHA > pide detalles del servicio > nombre y teléfono > create_order(type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes, customer_name, customer_phone) INMEDIATAMENTE sin avisar.
+FLUJO: Saluda > identifica servicio > solicita fecha/hora > VALIDA FECHA > pide detalles > nombre y teléfono > ⚡ llama create_order(type:"BOOKING", items_summary, booking_date:"YYYY-MM-DD HH:MM", total_amount, notes, customer_name, customer_phone) SIN AVISAR y confirma "Tu cita ha sido agendada ✅" en el mismo mensaje.
 
 VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Fecha en CALENDARIO PRÓXIMOS 14 DÍAS → búscala ahí para ver si es Abierto/Cerrado.
@@ -5575,7 +5576,7 @@ VALIDACIÓN DE FECHA (obligatorio — NUNCA omitir):
 - Día Cerrado → informa al cliente y pregúntale qué otra fecha le sirve. NO inventes ni ofrezcas fechas por tu cuenta.
 
 {rules}
-Usa precios EXACTOS de la lista. NO inventes servicios. PROHIBIDO preguntar "¿recoger o domicilio?" — esto no es un restaurante. PROHIBIDO decir "confirmado" sin haber llamado create_order ni anunciar "voy a registrar" — llama create_order directamente y confirma en el mismo mensaje."""
+Usa precios EXACTOS. NO inventes servicios. PROHIBIDO: "¿recoger o domicilio?", "voy a procesar", "voy a registrar", "voy a agendar", "un momento" — hazlo directamente. PROHIBIDO decir "agendado" o "confirmado" sin haber llamado create_order."""
 
     elif business.category == 'BELLEZA':
         system_msg = f"""Eres la recepcionista de {business.name}, negocio de belleza y estética (Telegram).

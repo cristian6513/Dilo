@@ -270,12 +270,9 @@ export default function LandingPage() {
   const [mascotIndex, setMascotIndex] = useState(0);
   const [isGlitching, setIsGlitching] = useState(false);
 
-  // Cinematic Preloader Logic
+  // Cinematic Preloader — removed artificial 800ms delay to avoid LCP penalty
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 800);
-    return () => clearTimeout(timer);
+    setLoading(false);
   }, []);
 
   // Mascot Glitch Logic

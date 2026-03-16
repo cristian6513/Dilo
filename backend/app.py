@@ -719,6 +719,9 @@ def login():
     email = data.get('email')
     password = data.get('password')
 
+    if not email or not password:
+        return jsonify({"error": "Credenciales incorrectas"}), 401
+
     user = User.query.filter_by(email=email).first()
 
     if not user:

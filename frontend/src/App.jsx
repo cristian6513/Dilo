@@ -17,6 +17,12 @@ const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const FAQPage = lazy(() => import('./pages/FAQPage'));
 const BlogPage = lazy(() => import('./pages/BlogPage'));
 const BlogPostPage = lazy(() => import('./pages/BlogPostPage'));
+const { RestaurantePage, BellezaPage, SaludPage, ServiciosPage } = {
+  RestaurantePage: lazy(() => import('./pages/industries/index').then(m => ({ default: m.RestaurantePage }))),
+  BellezaPage:     lazy(() => import('./pages/industries/index').then(m => ({ default: m.BellezaPage }))),
+  SaludPage:       lazy(() => import('./pages/industries/index').then(m => ({ default: m.SaludPage }))),
+  ServiciosPage:   lazy(() => import('./pages/industries/index').then(m => ({ default: m.ServiciosPage }))),
+};
 import CompleteProfileModal from './components/CompleteProfileModal'
 import ErrorBoundary from './components/ErrorBoundary'
 
@@ -99,6 +105,10 @@ function App() {
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
+          <Route path="/para-restaurantes" element={<RestaurantePage />} />
+          <Route path="/para-salones-de-belleza" element={<BellezaPage />} />
+          <Route path="/para-clinicas" element={<SaludPage />} />
+          <Route path="/para-servicios-profesionales" element={<ServiciosPage />} />
         </Routes>
       </Suspense>
 

@@ -451,6 +451,7 @@ export default function LandingPage() {
               <a href="#use-cases" onClick={(e) => handleSmoothScroll(e, 'use-cases')} className="hover:text-white hover:underline transition-colors duration-300">Casos de uso</a>
               <a href="#demo" onClick={(e) => handleSmoothScroll(e, 'demo')} className="hover:text-white hover:underline transition-colors duration-300">Demo</a>
               <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white hover:underline transition-colors duration-300">Precios</a>
+              <a href="/blog" className="hover:text-white hover:underline transition-colors duration-300">Blog</a>
             </div>
 
             <div className="flex items-center gap-4">
@@ -472,6 +473,7 @@ export default function LandingPage() {
                       <a href="#use-cases" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'use-cases')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Casos de uso</a>
                       <a href="#demo" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'demo')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Demo</a>
                       <a href="#pricing" role="menuitem" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Precios</a>
+                      <a href="/blog" role="menuitem" className="text-slate-300 hover:text-white p-3 hover:bg-white/5 rounded-xl transition-all block">Blog</a>
                       <div className="h-px bg-white/10 my-2" />
                       <button role="menuitem" onClick={() => navigate('/login')} className="text-center text-white bg-primary p-3 rounded-xl font-bold w-full">Ingresar</button>
                     </div>

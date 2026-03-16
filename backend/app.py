@@ -982,7 +982,9 @@ def get_public_business(business_id):
         "is_bot_active": business.is_bot_active,
         "brand_color": business.brand_color,
         "logo_url": business.logo_url,
-        "plan_tier": _effective_tier
+        "plan_tier": _effective_tier,
+        "currency_symbol": business.currency_symbol or '$',
+        "currency_code": business.currency_code or 'COP'
     })
 
 

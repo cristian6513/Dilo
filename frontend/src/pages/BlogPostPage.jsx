@@ -122,6 +122,32 @@ function Section({ section, index }) {
         </div>
       );
 
+    case 'internal_links':
+      return (
+        <div className="my-8 p-6 rounded-2xl border border-orange-200 dark:border-orange-500/20 bg-orange-50/50 dark:bg-orange-500/5">
+          {section.heading && (
+            <p className="text-xs font-bold uppercase tracking-widest text-orange-500 mb-4">{section.heading}</p>
+          )}
+          <div className="flex flex-col gap-3">
+            {section.links.map((link, i) => (
+              <Link
+                key={i}
+                to={link.to}
+                className="group flex items-start gap-3 p-3 rounded-xl bg-white dark:bg-white/5 border border-slate-100 dark:border-white/5 hover:border-orange-300 dark:hover:border-orange-500/30 hover:shadow-sm transition-all"
+              >
+                <ArrowRight size={15} className="mt-0.5 text-orange-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                <div>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 group-hover:text-orange-500 transition-colors">{link.label}</p>
+                  {link.description && (
+                    <p className="text-xs text-slate-500 dark:text-slate-500 mt-0.5">{link.description}</p>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      );
+
     default:
       return null;
   }
@@ -163,6 +189,16 @@ export default function BlogPostPage() {
     keywords: post.tags.join(', '),
   };
 
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://solodilo.cloud/' },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: 'https://solodilo.cloud/blog' },
+      { '@type': 'ListItem', position: 3, name: post.title, item: `https://solodilo.cloud/blog/${post.slug}` },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-white dark:bg-[#0a0a0f] transition-colors duration-200" style={{ fontFamily: "'DM Sans', sans-serif" }}>
       <PageMeta
@@ -174,6 +210,7 @@ export default function BlogPostPage() {
         ogImage={`https://solodilo.cloud${post.coverImage}`}
       />
       <SchemaOrg schema={articleSchema} />
+      <SchemaOrg schema={breadcrumbSchema} />
 
       {/* Header */}
       <header className="border-b border-slate-100 dark:border-white/5 sticky top-0 z-50 backdrop-blur-xl bg-white/80 dark:bg-[#0a0a0f]/80">

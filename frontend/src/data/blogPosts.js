@@ -89,8 +89,16 @@ Y lo mejor: la configuración tarda menos de 5 minutos. Subes tu menú, configur
           'Crea una cuenta gratuita en Dilo (sin tarjeta de crédito)',
           'Sube tu menú en texto o PDF — la IA lo procesa automáticamente',
           'Configura tus horarios de atención y zona de domicilios',
-          'Conecta tu número de WhatsApp Business',
+          'Conecta tu canal preferido: web embed, Telegram o WhatsApp Business (beta)',
           'Comparte el enlace o QR con tus clientes y listo',
+        ],
+      },
+      {
+        type: 'internal_links',
+        heading: '¿Tienes un restaurante?',
+        links: [
+          { label: 'Ver Dilo para Restaurantes →', to: '/para-restaurantes', description: 'Landing page específica con todo lo que necesitas saber' },
+          { label: 'Cómo crear un chatbot en 5 minutos →', to: '/blog/crear-chatbot-sin-programar', description: 'Guía paso a paso sin conocimientos técnicos' },
         ],
       },
       {
@@ -184,6 +192,14 @@ Con un chatbot conversacional, la experiencia es completamente diferente: el cli
         ],
       },
       {
+        type: 'internal_links',
+        heading: '¿Tienes un salón de belleza o spa?',
+        links: [
+          { label: 'Ver Dilo para Salones de Belleza →', to: '/para-salones-de-belleza', description: 'Todo lo que Dilo puede hacer por tu salón' },
+          { label: 'Cómo crear tu chatbot en 5 minutos →', to: '/blog/crear-chatbot-sin-programar', description: 'Guía paso a paso sin conocimientos técnicos' },
+        ],
+      },
+      {
         type: 'cta',
         content: 'Automatiza tu agenda hoy — empieza gratis',
         link: '/',
@@ -222,7 +238,7 @@ En esta comparativa analizamos Dilo y ManyChat en los aspectos que más importan
           ['Idioma principal', 'Español nativo', 'Inglés (con traducción parcial)'],
           ['Precio mínimo', '$59.000 COP/mes (~$14 USD)', '$15 USD/mes'],
           ['Configuración', '5 minutos, sin código', 'Curva de aprendizaje media-alta'],
-          ['Inteligencia Artificial', 'GPT-4o-mini incluido', 'Reglas + IA básica (add-on extra)'],
+          ['Inteligencia Artificial', 'IA conversacional incluida', 'Reglas + IA básica (add-on extra)'],
           ['WhatsApp', 'Incluido en PRO', 'Incluido'],
           ['Telegram', 'Incluido en PRO', 'No disponible'],
           ['Pagos LATAM (Wompi, etc.)', 'Sí (Colombia)', 'No nativo'],
@@ -276,6 +292,14 @@ Dilo usa IA conversacional de última generación combinada con RAG (Retrieval-A
       {
         type: 'text',
         content: `ManyChat es una herramienta poderosa, pero está diseñada principalmente para marketers angloparlantes con experiencia técnica. Para un pequeño negocio en Latinoamérica que quiere automatizar pedidos, citas o consultas de forma rápida y en español, Dilo es la opción más directa, asequible y fácil de implementar.`,
+      },
+      {
+        type: 'internal_links',
+        heading: 'Conoce más sobre Dilo',
+        links: [
+          { label: 'Cómo crear tu chatbot en 5 minutos →', to: '/blog/crear-chatbot-sin-programar', description: 'Guía práctica paso a paso para cualquier negocio' },
+          { label: 'Chatbot para WhatsApp — caso restaurantes →', to: '/blog/chatbot-whatsapp-restaurante', description: 'Un ejemplo real de automatización con WhatsApp' },
+        ],
       },
       {
         type: 'cta',
@@ -395,6 +419,16 @@ Para WhatsApp y Telegram, ve a la sección de "Canales" en tu panel y sigue las 
         content: `El bot está entrenado con toda la información que tú le diste: tu catálogo, horarios y reglas. Si un cliente pregunta algo fuera de eso (por ejemplo, un servicio que no ofreces), el bot responde honestamente que no tiene esa información y sugiere contactar directamente al negocio.
 
 Puedes mejorar el bot en cualquier momento agregando más productos, reglas o base de conocimiento desde tu panel.`,
+      },
+      {
+        type: 'internal_links',
+        heading: '¿Qué tipo de negocio tienes?',
+        links: [
+          { label: 'Dilo para Restaurantes →', to: '/para-restaurantes', description: 'Automatiza pedidos por WhatsApp' },
+          { label: 'Dilo para Salones de Belleza →', to: '/para-salones-de-belleza', description: 'Agenda citas sin llamadas ni olvidos' },
+          { label: 'Dilo para Clínicas →', to: '/para-clinicas', description: 'Gestiona citas médicas automáticamente' },
+          { label: 'Dilo para Servicios Profesionales →', to: '/para-servicios-profesionales', description: 'Cotizaciones y agenda para profesionales' },
+        ],
       },
       {
         type: 'cta',

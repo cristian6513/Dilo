@@ -15,6 +15,8 @@ const EmbedChat = lazy(() => import('./EmbedChat'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const FAQPage = lazy(() => import('./pages/FAQPage'));
+const BlogPage = lazy(() => import('./pages/BlogPage'));
+const BlogPostPage = lazy(() => import('./pages/BlogPostPage'));
 import CompleteProfileModal from './components/CompleteProfileModal'
 import ErrorBoundary from './components/ErrorBoundary'
 
@@ -95,6 +97,8 @@ function App() {
           <Route path="/legal/terminos" element={<TermsPage />} />
           <Route path="/legal/privacy" element={<PrivacyPage />} />
           <Route path="/faq" element={<FAQPage />} />
+          <Route path="/blog" element={<BlogPage />} />
+          <Route path="/blog/:slug" element={<BlogPostPage />} />
         </Routes>
       </Suspense>
 

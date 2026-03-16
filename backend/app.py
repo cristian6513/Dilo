@@ -885,6 +885,12 @@ def sitemap_xml():
         {'loc': f'{BASE}/',               'lastmod': today,        'changefreq': 'weekly',  'priority': '1.0'},
         {'loc': f'{BASE}/app',            'lastmod': today,        'changefreq': 'weekly',  'priority': '0.9'},
         {'loc': f'{BASE}/precios',        'lastmod': today,        'changefreq': 'monthly', 'priority': '0.8'},
+        {'loc': f'{BASE}/blog',           'lastmod': today,        'changefreq': 'weekly',  'priority': '0.8'},
+        {'loc': f'{BASE}/blog/chatbot-whatsapp-restaurante',  'lastmod': '2026-03-16', 'changefreq': 'monthly', 'priority': '0.7'},
+        {'loc': f'{BASE}/blog/chatbot-salon-belleza-citas',   'lastmod': '2026-03-16', 'changefreq': 'monthly', 'priority': '0.7'},
+        {'loc': f'{BASE}/blog/dilo-vs-manychat-latinoamerica','lastmod': '2026-03-16', 'changefreq': 'monthly', 'priority': '0.7'},
+        {'loc': f'{BASE}/blog/crear-chatbot-sin-programar',   'lastmod': '2026-03-16', 'changefreq': 'monthly', 'priority': '0.7'},
+        {'loc': f'{BASE}/faq',            'lastmod': today,        'changefreq': 'monthly', 'priority': '0.6'},
         {'loc': f'{BASE}/legal/terminos', 'lastmod': '2026-02-12', 'changefreq': 'yearly',  'priority': '0.5'},
         {'loc': f'{BASE}/legal/privacy',  'lastmod': '2026-02-12', 'changefreq': 'yearly',  'priority': '0.5'},
     ]

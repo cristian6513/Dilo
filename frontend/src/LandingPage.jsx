@@ -946,6 +946,7 @@ export default function LandingPage() {
             <div className="flex gap-8 text-slate-300 text-sm font-medium">
               <a href="#how-it-works" onClick={(e) => handleSmoothScroll(e, 'how-it-works')} className="hover:text-white hover:underline transition-colors duration-300">Producto</a>
               <a href="#pricing" onClick={(e) => handleSmoothScroll(e, 'pricing')} className="hover:text-white hover:underline transition-colors duration-300">Precios</a>
+              <a href="/blog" className="hover:text-white hover:underline transition-colors duration-300">Blog</a>
               <div className="w-px h-4 bg-white/10 hidden md:block"></div>
               <a href="/legal/terminos" className="hover:text-white hover:underline transition-colors duration-300 text-xs pt-0.5">Legal</a>
             </div>

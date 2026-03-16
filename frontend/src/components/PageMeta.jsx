@@ -13,6 +13,8 @@ export default function PageMeta({
   ogTitle,
   ogDescription,
   ogImage = 'https://solodilo.cloud/og-image.webp',
+  ogImageWidth = '629',
+  ogImageHeight = '629',
 }) {
   const BASE = 'Dilo';
   const fullTitle = title ? `${title} — ${BASE}` : `${BASE} — Chatbot IA para Restaurantes, Citas y Negocios`;
@@ -30,6 +32,8 @@ export default function PageMeta({
           <meta property="og:title" content={ogTitle || fullTitle} />
           <meta property="og:description" content={ogDescription || fullDesc} />
           <meta property="og:image" content={ogImage} />
+          <meta property="og:image:width" content={ogImageWidth} />
+          <meta property="og:image:height" content={ogImageHeight} />
           <meta property="og:type" content="website" />
           {canonical && <meta property="og:url" content={canonical} />}
           <meta name="twitter:card" content="summary_large_image" />

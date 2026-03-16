@@ -20,26 +20,40 @@ export default function IndustryLandingPage({ industry }) {
     return () => document.documentElement.classList.remove('dark');
   }, [dark]);
 
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name: industry.metaTitle,
-    description: industry.metaDescription,
-    url: `https://solodilo.cloud${industry.path}`,
-    publisher: {
-      '@type': 'Organization',
-      name: 'Dilo',
-      url: 'https://solodilo.cloud',
-      logo: { '@type': 'ImageObject', url: 'https://solodilo.cloud/dilo-icon-512.png' },
-    },
-    mainEntity: {
-      '@type': 'SoftwareApplication',
-      name: 'Dilo',
-      applicationCategory: 'BusinessApplication',
+  const schema = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: industry.metaTitle,
       description: industry.metaDescription,
-      offers: { '@type': 'Offer', price: '59000', priceCurrency: 'COP' },
+      url: `https://solodilo.cloud${industry.path}`,
+      publisher: {
+        '@type': 'Organization',
+        name: 'Dilo',
+        url: 'https://solodilo.cloud',
+        logo: { '@type': 'ImageObject', url: 'https://solodilo.cloud/dilo-icon-512.png' },
+      },
+      mainEntity: {
+        '@type': 'SoftwareApplication',
+        name: 'Dilo',
+        applicationCategory: 'BusinessApplication',
+        description: industry.metaDescription,
+        offers: { '@type': 'Offer', price: '59000', priceCurrency: 'COP' },
+      },
     },
-  };
+    {
+      '@context': 'https://schema.org',
+      '@type': 'HowTo',
+      name: `Cómo configurar Dilo para ${industry.categoryLabel || industry.metaTitle}`,
+      description: `Configura tu chatbot IA en 5 minutos para automatizar respuestas y pedidos.`,
+      step: (industry.steps || []).map((step, i) => ({
+        '@type': 'HowToStep',
+        position: i + 1,
+        name: step.title,
+        text: step.description,
+      })),
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 font-sans transition-colors duration-200">

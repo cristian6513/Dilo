@@ -352,6 +352,10 @@ export default function LandingPage() {
               'contactType': 'customer support',
               'availableLanguage': 'Spanish',
             },
+            'sameAs': [
+              'https://www.instagram.com/solodilo.cloud',
+              'https://twitter.com/DiloApp',
+            ],
           },
           {
             '@context': 'https://schema.org',

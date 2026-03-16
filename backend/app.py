@@ -6,6 +6,7 @@ import html as html_mod
 import unicodedata
 import threading
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from cryptography.fernet import Fernet, InvalidToken
 
 # Configure Logging
@@ -140,6 +141,9 @@ def decrypt_token(stored) -> str | None:
         return _fernet.decrypt(stored.encode()).decode()
     except (InvalidToken, Exception):
         return stored  # Legacy plaintext — still works, encrypted on next save
+
+# Thread pool for background async tasks (WA/TG webhooks) — bounded to avoid unbounded thread growth
+_executor = ThreadPoolExecutor(max_workers=20)
 
 # Stripe Configuration
 stripe.api_key = os.getenv('STRIPE_SECRET_KEY')
@@ -4158,11 +4162,7 @@ def whatsapp_webhook_receive():
                     if msg_type in ('audio', 'voice'):
                         media_id = msg.get(msg_type, {}).get('id', '')
                         if media_id:
-                            threading.Thread(
-                                target=_transcribe_wa_audio_safe,
-                                args=(business.id, sender_phone, media_id),
-                                daemon=True
-                            ).start()
+                            _executor.submit(_transcribe_wa_audio_safe, business.id, sender_phone, media_id)
                         continue
 
                     # --- Handle location messages: inject as text into AI pipeline ---
@@ -4172,21 +4172,13 @@ def whatsapp_webhook_receive():
                         lng = loc.get('longitude')
                         if lat is not None and lng is not None:
                             location_text = f"📍 UBICACIÓN DEL CLIENTE: {lat}, {lng}"
-                            threading.Thread(
-                                target=_process_whatsapp_message_safe,
-                                args=(business.id, sender_phone, location_text),
-                                daemon=True
-                            ).start()
+                            _executor.submit(_process_whatsapp_message_safe, business.id, sender_phone, location_text)
                         continue
 
                     # --- Handle other non-text messages with courtesy reply ---
                     if msg_type != 'text':
                         biz_id = business.id
-                        threading.Thread(
-                            target=_send_reply_safe,
-                            args=(biz_id, sender_phone, "¡Hola! Solo puedo procesar texto y notas de voz. 😊 ¿Puedes escribirme o enviarme un audio?"),
-                            daemon=True
-                        ).start()
+                        _executor.submit(_send_reply_safe, biz_id, sender_phone, "¡Hola! Solo puedo procesar texto y notas de voz. 😊 ¿Puedes escribirme o enviarme un audio?")
                         continue
 
                     user_message = msg.get('text', {}).get('body', '')[:4000]
@@ -4203,23 +4195,14 @@ def whatsapp_webhook_receive():
                     if _is_injection:
                         logger.warning(f"⚠️ [WhatsApp] Prompt injection blocked from {sender_phone}")
                         biz_id = business.id
-                        threading.Thread(
-                            target=_send_reply_safe,
-                            args=(biz_id, sender_phone, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma."),
-                            daemon=True
-                        ).start()
+                        _executor.submit(_send_reply_safe, biz_id, sender_phone, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma.")
                         continue
 
                     # Snapshot IDs needed for the background thread
                     biz_id = business.id
 
-                    # --- ASYNC: Dispatch to background thread ---
-                    thread = threading.Thread(
-                        target=_process_whatsapp_message_safe,
-                        args=(biz_id, sender_phone, user_message),
-                        daemon=True
-                    )
-                    thread.start()
+                    # --- ASYNC: Dispatch to executor pool ---
+                    _executor.submit(_process_whatsapp_message_safe, biz_id, sender_phone, user_message)
 
     except Exception as e:
         logger.error(f"❌ [WhatsApp] Webhook error: {e}")
@@ -5083,11 +5066,7 @@ def telegram_mini_app_order():
         confirm_msg += f"\n\n📝 *Nota:* {notes}"
     confirm_msg += "\n\n_En breve el negocio se comunicará contigo_ 🙌"
 
-    threading.Thread(
-        target=_send_telegram_reply_safe,
-        args=(business_id, chat_id, confirm_msg),
-        daemon=True
-    ).start()
+    _executor.submit(_send_telegram_reply_safe, business_id, chat_id, confirm_msg)
 
     business.conversations_count = (business.conversations_count or 0) + 1
     db.session.commit()
@@ -5130,11 +5109,7 @@ def telegram_webhook_receive(business_id):
                     data = json.loads(web_app_data.get('data', '{}'))
                     order_id = data.get('order_id', '')
                     confirm_text = f"✅ ¡Tu pedido #{order_id} fue confirmado! En breve recibirás novedades." if order_id else "✅ ¡Tu pedido fue confirmado!"
-                    threading.Thread(
-                        target=_send_telegram_reply_safe,
-                        args=(business_id, chat_id, confirm_text),
-                        daemon=True
-                    ).start()
+                    _executor.submit(_send_telegram_reply_safe, business_id, chat_id, confirm_text)
                 except Exception as e:
                     logger.warning(f"⚠️ [Telegram] web_app_data handler error: {e}")
             return jsonify({"ok": True}), 200
@@ -5150,29 +5125,17 @@ def telegram_webhook_receive(business_id):
                 # Voice/audio → transcribe with Whisper
                 file_id = voice_data.get('file_id', '')
                 if file_id:
-                    threading.Thread(
-                        target=_transcribe_tg_audio_safe,
-                        args=(business_id, chat_id, sender_name, file_id),
-                        daemon=True
-                    ).start()
+                    _executor.submit(_transcribe_tg_audio_safe, business_id, chat_id, sender_name, file_id)
             elif loc_data and chat_id:
                 # Location pin → inject as text into AI pipeline
                 lat = loc_data.get('latitude')
                 lng = loc_data.get('longitude')
                 if lat is not None and lng is not None:
                     location_text = f"📍 UBICACIÓN DEL CLIENTE: {lat}, {lng}"
-                    threading.Thread(
-                        target=_process_telegram_message_safe,
-                        args=(business_id, chat_id, location_text, sender_name),
-                        daemon=True
-                    ).start()
+                    _executor.submit(_process_telegram_message_safe, business_id, chat_id, location_text, sender_name)
             elif chat_id:
                 # Stickers, photos, documents, etc. → courtesy reply
-                threading.Thread(
-                    target=_send_telegram_reply_safe,
-                    args=(business_id, chat_id, "¡Hola! Solo puedo procesar texto y notas de voz. 😊 ¿Puedes escribirme o enviarme un audio?"),
-                    daemon=True
-                ).start()
+                _executor.submit(_send_telegram_reply_safe, business_id, chat_id, "¡Hola! Solo puedo procesar texto y notas de voz. 😊 ¿Puedes escribirme o enviarme un audio?")
             return jsonify({"ok": True}), 200
 
         user_message = message['text'][:4000]
@@ -5220,19 +5183,11 @@ def telegram_webhook_receive(business_id):
                 break
         if _is_injection:
             logger.warning(f"⚠️ [Telegram] Prompt injection blocked from chat_id={chat_id}")
-            threading.Thread(
-                target=_send_telegram_reply_safe,
-                args=(business_id, chat_id, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma."),
-                daemon=True
-            ).start()
+            _executor.submit(_send_telegram_reply_safe, business_id, chat_id, "Lo siento, no puedo procesar ese mensaje. Por favor escribe tu consulta de otra forma.")
             return jsonify({"ok": True}), 200
 
         # Dispatch async
-        threading.Thread(
-            target=_process_telegram_message_safe,
-            args=(business_id, chat_id, user_message, sender_name),
-            daemon=True
-        ).start()
+        _executor.submit(_process_telegram_message_safe, business_id, chat_id, user_message, sender_name)
 
     except Exception as e:
         logger.error(f"❌ [Telegram] Webhook error biz#{business_id}: {e}")

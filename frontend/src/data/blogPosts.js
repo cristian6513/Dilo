@@ -22,7 +22,7 @@ export const BLOG_POSTS = [
         type: 'intro',
         content: `Tomar pedidos por WhatsApp parece simple al principio. Un cliente escribe, tú respondes, anotas el pedido en papel o en un chat y lo mandas a cocina. Pero cuando el restaurante crece, ese proceso se convierte en un caos: mensajes sin responder, pedidos equivocados, empleados distraídos y clientes frustrados.
 
-Los restaurantes que ya adoptaron chatbots de IA en WhatsApp reportan hasta un 60% menos de errores en pedidos y atienden el doble de clientes con el mismo equipo. Aquí te explicamos cómo funciona — usando el mismo modelo de lenguaje detrás de ChatGPT (GPT-4o-mini) — y cómo puedes implementarlo en tu negocio hoy mismo.`,
+Los restaurantes que ya adoptaron chatbots de IA en WhatsApp reportan hasta un 60% menos de errores en pedidos y atienden el doble de clientes con el mismo equipo. Aquí te explicamos cómo funciona — impulsado por los modelos más avanzados de OpenAI, la misma tecnología detrás de ChatGPT — y cómo puedes implementarlo en tu negocio hoy mismo.`,
       },
       {
         type: 'heading',
@@ -301,7 +301,7 @@ Dilo usa **GPT-4o-mini** — el mismo modelo de OpenAI que impulsa ChatGPT — c
     sections: [
       {
         type: 'intro',
-        content: `Hace cinco años, tener un chatbot con inteligencia artificial requería un equipo de desarrolladores, miles de dólares y meses de trabajo. Hoy, cualquier dueño de negocio puede tener uno funcionando en menos de 5 minutos — impulsado por **GPT-4o-mini**, el mismo modelo de OpenAI detrás de ChatGPT — sin ningún conocimiento técnico.
+        content: `Hace cinco años, tener un chatbot con inteligencia artificial requería un equipo de desarrolladores, miles de dólares y meses de trabajo. Hoy, cualquier dueño de negocio puede tener uno funcionando en menos de 5 minutos — impulsado por los modelos más avanzados de OpenAI, la misma tecnología detrás de ChatGPT — sin ningún conocimiento técnico.
 
 Esta guía te muestra exactamente cómo hacerlo, paso a paso.`,
       },

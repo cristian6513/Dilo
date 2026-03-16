@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const BOOKING_CATEGORIES = ['CITAS', 'HOSPEDAJE', 'SALUD', 'BELLEZA', 'SERVICIOS'];
 const HOSPEDAJE_CATEGORIES = ['HOSPEDAJE'];
 
-export default function ProductGrid({ products, onOrder, brandColor = '#F97316', darkMode = false, apiUrl = '', category = '' }) {
+export default function ProductGrid({ products, onOrder, brandColor = '#F97316', darkMode = false, apiUrl = '', category = '', currencySymbol = '$' }) {
     const [cart, setCart] = useState({});
     const [activeFilter, setActiveFilter] = useState('all');
     const [flippedCards, setFlippedCards] = useState(new Set());
@@ -256,7 +256,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
                                                 {product.name}
                                             </h4>
                                             <p className="text-[15px] font-extrabold mt-1" style={{ color: brandColor }}>
-                                                ${product.price?.toLocaleString()}
+                                                {currencySymbol}{product.price?.toLocaleString()}
                                             </p>
                                         </div>
                                         <div className="px-3 pb-3 pt-1.5 shrink-0">{cartBtn(false)}</div>
@@ -288,7 +288,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
                                         </div>
                                         <div className="shrink-0 px-3 pb-3 pt-1.5">
                                             <p className="text-[14px] font-extrabold mb-1.5" style={{ color: brandColor }}>
-                                                ${product.price?.toLocaleString()}
+                                                {currencySymbol}{product.price?.toLocaleString()}
                                             </p>
                                             {cartBtn(true)}
                                         </div>
@@ -318,7 +318,7 @@ export default function ProductGrid({ products, onOrder, brandColor = '#F97316',
                                 </span>
                                 <span>{isHospedaje ? 'Confirmar Reserva' : isBooking ? 'Agendar' : 'Enviar Pedido'}</span>
                             </span>
-                            <span className="font-black text-base">${totalPrice.toLocaleString()}</span>
+                            <span className="font-black text-base">{currencySymbol}{totalPrice.toLocaleString()}</span>
                         </button>
                     </div>
                 </div>

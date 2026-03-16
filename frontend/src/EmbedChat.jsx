@@ -31,6 +31,7 @@ export default function EmbedChat() {
     const [logoUrl, setLogoUrl] = useState(null);
     const [planTier, setPlanTier] = useState('FREE');
     const [businessCategory, setBusinessCategory] = useState('RESTAURANTE');
+    const [currencySymbol, setCurrencySymbol] = useState('$');
 
     // Marketplace State
     const [products, setProducts] = useState([]);
@@ -118,6 +119,7 @@ export default function EmbedChat() {
             setLogoUrl(biz.logo_url || null);
             setPlanTier(biz.plan_tier || 'FREE');
             setBusinessCategory(biz.category || 'RESTAURANTE');
+            setCurrencySymbol(biz.currency_symbol || '$');
             if (!biz.is_bot_active || biz.is_bot_active === false) {
                 setMessages([{ role: 'bot', text: '😴 **El bot está offline.** Por favor contacta al negocio directamente.' }]);
             } else {
@@ -331,6 +333,7 @@ export default function EmbedChat() {
                                 darkMode={embedDarkMode}
                                 apiUrl={import.meta.env.VITE_API_URL}
                                 category={businessCategory}
+                                currencySymbol={currencySymbol}
                                 onOrder={(orderText) => { setIsChatOpen(true); sendMessage(orderText); }}
                             />
                         ) : (

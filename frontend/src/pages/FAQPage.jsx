@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ArrowLeft, Search, ChevronDown, Sun, Moon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PageMeta from '../components/PageMeta';
+import SchemaOrg from '../components/SchemaOrg';
 
 const FAQ_DATA = [
   {
@@ -197,6 +198,21 @@ export default function FAQPage() {
 
   const totalVisible = filtered.reduce((acc, g) => acc + g.items.length, 0);
 
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_DATA.flatMap(group =>
+      group.items.map(item => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      }))
+    ),
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 font-sans transition-colors duration-200">
       <PageMeta
@@ -204,6 +220,7 @@ export default function FAQPage() {
         description="Resuelve todas tus dudas sobre Dilo: planes, WhatsApp, Telegram, pedidos, citas, pagos y más."
         canonical="https://solodilo.cloud/faq"
       />
+      <SchemaOrg schema={faqSchema} />
 
       {/* Header */}
       <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-50 transition-colors duration-200">

@@ -6,4 +6,30 @@ Disallow: /admin
 Disallow: /super-admin
 Disallow: /reset-password
 
+# AI Search bots — permitir explícitamente para citaciones
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# Bloquear solo rastreadores de entrenamiento masivo (Common Crawl)
+User-agent: CCBot
+Disallow: /
+
 Sitemap: https://solodilo.cloud/sitemap.xml

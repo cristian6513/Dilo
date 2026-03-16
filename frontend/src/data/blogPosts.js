@@ -16,13 +16,13 @@ export const BLOG_POSTS = [
     updatedAt: '2026-03-16',
     author: 'Equipo Dilo',
     coverImage: '/Dilo_atareado.webp',
-    tags: ['WhatsApp', 'Restaurantes', 'Automatización', 'GPT-4o', 'IA'],
+    tags: ['WhatsApp', 'Restaurantes', 'Automatización', 'IA'],
     sections: [
       {
         type: 'intro',
         content: `Tomar pedidos por WhatsApp parece simple al principio. Un cliente escribe, tú respondes, anotas el pedido en papel o en un chat y lo mandas a cocina. Pero cuando el restaurante crece, ese proceso se convierte en un caos: mensajes sin responder, pedidos equivocados, empleados distraídos y clientes frustrados.
 
-Los restaurantes que ya adoptaron chatbots de IA en WhatsApp reportan hasta un 60% menos de errores en pedidos y atienden el doble de clientes con el mismo equipo. Aquí te explicamos cómo funciona — impulsado por los modelos más avanzados de OpenAI, la misma tecnología detrás de ChatGPT — y cómo puedes implementarlo en tu negocio hoy mismo.`,
+Los restaurantes que ya adoptaron chatbots de IA en WhatsApp reportan hasta un 60% menos de errores en pedidos y atienden el doble de clientes con el mismo equipo. Aquí te explicamos cómo funciona y cómo puedes implementarlo en tu negocio hoy mismo.`,
       },
       {
         type: 'heading',
@@ -203,7 +203,7 @@ Con un chatbot conversacional, la experiencia es completamente diferente: el cli
     updatedAt: '2026-03-16',
     author: 'Equipo Dilo',
     coverImage: '/Dilo_documentacion.webp',
-    tags: ['Comparativa', 'ManyChat', 'GPT-4o', 'Chatbots', 'Latinoamérica'],
+    tags: ['Comparativa', 'ManyChat', 'Chatbots', 'Latinoamérica'],
     sections: [
       {
         type: 'intro',
@@ -248,7 +248,7 @@ Dilo tiene un modelo basado en mensajes por mes (no en contactos), lo que lo hac
         type: 'text',
         content: `Aquí está la diferencia más importante. ManyChat funciona principalmente con flujos de conversación basados en reglas: el bot sigue un árbol de decisiones predefinido. Si el cliente escribe algo que no está en el árbol, el bot no sabe qué hacer.
 
-Dilo usa **GPT-4o-mini** — el mismo modelo de OpenAI que impulsa ChatGPT — combinado con RAG (Retrieval-Augmented Generation) para entender lenguaje natural en contexto. El cliente puede escribir "quiero lo mismo de la semana pasada" o "¿tienen algo sin gluten?" y el bot entiende, responde con precisión y cierra la venta. No hay flujos que configurar — el bot aprende del catálogo y las reglas que tú defines en minutos.`,
+Dilo usa IA conversacional de última generación combinada con RAG (Retrieval-Augmented Generation) para entender lenguaje natural en contexto. El cliente puede escribir "quiero lo mismo de la semana pasada" o "¿tienen algo sin gluten?" y el bot entiende, responde con precisión y cierra la venta. No hay flujos que configurar — el bot aprende del catálogo y las reglas que tú defines en minutos.`,
       },
       {
         type: 'heading',
@@ -297,11 +297,11 @@ Dilo usa **GPT-4o-mini** — el mismo modelo de OpenAI que impulsa ChatGPT — c
     updatedAt: '2026-03-16',
     author: 'Equipo Dilo',
     coverImage: '/Dilo_graficas.webp',
-    tags: ['Tutorial', 'Sin código', 'GPT-4o', 'Guía', 'IA'],
+    tags: ['Tutorial', 'Sin código', 'Guía', 'IA'],
     sections: [
       {
         type: 'intro',
-        content: `Hace cinco años, tener un chatbot con inteligencia artificial requería un equipo de desarrolladores, miles de dólares y meses de trabajo. Hoy, cualquier dueño de negocio puede tener uno funcionando en menos de 5 minutos — impulsado por los modelos más avanzados de OpenAI, la misma tecnología detrás de ChatGPT — sin ningún conocimiento técnico.
+        content: `Hace cinco años, tener un chatbot con inteligencia artificial requería un equipo de desarrolladores, miles de dólares y meses de trabajo. Hoy, cualquier dueño de negocio puede tener uno funcionando en menos de 5 minutos — con IA conversacional de última generación — sin ningún conocimiento técnico.
 
 Esta guía te muestra exactamente cómo hacerlo, paso a paso.`,
       },

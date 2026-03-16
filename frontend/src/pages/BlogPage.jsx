@@ -171,7 +171,7 @@ export default function BlogPage() {
           <div className="relative z-10">
             <p className="text-xs font-bold uppercase tracking-widest text-orange-400 mb-3">¿Listo para empezar?</p>
             <h2 className="text-2xl font-extrabold text-white mb-3" style={{ fontFamily: "'Syne', sans-serif" }}>
-              Crea tu chatbot con la tecnología de ChatGPT en minutos
+              Crea tu chatbot con IA conversacional en minutos
             </h2>
             <p className="text-slate-400 mb-7 max-w-md mx-auto text-sm leading-relaxed">
               Sin tarjeta de crédito. Sin código. Tu negocio atendiendo clientes automáticamente hoy mismo.

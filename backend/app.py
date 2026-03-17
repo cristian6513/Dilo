@@ -550,6 +550,14 @@ with app.app_context():
     # Duplicate-order check in chat uses customer_phone + business_id + created_at
     safe_migrate("CREATE INDEX IF NOT EXISTS idx_orders_customer_phone ON orders(customer_phone)")
 
+    # Vector similarity index — HNSW for fast ANN search (pgvector >= 0.5)
+    # Without this, each RAG query does a full sequential scan of all embeddings
+    safe_migrate(
+        "CREATE INDEX IF NOT EXISTS idx_kb_embedding_hnsw "
+        "ON knowledge_base USING hnsw (embedding vector_cosine_ops) "
+        "WITH (m = 16, ef_construction = 64)"
+    )
+
     # Auto-register @SoloDiloBot webhook on startup
     _dilobot_token_boot = os.getenv('DILOBOT_TOKEN', '')
     _dilobot_secret_boot = os.getenv('DILOBOT_SECRET', '')
@@ -4137,14 +4145,22 @@ def whatsapp_webhook_receive():
                 if not business.is_bot_active:
                     continue
 
-                # --- MONTHLY COUNTER RESET (mirrors web chat) ---
+                # --- MONTHLY COUNTER RESET (atomic — same pattern as web chat & Telegram) ---
                 now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
                 month_start = now_utc.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
                 last_reset = business.last_reset_at or business.created_at or month_start
-                if last_reset < month_start:
-                    business.conversations_count = 0
-                    business.last_reset_at = now_utc
+                if last_reset < month_start and business.plan_tier != 'FREE':
+                    rows = db.session.execute(
+                        sa_text(
+                            "UPDATE businesses SET conversations_count = 0, last_reset_at = :now "
+                            "WHERE id = :bid AND (last_reset_at < :month_start OR last_reset_at IS NULL)"
+                        ),
+                        {"bid": business.id, "now": now_utc, "month_start": month_start}
+                    ).rowcount
                     db.session.commit()
+                    if rows:
+                        business.conversations_count = 0
+                        business.last_reset_at = now_utc
 
                 # --- QUOTA CHECK: Enforce message limits ---
                 plan_limit = WA_PLAN_LIMITS.get(business.plan_tier, 50)

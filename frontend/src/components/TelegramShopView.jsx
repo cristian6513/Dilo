@@ -21,6 +21,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
 
     const isBooking = BOOKING_CATEGORIES.includes(category);
     const isRestaurant = category === 'RESTAURANTE';
+    const isTienda = category === 'TIENDA';
     const isSupport = category === 'SOPORTE';
 
     const toggleFlip = (id) => setFlippedCards(prev => {
@@ -71,7 +72,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
 
         const checkoutReady = customerName.trim() && customerPhone.trim()
             && (!isBooking || (bookingDate && bookingTime))
-            && (!isRestaurant || deliveryAddress.trim());
+            && (!isRestaurant || deliveryAddress.trim()); // TIENDA: dirección opcional, no bloquea
 
         const handleClick = () => {
             if (step === 'catalog' && totalItems > 0) {
@@ -143,7 +144,7 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
             if (isBooking && bookingDate && bookingTime) {
                 payload.booking_date = `${bookingDate}T${bookingTime}:00`;
             }
-            if (isRestaurant && deliveryAddress.trim()) {
+            if ((isRestaurant || isTienda) && deliveryAddress.trim()) {
                 payload.delivery_address = deliveryAddress.trim();
             }
             const { data } = await axios.post(`${apiUrl}/api/telegram/mini-app-order`, payload);
@@ -339,18 +340,18 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                             </div>
                         )}
 
-                        {/* Dirección — obligatoria para RESTAURANTE */}
-                        {isRestaurant && (
+                        {/* Dirección — obligatoria para RESTAURANTE, opcional para TIENDA */}
+                        {(isRestaurant || isTienda) && (
                             <div>
                                 <label className="block text-xs font-bold mb-1.5 uppercase tracking-wide"
                                     style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
-                                    Dirección de entrega *
+                                    {isRestaurant ? 'Dirección de entrega *' : 'Dirección de entrega (opcional)'}
                                 </label>
                                 <input
                                     type="text"
                                     value={deliveryAddress}
                                     onChange={e => setDeliveryAddress(e.target.value)}
-                                    placeholder="Calle, barrio, apartamento..."
+                                    placeholder={isTienda ? 'Si es domicilio, indica tu dirección...' : 'Calle, barrio, apartamento...'}
                                     className="w-full px-4 py-3 rounded-xl text-sm outline-none border transition-all"
                                     style={{
                                         backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',

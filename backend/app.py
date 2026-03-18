@@ -2894,6 +2894,7 @@ FLUJO DE VENTA (Sigue estos pasos en orden):
 3. Responde preguntas sobre disponibilidad, variantes, tallas, colores o características usando el catálogo.
 4. Cuando el cliente quiera comprar:
    - Confirma qué producto(s) y cantidad.
+   - VARIANTES: Revisa la descripción del producto en el catálogo. Si menciona variantes (talla, color, tamaño, capacidad en ml, aroma, modelo, etc.), pregunta cuál quiere el cliente ANTES de continuar. Si el catálogo NO menciona variantes para ese producto, NO inventes preguntas — pasa directamente al siguiente paso.
    - Pregunta si desea domicilio o recoger en tienda.
    - Si es DOMICILIO: solicita dirección de entrega.
    - Si es EN TIENDA: confirma que puede recoger en {business.address or 'nuestra tienda'}.
@@ -4674,10 +4675,10 @@ Usa precios EXACTOS de la lista. NO inventes servicios."""
 CATÁLOGO:
 {products_text}
 
-FLUJO: Saluda > muestra productos relevantes > pregunta qué busca > confirma productos y cantidad > ¿domicilio o recoger en tienda? > si domicilio pide dirección > nombre > create_order(type:"ORDER", items_summary, total_amount, delivery_address, customer_name, customer_phone:"{sender_phone}")
+FLUJO: Saluda > muestra productos relevantes > confirma qué quiere y cantidad > si el catálogo del producto menciona variantes (talla/color/tamaño/ml/aroma) pregúntalas, si NO las menciona omite ese paso > ¿domicilio o recoger en tienda? > si domicilio pide dirección > nombre > create_order(type:"ORDER", items_summary con variante elegida si aplica, total_amount, delivery_address, customer_name, customer_phone:"{sender_phone}")
 
 {rules}
-PROHIBIDO: Inventar productos/precios fuera del catálogo. Decir "pedido confirmado" sin haber llamado create_order."""
+PROHIBIDO: Inventar productos/precios fuera del catálogo. Inventar variantes que no estén en la descripción del producto. Decir "pedido confirmado" sin haber llamado create_order."""
 
     else:
         system_msg = f"""Eres el asistente de {business.name} (WhatsApp).
@@ -5657,10 +5658,10 @@ Usa precios EXACTOS de la lista. NO inventes servicios."""
 CATÁLOGO:
 {products_text}
 
-FLUJO: Saluda > muestra productos relevantes > confirma qué quiere el cliente y cantidad > ¿domicilio o recoger en tienda? > si domicilio pide dirección > nombre y teléfono > create_order(type:"ORDER", items_summary, total_amount, delivery_address, customer_name, customer_phone)
+FLUJO: Saluda > muestra productos relevantes > confirma qué quiere el cliente y cantidad > si el catálogo del producto menciona variantes (talla/color/tamaño/ml/aroma) pregúntalas, si NO las menciona omite ese paso > ¿domicilio o recoger en tienda? > si domicilio pide dirección > nombre y teléfono > create_order(type:"ORDER", items_summary con variante elegida si aplica, total_amount, delivery_address, customer_name, customer_phone)
 
 {rules}
-PROHIBIDO: Inventar productos/precios fuera del catálogo. Decir "pedido confirmado" sin haber llamado create_order."""
+PROHIBIDO: Inventar productos/precios fuera del catálogo. Inventar variantes que no estén en la descripción del producto. Decir "pedido confirmado" sin haber llamado create_order."""
 
     else:
         system_msg = f"""Eres el asistente de {business.name} (Telegram).

@@ -397,7 +397,7 @@ function Dashboard() {
           {/* Headline */}
           <div className="px-4 py-2">
             <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              {activeCategory === 'ALL' ? 'Negocios Destacados' : ({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', CITAS: 'Citas', SOPORTE: 'Soporte', TIENDA: 'Tiendas' })[activeCategory] || activeCategory}
+              {activeCategory === 'ALL' ? 'Negocios Destacados' : ({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', BELLEZA: 'Belleza', SERVICIOS: 'Servicios', CITAS: 'Citas', SOPORTE: 'Soporte', TIENDA: 'Tiendas' })[activeCategory] || activeCategory}
               <span className="material-symbols-outlined text-primary animate-pulse text-[20px]">bolt</span>
             </h2>
           </div>
@@ -429,7 +429,7 @@ function Dashboard() {
                     <div className="relative w-full aspect-video">
                       {/* Banner: logo if available, else category gradient */}
                       {(() => {
-                        const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400', CITAS: 'from-violet-400 via-purple-400 to-indigo-500', SOPORTE: 'from-sky-400 via-blue-400 to-indigo-500', TIENDA: 'from-emerald-400 via-teal-400 to-cyan-500' };
+                        const gradients = { RESTAURANTE: 'from-orange-400 via-red-400 to-rose-500', SALUD: 'from-teal-400 via-cyan-400 to-blue-500', HOSPEDAJE: 'from-indigo-400 via-blue-400 to-violet-500', BELLEZA: 'from-pink-400 via-rose-400 to-fuchsia-500', SERVICIOS: 'from-pink-400 via-rose-400 to-red-400', CITAS: 'from-violet-400 via-purple-400 to-indigo-500', SOPORTE: 'from-sky-400 via-blue-400 to-indigo-500', TIENDA: 'from-emerald-400 via-teal-400 to-cyan-500' };
                         const emojis = { RESTAURANTE: '🍔', SALUD: '🩺', HOSPEDAJE: '🏨', BELLEZA: '💅', SERVICIOS: '🔧', CITAS: '📅', SOPORTE: '💬', TIENDA: '🛍️' };
                         const gradient = gradients[biz.category] || 'from-slate-400 to-slate-600';
                         const emoji = emojis[biz.category] || '🏪';
@@ -475,7 +475,7 @@ function Dashboard() {
                           <h3 className="text-xl font-bold leading-tight tracking-tight mb-1">{biz.name}</h3>
                           <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
                             <span className="material-symbols-outlined text-[16px] text-primary">location_on</span>
-                            <span>{biz.address || 'Centro'} • {({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', SERVICIOS: 'Servicios', CITAS: 'Citas', SOPORTE: 'Soporte', TIENDA: 'Tiendas' })[biz.category] || biz.category}</span>
+                            <span>{biz.address || 'Centro'} • {({ RESTAURANTE: 'Comida', SALUD: 'Salud', HOSPEDAJE: 'Hoteles', BELLEZA: 'Belleza', SERVICIOS: 'Servicios', CITAS: 'Citas', SOPORTE: 'Soporte', TIENDA: 'Tiendas' })[biz.category] || biz.category}</span>
                           </div>
                         </div>
                       </div>
@@ -1155,7 +1155,7 @@ function Dashboard() {
                 chatActiveView === 'menu' ? "border-b-2 border-primary text-primary" : "text-slate-400"
               )}
             >
-              {selectedBusiness?.category === 'HOSPEDAJE' ? '🏨 Habitaciones' : selectedBusiness?.category === 'SALUD' ? '🩺 Servicios' : selectedBusiness?.category === 'SERVICIOS' ? '📋 Catálogo' : selectedBusiness?.category === 'TIENDA' ? '🛍️ Productos' : '🛒 Menú'}
+              {selectedBusiness?.category === 'HOSPEDAJE' ? '🏨 Habitaciones' : selectedBusiness?.category === 'SALUD' ? '🩺 Servicios' : selectedBusiness?.category === 'BELLEZA' ? '💅 Servicios' : selectedBusiness?.category === 'SERVICIOS' ? '📋 Catálogo' : selectedBusiness?.category === 'TIENDA' ? '🛍️ Productos' : '🛒 Menú'}
             </button>
           </div>
         )}
@@ -1229,7 +1229,7 @@ function Dashboard() {
                       name: p.name,
                       price: `$${p.price.toLocaleString()}`,
                       image: p.image || null,
-                      description: p.description || (selectedBusiness?.category === 'HOSPEDAJE' ? 'Habitación disponible para reservar.' : selectedBusiness?.category === 'SALUD' ? 'Servicio médico disponible.' : selectedBusiness?.category === 'SERVICIOS' ? 'Servicio disponible.' : selectedBusiness?.category === 'TIENDA' ? 'Producto disponible.' : 'Disponible para ordenar.')
+                      description: p.description || (selectedBusiness?.category === 'HOSPEDAJE' ? 'Habitación disponible para reservar.' : selectedBusiness?.category === 'SALUD' ? 'Servicio médico disponible.' : selectedBusiness?.category === 'BELLEZA' ? 'Servicio de belleza disponible.' : selectedBusiness?.category === 'SERVICIOS' ? 'Servicio disponible.' : selectedBusiness?.category === 'TIENDA' ? 'Producto disponible.' : 'Disponible para ordenar.')
                     }))}
                     onProductClick={(p) => sendMessage(`Quiero pedir ${p.name}`)}
                   />
@@ -1322,7 +1322,7 @@ function Dashboard() {
           onTextInputChange={setInput}
           onSendText={sendMessage}
           onLocationClick={() => setShowMap(true)}
-          showLocationButton={['RESTAURANTE', 'RETAIL', 'HOSPEDAJE', 'SERVICIOS'].includes(selectedBusiness?.category)}
+          showLocationButton={['RESTAURANTE', 'TIENDA', 'HOSPEDAJE', 'SERVICIOS'].includes(selectedBusiness?.category)}
           loading={loading}
         />
       </div>

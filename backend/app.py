@@ -640,6 +640,21 @@ Reglas:
 RESPONDE SOLO CON EL JSON ARRAY. SIN MARKDOWN.
 [{"name": "...", "price": 0, "icon": "⚙️", "description": "..."}, ...]"""
 
+    elif category == 'BELLEZA':
+        system_instruction = """Eres un extractor de servicios de salones de belleza, spas y estéticas.
+Tu misión: extraer TODOS los servicios disponibles del texto.
+Reglas:
+1. "name": nombre del servicio (ej: "Corte y Secado", "Manicure Semipermanente", "Depilación Piernas").
+2. "description": descripción breve, duración o detalle del servicio si aparece en el texto.
+3. "price": precio NUMÉRICO entero. Si es rango usa el menor. Si no hay, pon 0.
+4. "icon": emoji representativo:
+   - Corte → 💇, Manicure → 💅, Pedicure → 🦶, Maquillaje → 💄
+   - Tinte → 🎨, Masaje → 💆, Depilación → ✨, Facial → 🧖
+   - Uñas acrílicas → 💎, Cejas → 👁️, Pestañas → 👀, Si no sabes → 💅
+5. Ignora textos administrativos, horarios o información del negocio que no sean servicios.
+RESPONDE SOLO CON EL JSON ARRAY. SIN MARKDOWN.
+[{"name": "...", "price": 0, "icon": "💅", "description": "..."}, ...]"""
+
     elif category == 'TIENDA':
         system_instruction = """Eres un extractor de catálogo de productos para tiendas y retail.
 Tu misión: extraer TODOS los productos disponibles del texto.

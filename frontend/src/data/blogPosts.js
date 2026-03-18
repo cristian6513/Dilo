@@ -428,11 +428,128 @@ Puedes mejorar el bot en cualquier momento agregando más productos, reglas o ba
           { label: 'Dilo para Salones de Belleza →', to: '/para-salones-de-belleza', description: 'Agenda citas sin llamadas ni olvidos' },
           { label: 'Dilo para Clínicas →', to: '/para-clinicas', description: 'Gestiona citas médicas automáticamente' },
           { label: 'Dilo para Servicios Profesionales →', to: '/para-servicios-profesionales', description: 'Cotizaciones y agenda para profesionales' },
+          { label: 'Dilo para Tiendas →', to: '/para-tiendas', description: 'Vende más por WhatsApp con catálogo automático' },
         ],
       },
       {
         type: 'cta',
         content: 'Crea tu chatbot gratis ahora — 5 minutos y listo',
+        link: '/',
+      },
+    ],
+  },
+
+  {
+    slug: 'chatbot-tienda-ventas-whatsapp',
+    title: 'Cómo vender más en tu tienda usando WhatsApp e Inteligencia Artificial',
+    description: 'Descubre cómo papelerías, boutiques, jugueterías y tiendas de todo tipo están usando chatbots de IA para mostrar su catálogo, tomar pedidos y gestionar domicilios automáticamente por WhatsApp.',
+    category: 'Tiendas',
+    categoryColor: 'emerald',
+    emoji: '🛍️',
+    readingTime: '5 min',
+    publishedAt: '2026-03-18',
+    updatedAt: '2026-03-18',
+    author: 'Equipo Dilo',
+    coverImage: '/Dilo_atareado.webp',
+    tags: ['Tiendas', 'Retail', 'WhatsApp', 'Ventas', 'Automatización'],
+    sections: [
+      {
+        type: 'intro',
+        content: `Cada día, cientos de clientes potenciales envían mensajes a tiendas por WhatsApp preguntando precios, disponibilidad o cómo hacer un pedido. Y cada día, muchos de esos mensajes quedan sin responder — porque el dueño está atendiendo en caja, porque llegó fuera de horario, o simplemente porque no hay personal suficiente para contestar todo.
+
+El resultado es siempre el mismo: el cliente compra en otro lugar.
+
+Los chatbots de IA están cambiando eso. Una papelería en Medellín, una boutique en Ciudad de México o una juguetería en Lima pueden tener un asistente virtual que muestra el catálogo, responde preguntas sobre tallas y disponibilidad, y toma pedidos — las 24 horas, sin que el dueño tenga que hacer nada.`,
+      },
+      {
+        type: 'heading',
+        content: '¿Por qué WhatsApp es el canal ideal para vender?',
+      },
+      {
+        type: 'text',
+        content: `En Latinoamérica, WhatsApp no es solo una app de mensajes — es el canal de ventas más natural y masivo que existe. La mayoría de tus clientes ya lo usan a diario. No necesitan descargar nada, no necesitan registrarse en ningún lado.
+
+Cuando un cliente puede escribir "¿tienen la camiseta talla M en negro?" y recibir una respuesta en 3 segundos con precio y disponibilidad, la probabilidad de que compre es mucho mayor que si tiene que esperar hasta que tú puedas contestar.`,
+      },
+      {
+        type: 'heading',
+        content: 'Qué puede hacer un chatbot de IA para tu tienda',
+      },
+      {
+        type: 'list',
+        items: [
+          '**Muestra tu catálogo completo** con precios y descripciones, disponible 24/7',
+          '**Responde preguntas sobre variantes** — tallas, colores, modelos — según lo que tengas configurado',
+          '**Toma pedidos a domicilio o para recoger** sin que tú tengas que intervenir',
+          '**Registra cada pedido** automáticamente en tu panel de operaciones',
+          '**Responde fuera de horario** — informa cuándo vuelves a atender y toma el pedido igual',
+          '**Funciona en WhatsApp, Telegram y tu web** desde una sola configuración',
+        ],
+      },
+      {
+        type: 'heading',
+        content: 'Ejemplo real: papelería con 40 productos',
+      },
+      {
+        type: 'text',
+        content: `Imagina una papelería escolar con 40 productos — cuadernos, lapiceros, mochilas, kits escolares. Sin automatización, cada consulta requiere que el dueño revise el inventario, busque el precio y responda manualmente. Con 30 clientes consultando al día, eso son 2-3 horas diarias solo respondiendo mensajes.
+
+Con un chatbot de IA:
+
+- El cliente escribe "¿tienen mochilas?" y el bot muestra las opciones con precio
+- Si pregunta "¿qué colores tienen?", el bot responde con las variantes del catálogo
+- El cliente dice "quiero una mochila azul, a domicilio" y el bot registra el pedido con la dirección
+- El dueño recibe la notificación y prepara el envío — sin haber escrito un solo mensaje`,
+      },
+      {
+        type: 'heading',
+        content: 'Diferencias clave según el tipo de tienda',
+      },
+      {
+        type: 'table',
+        headers: ['Tipo de tienda', 'El bot pregunta', 'El bot no pregunta'],
+        rows: [
+          ['Ropa / Boutique', 'Talla, color (si están en catálogo)', '—'],
+          ['Papelería', '—', 'Solo cantidad y domicilio/recogida'],
+          ['Juguetería', '—', 'Solo cantidad y domicilio/recogida'],
+          ['Perfumería', 'Tamaño en ml (si hay variantes)', '—'],
+          ['Electrónica', 'Modelo, capacidad (si están en catálogo)', '—'],
+        ],
+      },
+      {
+        type: 'text',
+        content: `La clave es el catálogo: el bot solo pregunta variantes que tú hayas definido en la descripción del producto. Si dices "Camiseta — disponible en S, M, L, XL", el bot pregunta la talla. Si no hay variantes, va directo al pedido. Sin preguntas innecesarias que frustren al cliente.`,
+      },
+      {
+        type: 'heading',
+        content: '¿Cuánto cuesta y cómo se configura?',
+      },
+      {
+        type: 'text',
+        content: `Con Dilo, tienes una versión gratuita para probar sin tarjeta de crédito. El plan que habilita WhatsApp y Telegram empieza desde $116.000 COP al mes — mucho menos de lo que cuesta un empleado de medio tiempo dedicado a responder mensajes.
+
+La configuración es simple:
+
+1. Crea tu negocio en Dilo y elige la categoría "Tienda / Retail"
+2. Sube tu lista de productos — en texto o PDF, la IA lo extrae automáticamente
+3. Define si haces domicilios y en qué zona
+4. Conecta tu WhatsApp Business o comparte el enlace de tu tienda digital
+5. Listo — tu catálogo está disponible para todos tus clientes
+
+No necesitas saber programar, ni contratar a nadie. El chatbot aprende tu catálogo y empieza a vender desde el primer día.`,
+      },
+      {
+        type: 'internal_links',
+        heading: '¿Tienes una tienda o negocio de productos?',
+        links: [
+          { label: 'Ver Dilo para Tiendas →', to: '/para-tiendas', description: 'Todo lo que necesita tu tienda para vender en automático' },
+          { label: 'Cómo crear tu chatbot en 5 minutos →', to: '/blog/crear-chatbot-sin-programar', description: 'Guía paso a paso sin conocimientos técnicos' },
+          { label: 'Dilo vs ManyChat →', to: '/blog/dilo-vs-manychat-latinoamerica', description: '¿Cuál es mejor para negocios en LATAM?' },
+        ],
+      },
+      {
+        type: 'cta',
+        content: 'Prueba Dilo gratis y empieza a vender en automático hoy',
         link: '/',
       },
     ],

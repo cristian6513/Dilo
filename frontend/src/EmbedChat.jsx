@@ -131,6 +131,7 @@ export default function EmbedChat() {
                     SERVICIOS:   `¡Hola! Bienvenido a **${biz.name}** 🔧. ¿En qué podemos ayudarte hoy?`,
                     CITAS:       `¡Hola! Bienvenido a **${biz.name}** 📅. ¿Qué servicio deseas agendar?`,
                     SOPORTE:     `¡Hola! Bienvenido al soporte de **${biz.name}** 💬. ¿En qué puedo ayudarte?`,
+                    TIENDA:      `¡Hola! Bienvenido a **${biz.name}** 🛍️. ¿Qué producto estás buscando hoy?`,
                 };
                 setMessages([{ role: 'bot', text: _greetings[biz.category] || `¡Hola! Bienvenido a **${biz.name}**. ¿En qué puedo ayudarte?` }]);
             }
@@ -619,7 +620,7 @@ export default function EmbedChat() {
                         style={inputFocused ? { boxShadow: `0 0 0 2px ${brandColor}30, 0 4px 20px rgba(0,0,0,0.08)` } : undefined}
                     >
                         {/* Location button — only for categories with delivery/home service */}
-                        {(businessCategory === 'RESTAURANTE' || businessCategory === 'SERVICIOS') && (
+                        {(businessCategory === 'RESTAURANTE' || businessCategory === 'SERVICIOS' || businessCategory === 'TIENDA') && (
                             <button
                                 onClick={() => isBotActive && setShowMap(true)}
                                 disabled={!isBotActive}

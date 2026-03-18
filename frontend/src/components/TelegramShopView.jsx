@@ -345,13 +345,13 @@ export default function TelegramShopView({ businessId, businessName, brandColor,
                             <div>
                                 <label className="block text-xs font-bold mb-1.5 uppercase tracking-wide"
                                     style={{ color: 'var(--tg-theme-hint-color, #888)' }}>
-                                    {isRestaurant ? 'Dirección de entrega *' : 'Dirección de entrega (opcional)'}
+                                    {isRestaurant ? '¿Domicilio o recogida? *' : 'Dirección de entrega (opcional)'}
                                 </label>
                                 <input
                                     type="text"
                                     value={deliveryAddress}
                                     onChange={e => setDeliveryAddress(e.target.value)}
-                                    placeholder={isTienda ? 'Si es domicilio, indica tu dirección...' : 'Calle, barrio, apartamento...'}
+                                    placeholder={isTienda ? 'Si es domicilio, indica tu dirección...' : 'Ej: Calle 45 #12-34 apto 2 · o escribe "para recoger en el local"'}
                                     className="w-full px-4 py-3 rounded-xl text-sm outline-none border transition-all"
                                     style={{
                                         backgroundColor: 'var(--tg-theme-secondary-bg-color, #f5f5f5)',

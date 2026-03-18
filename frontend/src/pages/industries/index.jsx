@@ -195,6 +195,53 @@ const serviciosData = {
   relatedPost: null,
 };
 
+// ─── TIENDAS / RETAIL ───────────────────────────────────────
+const tiendaData = {
+  path: '/para-tiendas',
+  emoji: '🛍️',
+  categoryLabel: 'Tiendas y Retail',
+  metaTitle: 'Chatbot IA para Tiendas — Vende Más por WhatsApp Automáticamente',
+  metaDescription: 'Automatiza las ventas de tu tienda, papelería, juguetería o boutique con un chatbot de IA en WhatsApp y la web. Muestra tu catálogo, toma pedidos y gestiona domicilios 24/7.',
+  headline: 'Tu tienda vende sola — sin que tengas que contestar cada mensaje',
+  subheadline: 'Un chatbot de IA muestra tu catálogo, responde preguntas de productos y toma pedidos automáticamente en WhatsApp, Telegram y tu web. Tus clientes compran a cualquier hora.',
+  stats: [
+    { value: '24/7', label: 'Ventas sin que estés presente' },
+    { value: '< 3s', label: 'Tiempo de respuesta al cliente' },
+    { value: '60%', label: 'Menos tiempo en atención manual' },
+  ],
+  problems: [
+    'Clientes preguntan precios por WhatsApp a toda hora sin respuesta',
+    'Tiempo perdido enviando fotos y listas de precios manualmente',
+    'Pedidos perdidos cuando estás atendiendo otros clientes',
+    'Sin forma de mostrar tu catálogo completo de forma profesional',
+    'Inventario desactualizado que genera confusión y pedidos fallidos',
+  ],
+  solutions: [
+    'El bot responde preguntas de productos y precios al instante',
+    'El catálogo siempre disponible — el cliente navega y elige',
+    'Pedidos tomados automáticamente aunque estés atendiendo en caja',
+    'Catálogo digital profesional accesible desde WhatsApp',
+    'Productos actualizables en segundos desde tu panel',
+  ],
+  features: [
+    { icon: '🛒', title: 'Catálogo inteligente', description: 'El cliente describe lo que busca en lenguaje natural y el bot encuentra el producto exacto.' },
+    { icon: '📦', title: 'Pedidos a domicilio o recogida', description: 'El bot pregunta si el cliente quiere domicilio o recoge en tienda, y registra el pedido.' },
+    { icon: '📋', title: 'Panel de pedidos Kanban', description: 'Todos los pedidos del día visibles en tiempo real — Pendiente, En preparación, Enviado.' },
+    { icon: '🏷️', title: 'Precios y disponibilidad', description: 'El bot informa precios actualizados y qué productos están disponibles.' },
+    { icon: '📲', title: 'WhatsApp + Web + Telegram', description: 'Atiende en los canales donde ya están tus clientes — sin apps nuevas.' },
+    { icon: '📄', title: 'Catálogo desde PDF o texto', description: 'Sube tu lista de productos o PDF y la IA extrae nombres, precios y descripciones automáticamente.' },
+  ],
+  steps: [
+    { title: 'Crea tu tienda en Dilo', description: 'Selecciona "Tienda / Retail", agrega el nombre y tu zona horaria. Menos de 2 minutos.' },
+    { title: 'Sube tu catálogo de productos', description: 'Pega tu lista de precios o sube el PDF. La IA extrae todo automáticamente.' },
+    { title: 'Configura domicilios y zonas de entrega', description: 'Define si haces domicilios, en qué zonas y con qué costo adicional.' },
+    { title: 'Comparte el enlace o conecta WhatsApp', description: 'Ponlo en tus redes sociales, stories de Instagram o conecta tu número de WhatsApp Business.' },
+  ],
+  ctaHeadline: '¿Cuántos clientes te escribieron hoy sin recibir respuesta?',
+  ctaSubtext: 'Dilo los atiende a todos — muestra tu catálogo, toma el pedido y lo registra en tu panel. Empieza gratis.',
+  relatedPost: null,
+};
+
 export function RestaurantePage() {
   return <IndustryLandingPage industry={restauranteData} />;
 }
@@ -209,4 +256,8 @@ export function SaludPage() {
 
 export function ServiciosPage() {
   return <IndustryLandingPage industry={serviciosData} />;
+}
+
+export function TiendaPage() {
+  return <IndustryLandingPage industry={tiendaData} />;
 }

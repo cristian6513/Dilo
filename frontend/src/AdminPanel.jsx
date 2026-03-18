@@ -1323,7 +1323,8 @@ export default function AdminPanel() {
                     HOSPEDAJE: { sales: 'Ventas Extra', bookings: 'Check-ins', active: 'Huéspedes' },
                     BELLEZA: { sales: 'Ingresos', bookings: 'Agenda', active: 'En Proceso' },
                     SERVICIOS: { sales: 'Ingresos', bookings: 'Agenda', active: 'En Proceso' },
-                    SOPORTE: { sales: 'Consultas', bookings: 'Resueltas', active: 'Activas' }
+                    SOPORTE: { sales: 'Consultas', bookings: 'Resueltas', active: 'Activas' },
+                    TIENDA: { sales: 'Ventas Hoy', bookings: 'Pedidos', active: 'Enviando' }
                   }[cat] || { sales: 'Ventas Hoy', bookings: 'Reservas', active: 'Pedidos' };
 
                   return (
@@ -3129,6 +3130,7 @@ export default function AdminPanel() {
                         <option value="BELLEZA">Belleza & Estética 💅</option>
                         <option value="SERVICIOS">Servicios Profesionales 🔧</option>
                         <option value="SOPORTE">Soporte / FAQ 💬</option>
+                        <option value="TIENDA">Tienda / Retail 🛍️</option>
                         <option value="OTRO">Otro Servicio 📦</option>
                         {/* Backward compat for businesses created with 'CITAS' */}
                         {editBizData.category === 'CITAS' && <option value="CITAS">Consultorio / Citas (Legado)</option>}

@@ -95,7 +95,15 @@ export const FAQ_DATA = [
       },
       {
         q: '¿El bot maneja tanto pedidos normales como citas con fecha y hora?',
-        a: 'Sí. Dependiendo de la categoría de tu negocio, el bot adapta su flujo: pedidos para restaurantes y tiendas, citas con fecha/hora para salud y servicios, reservas para hospedaje.',
+        a: 'Sí. El bot adapta su flujo según la categoría de tu negocio: pedidos con domicilio o recogida para restaurantes y tiendas de productos, citas con fecha y hora para salud, belleza y servicios, y reservas de habitaciones para hospedaje.',
+      },
+      {
+        q: '¿Funciona para tiendas de ropa, papelerías o jugueterías?',
+        a: 'Sí. La categoría "Tienda / Retail" está diseñada para cualquier negocio que venda productos físicos — boutiques, papelerías, jugueterías, perfumerías, tiendas de electrónica, etc. Sube tu lista de precios o catálogo en PDF y la IA extrae todo automáticamente.',
+      },
+      {
+        q: '¿El bot pregunta por talla o color cuando el cliente compra ropa?',
+        a: 'Sí, de forma inteligente. El bot revisa la descripción de cada producto: si tiene variantes como tallas, colores o tamaños (ej: "Camiseta — tallas S, M, L, XL"), las pregunta antes de confirmar el pedido. Si el producto no tiene variantes (como una resma de papel o un juguete específico), va directo a domicilio o recogida sin hacer preguntas innecesarias.',
       },
       {
         q: '¿Qué diferencia hay entre un pedido, una cita y una cotización?',

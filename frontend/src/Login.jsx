@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { Mail, Lock, User, Store, AlertCircle, ArrowRight, ArrowLeft, Home } from 'lucide-react';
+import { Mail, Lock, User, Store, AlertCircle, ArrowRight, ArrowLeft, Home, Check, X } from 'lucide-react';
 import PageMeta from './components/PageMeta';
 
 export default function Login() {
@@ -51,6 +51,22 @@ export default function Login() {
     }
 
     if (type === 'register') {
+      // Client-side password strength validation (mirrors backend rules)
+      const pw = formData.password;
+      const pwErrors = [];
+      if (pw.length < 8) pwErrors.push('Mínimo 8 caracteres');
+      if (!/[A-Z]/.test(pw)) pwErrors.push('Una letra mayúscula');
+      if (!/[a-z]/.test(pw)) pwErrors.push('Una letra minúscula');
+      if (!/[0-9]/.test(pw)) pwErrors.push('Un número');
+      if (!/[!@#$%^&*(),.?":{}|<>]/.test(pw)) pwErrors.push('Un carácter especial (!@#$%...)');
+      if (pwErrors.length > 0) {
+        iziToast.warning({
+          title: 'Contraseña no válida',
+          message: `Falta: ${pwErrors.join(', ')}`,
+          position: 'topRight'
+        });
+        return;
+      }
       if (formData.password !== formData.confirmPassword) {
         iziToast.warning({
           title: 'Contraseñas no coinciden',
@@ -171,6 +187,26 @@ export default function Login() {
               <Lock size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
               <Input id="reg-password" name="password" type="password" placeholder="Contraseña" className="pl-10 bg-slate-50 border-slate-200" value={formData.password} onChange={handleChange} />
             </div>
+
+            {/* Password requirements checklist — only shown when typing */}
+            {formData.password && (
+              <div className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-left space-y-1">
+                <p className="text-[11px] font-semibold text-slate-500 mb-1">Tu contraseña debe tener:</p>
+                {[
+                  { ok: formData.password.length >= 8, label: 'Mínimo 8 caracteres' },
+                  { ok: /[A-Z]/.test(formData.password), label: 'Una letra mayúscula' },
+                  { ok: /[a-z]/.test(formData.password), label: 'Una letra minúscula' },
+                  { ok: /[0-9]/.test(formData.password), label: 'Un número' },
+                  { ok: /[!@#$%^&*(),.?":{}|<>]/.test(formData.password), label: 'Un carácter especial (!@#$%...)' },
+                ].map(({ ok, label }) => (
+                  <div key={label} className={cn("flex items-center gap-2 text-[11px] font-medium transition-colors", ok ? "text-emerald-600" : "text-slate-400")}>
+                    {ok ? <Check size={12} className="shrink-0" /> : <X size={12} className="shrink-0" />}
+                    {label}
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="w-full relative">
               <label htmlFor="reg-confirm" className="sr-only">Confirmar Contraseña</label>
               <Lock size={18} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />

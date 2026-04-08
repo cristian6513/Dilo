@@ -40,6 +40,15 @@ from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, decode_token
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+
+def get_real_ip():
+    """Read real client IP from X-Forwarded-For (set by Caddy/Nginx reverse proxy).
+    Falls back to request.remote_addr if no proxy header is present."""
+    forwarded_for = request.headers.get("X-Forwarded-For", "")
+    if forwarded_for:
+        # X-Forwarded-For can be a comma-separated list; first entry is the original client
+        return forwarded_for.split(",")[0].strip()
+    return request.remote_addr
 from datetime import datetime, timedelta, timezone
 
 load_dotenv()
@@ -88,7 +97,7 @@ _limiter_storage = _redis_url if _redis_url else "memory://"
 if not _redis_url and not is_dev:
     logger.warning("REDIS_URL not set — using in-memory rate limiter (not shared across workers)")
 limiter = Limiter(
-    get_remote_address,
+    get_real_ip,
     app=app,
     default_limits=default_limits,
     storage_uri=_limiter_storage

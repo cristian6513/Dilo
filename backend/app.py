@@ -3184,11 +3184,15 @@ TONO: Profesional, servicial y claro.
             if datetime.now(timezone.utc).replace(tzinfo=None) > business.plan_expires_at:
                 business.plan_tier = 'FREE'
                 business.conversations_count = 0
-                business.extra_messages = 0  # SECURITY: clear extras on plan expiry
+                # extra_messages are PRESERVED — user already paid for them.
+                # They remain frozen until a plan is re-activated (addon purchase
+                # already requires an active paid plan, line ~3868).
                 business.last_reset_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 db.session.commit()
+                _extras = business.extra_messages or 0
+                _extras_note = f" Tus {_extras} mensajes extra comprados siguen disponibles cuando renueves." if _extras else ""
                 return jsonify({
-                    "reply": "⚠️ Tu plan ha vencido. Tu negocio bajó al Trial gratuito. ¡Renueva desde tu panel para recuperar la IA avanzada!",
+                    "reply": f"⚠️ Tu plan ha vencido. Tu negocio bajó al Trial gratuito. ¡Renueva desde tu panel para recuperar la IA avanzada!{_extras_note}",
                     "plan_expired": True
                 }), 402
 
